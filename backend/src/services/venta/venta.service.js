@@ -359,8 +359,7 @@ class VentaService {
 
             const venta = resVenta.rows[0];
             if (this._isAnuladaVentaRow(venta)) {
-                await client.query('COMMIT');
-                return { idVenta: id, yaAnulada: true };
+                throw new Error("La venta ya se encuentra anulada.");
             }
 
             // Regla práctica: solo anular ventas del día.
@@ -419,6 +418,12 @@ class VentaService {
                 await client.query(
                     "UPDATE caja SET monto_actual = monto_actual - $1 WHERE id_caja = $2",
                     [total, idCajaActual]
+                );
+
+                await client.query(
+                    `INSERT INTO movimientos_caja (id_caja, monto, concepto, id_usuario, metodo_pago, tipo_movimiento, fecha_hora)
+                     VALUES ($1, $2, $3, $4, 'Efectivo', 'SALIDA', timezone('UTC', now()))`,
+                    [idCajaActual, total, `Anulación Venta #${id}`, idUsuario ?? null]
                 );
             }
 

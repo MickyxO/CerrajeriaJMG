@@ -1,4 +1,22 @@
-require('dotenv').config();
+const fs = require('fs');
+const path = require('path');
+
+if (!process.env.DATABASE_URL) {
+  const envCandidates = [
+    path.resolve(__dirname, '../../.env'),
+    path.join(process.resourcesPath || '', '.env'),
+    path.resolve(process.cwd(), '.env'),
+  ];
+  for (const candidate of envCandidates) {
+    if (candidate && fs.existsSync(candidate)) {
+      require('dotenv').config({ path: candidate });
+      if (process.env.DATABASE_URL) break;
+    }
+  }
+}
+if (!process.env.DATABASE_URL) {
+  require('dotenv').config();
+}
 
 const { Pool, types } = require('pg');
 const dns = require('dns');

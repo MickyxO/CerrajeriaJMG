@@ -55,14 +55,17 @@ class CajaService {
             const query = `
                 UPDATE caja
                 SET estado = 'CERRADA',
-                    hora_cierre = timezone('UTC', now()),
+                    hora_cierre = CASE 
+                        WHEN $2 = 'STALE_PREVIOUS_DAY' THEN (fecha_apertura + time '20:00:00')
+                        ELSE timezone('UTC', now())
+                    END,
                     monto_final = COALESCE(monto_actual, monto_inicial),
                     id_usuario_cierre = NULL
                 WHERE id_caja = $1
                   AND estado = 'ABIERTA'
                 RETURNING id_caja, fecha_apertura, hora_apertura, hora_cierre, monto_inicial, monto_actual, monto_final
             `;
-            const { rows } = await pool.query(query, [idCaja]);
+            const { rows } = await pool.query(query, [idCaja, motivo]);
             if (rows.length === 0) return null;
             return {
                 ...rows[0],
@@ -303,6 +306,8 @@ class CajaService {
         try {
             const query = `
                 SELECT c.*,
+                    COALESCE(ua.nombre_completo, ua.username) as usuario_apertura_nombre,
+                    COALESCE(uc.nombre_completo, uc.username) as usuario_cierre_nombre,
                     COALESCE((
                         SELECT SUM(v.total)
                         FROM ventas v
@@ -318,6 +323,8 @@ class CajaService {
                           AND COALESCE(m.tipo_movimiento, 'SALIDA') = 'SALIDA'
                     ), 0) as gastos_efectivo_dia
                 FROM caja c
+                LEFT JOIN usuarios ua ON c.id_usuario_apertura = ua.id_usuario
+                LEFT JOIN usuarios uc ON c.id_usuario_cierre = uc.id_usuario
                 WHERE c.fecha_apertura = $1::date
                 ORDER BY c.hora_apertura DESC
                 LIMIT 1
@@ -329,9 +336,11 @@ class CajaService {
             let montoCalculado = Number(r.monto_actual ?? 0);
             if (r.estado === 'ABIERTA') {
                 montoCalculado = Number(r.monto_inicial || 0) + Number(r.ventas_efectivo_dia || 0) - Number(r.gastos_efectivo_dia || 0);
-            } else if (r.monto_final !== null && r.monto_final !== undefined) {
-                montoCalculado = Number(r.monto_final);
             }
+
+            const montoFinal = r.monto_final !== null && r.monto_final !== undefined ? Number(r.monto_final) : null;
+            const diferencia = montoFinal !== null ? (montoFinal - montoCalculado) : 0;
+            const usuarioCierreNombre = r.usuario_cierre_nombre || (r.estado === 'CERRADA' ? 'Cierre Automático del Sistema' : null);
 
             return new Caja(
                 r.id_caja,
@@ -340,10 +349,90 @@ class CajaService {
                 r.monto_inicial,
                 montoCalculado,
                 r.estado,
-                r.id_usuario_apertura
+                r.id_usuario_apertura,
+                montoFinal,
+                r.hora_cierre,
+                r.id_usuario_cierre,
+                diferencia,
+                r.usuario_apertura_nombre,
+                usuarioCierreNombre
             );
         } catch (err) {
             console.error("Error consultando caja por fecha: ", err.message);
+            throw err;
+        }
+    }
+
+    async getHistorialCortes({ limit = 60, fecha } = {}) {
+        try {
+            const lim = Number.isFinite(Number(limit)) ? Number(limit) : 60;
+            let query = `
+                SELECT 
+                    c.id_caja,
+                    c.fecha_apertura,
+                    c.hora_apertura,
+                    c.hora_cierre,
+                    c.monto_inicial,
+                    c.monto_final,
+                    c.monto_actual,
+                    CASE 
+                        WHEN c.monto_final IS NOT NULL THEN (c.monto_final - c.monto_actual)
+                        ELSE 0
+                    END as diferencia,
+                    c.estado,
+                    c.id_usuario_apertura,
+                    COALESCE(ua.nombre_completo, ua.username, 'No especificado') as usuario_apertura_nombre,
+                    c.id_usuario_cierre,
+                    CASE 
+                        WHEN c.id_usuario_cierre IS NOT NULL THEN COALESCE(uc.nombre_completo, uc.username)
+                        WHEN c.estado = 'CERRADA' THEN 'Cierre Automático del Sistema'
+                        ELSE NULL
+                    END as usuario_cierre_nombre,
+                    COALESCE((
+                        SELECT SUM(v.total)
+                        FROM ventas v
+                        WHERE v.fecha_venta >= c.hora_apertura 
+                          AND (c.hora_cierre IS NULL OR v.fecha_venta <= c.hora_cierre)
+                          AND v.metodo_pago = 'Efectivo'
+                          AND v.estado = 'COMPLETADA'
+                    ), 0) as ventas_efectivo,
+                    COALESCE((
+                        SELECT SUM(m.monto)
+                        FROM movimientos_caja m
+                        WHERE m.id_caja = c.id_caja
+                          AND m.metodo_pago = 'Efectivo'
+                          AND COALESCE(m.tipo_movimiento, 'SALIDA') = 'SALIDA'
+                    ), 0) as gastos_efectivo,
+                    COALESCE((
+                        SELECT SUM(v.total)
+                        FROM ventas v
+                        WHERE v.fecha_venta >= c.hora_apertura 
+                          AND (c.hora_cierre IS NULL OR v.fecha_venta <= c.hora_cierre)
+                          AND v.estado = 'COMPLETADA'
+                    ), 0) as total_ventas,
+                    COALESCE((
+                        SELECT SUM(m.monto)
+                        FROM movimientos_caja m
+                        WHERE m.id_caja = c.id_caja
+                          AND COALESCE(m.tipo_movimiento, 'SALIDA') = 'SALIDA'
+                    ), 0) as total_gastos
+                FROM caja c
+                LEFT JOIN usuarios ua ON c.id_usuario_apertura = ua.id_usuario
+                LEFT JOIN usuarios uc ON c.id_usuario_cierre = uc.id_usuario
+            `;
+            const params = [lim];
+
+            if (fecha) {
+                query += ` WHERE c.fecha_apertura = $2::date `;
+                params.push(fecha);
+            }
+
+            query += ` ORDER BY c.id_caja DESC LIMIT $1; `;
+
+            const { rows } = await pool.query(query, params);
+            return rows;
+        } catch (err) {
+            console.error("Error obteniendo historial de cortes de caja: ", err.message);
             throw err;
         }
     }

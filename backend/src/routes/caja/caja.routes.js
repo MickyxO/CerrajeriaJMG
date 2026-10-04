@@ -45,6 +45,7 @@ router.get("/getcajaestado", CajaController.getEstadoCaja);
  *         description: Error interno
  */
 router.get("/getcajasfechas", CajaController.getFechasCaja);
+router.get("/getcortescaja", CajaController.getHistorialCortes);
 
 /**
  * @swagger

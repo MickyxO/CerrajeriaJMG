@@ -1,0 +1,32 @@
+{
+  "name": "cerrajeria-jmg-pos",
+  "version": "1.0.0",
+  "description": "Sistema POS de Cerrajería JMG - Versión de Escritorio y Servidor Local",
+  "main": "electron/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "build:frontend": "npm --prefix frontend run build",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "pack": "npm run build:frontend && electron-builder --dir",
+    "dist": "npm run build:frontend && electron-builder --win"
+  },
+  "keywords": [
+    "pos",
+    "cerrajeria",
+    "electron"
+  ],
+  "author": "SoftSmith",
+  "license": "ISC",
+  "devDependencies": {
+    "cross-env": "^10.1.0",
+    "electron": "^44.5.1",
+    "electron-builder": "^26.15.3",
+    "wait-on": "^9.5.1"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.9"
+  }
+}

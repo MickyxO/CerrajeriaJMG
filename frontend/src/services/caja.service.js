@@ -11,6 +11,11 @@ export const cajaService = {
     return apiRequest("/getcajasfechas", { params: { limit } });
   },
 
+  /** Backend: GET /getcortescaja */
+  getCortes({ limit, fecha } = {}) {
+    return apiRequest("/getcortescaja", { params: { limit, fecha } });
+  },
+
   /** Backend: POST /postabrircaja */
   abrirCaja({ montoInicial, idUsuario }) {
     return apiRequest("/postabrircaja", {

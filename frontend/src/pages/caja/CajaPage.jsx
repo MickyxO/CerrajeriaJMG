@@ -23,6 +23,87 @@ function fmtDateTime(value) {
   return d.toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
 }
 
+function fmtDate(value) {
+  if (!value) return "-";
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) {
+    const clean = value.slice(0, 10);
+    const [yyyy, mm, dd] = clean.split("-");
+    const d = new Date(Number(yyyy), Number(mm) - 1, Number(dd));
+    return d.toLocaleDateString("es-MX", { dateStyle: "medium" });
+  }
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return d.toLocaleDateString("es-MX", { dateStyle: "medium" });
+}
+
+function fmtTime(value) {
+  if (!value) return "-";
+  const d = new Date(value);
+  if (!Number.isNaN(d.getTime())) {
+    return d.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" });
+  }
+  if (typeof value === "string" && value.includes(":")) {
+    const clean = value.trim();
+    if (!clean.includes("-") && !clean.includes("T")) {
+      const parts = clean.split(":");
+      if (parts.length >= 2) {
+        let h = parseInt(parts[0], 10);
+        const m = parts[1];
+        const ampm = h >= 12 ? "p.m." : "a.m.";
+        h = h % 12 || 12;
+        return `${h}:${m} ${ampm}`;
+      }
+    }
+  }
+  return String(value);
+}
+
+function fmtHorarioTurno(corte) {
+  if (!corte) return { openStr: "-", closeStr: "-", display: "-" };
+
+  // 1. Apertura
+  let openStr = "8:00 a.m.";
+  if (corte.hora_apertura) {
+    const dOpen = new Date(corte.hora_apertura);
+    if (!Number.isNaN(dOpen.getTime())) {
+      const h = dOpen.getHours();
+      // Si fue abierto en jornada regular (8am - 9pm), mostramos la hora real.
+      // Si fue apertura automática nocturna / recuperación (antes de 8am o después de 9pm), forzamos 8:00 a.m.
+      if (h >= 8 && h < 21) {
+        openStr = dOpen.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" });
+      } else {
+        openStr = "8:00 a.m.";
+      }
+    }
+  }
+
+  // 2. Cierre
+  let closeStr = "";
+  const isAutoClose = corte.estado === "CERRADA" && !corte.id_usuario_cierre;
+
+  if (corte.estado !== "CERRADA") {
+    closeStr = "(En curso)";
+  } else if (isAutoClose) {
+    closeStr = "8:00 p.m. (Auto)";
+  } else if (corte.hora_cierre) {
+    const dClose = new Date(corte.hora_cierre);
+    if (!Number.isNaN(dClose.getTime())) {
+      closeStr = dClose.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" });
+    } else {
+      closeStr = "8:00 p.m.";
+    }
+  } else {
+    closeStr = "8:00 p.m.";
+  }
+
+  return {
+    openStr,
+    closeStr,
+    display: `${openStr} → ${closeStr}`,
+    isAutoClose,
+  };
+}
+
 function sumByKey(rows, key) {
   if (!Array.isArray(rows)) return 0;
   return rows.reduce((acc, r) => acc + Number(r?.[key] ?? 0), 0);
@@ -52,6 +133,12 @@ export default function CajaPage() {
   const [cajaData, setCajaData] = useState(null);
   const [resumen, setResumen] = useState(null);
   const [movimientos, setMovimientos] = useState([]);
+
+  // Historial de Cortes de Caja
+  const [cortesHistorial, setCortesHistorial] = useState([]);
+  const [activeTab, setActiveTab] = useState("MOVIMIENTOS"); // 'MOVIMIENTOS' | 'CORTES'
+  const [corteModal, setCorteModal] = useState(null); // Detalle / Ficha de corte
+  const [filtroCortes, setFiltroCortes] = useState(""); // Buscador en cortes
 
   // Modificar Fondo Inicial (Monto Inicial)
   const [isEditingMontoInicial, setIsEditingMontoInicial] = useState(false);
@@ -89,15 +176,17 @@ export default function CajaPage() {
   const didMountRef = useRef(false);
 
   async function refresh(nextDate = selectedDate) {
-    const [estadoRes, resumenRes, movsRes] = await Promise.all([
+    const [estadoRes, resumenRes, movsRes, cortesRes] = await Promise.all([
       cajaService.getEstado({ fecha: nextDate }),
       cajaService.getResumen({ fecha: nextDate }),
       cajaService.getMovimientos({ fecha: nextDate }),
+      cajaService.getCortes({ limit: 60 }),
     ]);
     setEstado(estadoRes?.estado || null);
     setCajaData(estadoRes?.data || null);
     setResumen(resumenRes?.data || null);
     setMovimientos(Array.isArray(movsRes?.data) ? movsRes.data : []);
+    setCortesHistorial(Array.isArray(cortesRes?.data) ? cortesRes.data : []);
   }
 
   useEffect(() => {
@@ -284,6 +373,18 @@ export default function CajaPage() {
     if (filtro === "SALIDA") return list.filter((m) => m?.tipo === "SALIDA");
     return list;
   }, [movimientos, filtro]);
+
+  const cortesFiltrados = useMemo(() => {
+    if (!filtroCortes.trim()) return cortesHistorial;
+    const q = filtroCortes.toLowerCase().trim();
+    return cortesHistorial.filter((c) => {
+      const idMatch = String(c?.id_caja || "").includes(q);
+      const fechaMatch = String(c?.fecha_apertura || "").includes(q);
+      const userApertura = String(c?.usuario_apertura_nombre || "").toLowerCase();
+      const userCierre = String(c?.usuario_cierre_nombre || "").toLowerCase();
+      return idMatch || fechaMatch || userApertura.includes(q) || userCierre.includes(q);
+    });
+  }, [cortesHistorial, filtroCortes]);
 
   const canMutate = isToday && estado === "ABIERTA";
 
@@ -717,6 +818,83 @@ export default function CajaPage() {
         </div>
       </div>
 
+      {/* BANNER DE CORTE REGISTRADO SI LA CAJA ESTÁ CERRADA */}
+      {estado === "CERRADA" && cajaData && (
+        <div className="rounded-3xl border border-slate-700 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 p-5 text-white shadow-xl">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div className="flex items-center gap-4">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-inner">
+                <svg className="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center rounded-lg bg-emerald-500/20 px-2.5 py-0.5 text-xs font-black text-emerald-300 border border-emerald-500/30 uppercase tracking-wide">
+                    Corte de Caja Registrado
+                  </span>
+                  <span className="text-xs text-slate-400 font-bold">
+                    Caja #{cajaData?.Id}
+                  </span>
+                </div>
+                {(() => {
+                  const horarioHero = fmtHorarioTurno({
+                    hora_apertura: cajaData?.HoraApertura,
+                    hora_cierre: cajaData?.HoraCierre,
+                    estado: cajaData?.Estado,
+                    id_usuario_cierre: cajaData?.UsuarioCierre,
+                  });
+                  return (
+                    <>
+                      <h3 className="text-base sm:text-lg font-black text-white mt-1">
+                        Turno cerrado ({horarioHero.closeStr}) por {cajaData?.UsuarioCierreNombre || "Cajero / Sistema"}
+                      </h3>
+                      <p className="text-xs text-slate-400 font-medium">
+                        Apertura: {horarioHero.openStr} ({cajaData?.UsuarioAperturaNombre || "Turno Regular"}) · Fecha: {fmtDate(cajaData?.FechaApertura || selectedDate)}
+                      </p>
+                    </>
+                  );
+                })()}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="rounded-2xl bg-white/5 border border-white/10 px-4 py-2.5 text-right min-w-[130px]">
+                <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Físico Contado</span>
+                <strong className="text-lg font-black text-emerald-300">
+                  {cajaData?.MontoFinal !== null && cajaData?.MontoFinal !== undefined ? fmtMoney(cajaData.MontoFinal) : "N/D"}
+                </strong>
+              </div>
+
+              <div className="rounded-2xl bg-white/5 border border-white/10 px-4 py-2.5 text-right min-w-[130px]">
+                <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Esperado Sistema</span>
+                <strong className="text-lg font-black text-slate-200">
+                  {fmtMoney(cajaData?.MontoActual ?? 0)}
+                </strong>
+              </div>
+
+              {cajaData?.Diferencia !== null && cajaData?.Diferencia !== undefined && (
+                <div className={`rounded-2xl border px-4 py-2.5 text-right min-w-[130px] ${
+                  Math.abs(cajaData.Diferencia) < 0.01
+                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                    : cajaData.Diferencia > 0
+                    ? "bg-blue-500/10 border-blue-500/30 text-blue-300"
+                    : "bg-rose-500/10 border-rose-500/30 text-rose-300"
+                }`}>
+                  <span className="block text-[10px] font-extrabold uppercase tracking-wider">
+                    {Math.abs(cajaData.Diferencia) < 0.01 ? "Caja Cuadrada" : cajaData.Diferencia > 0 ? "Sobrante" : "Faltante"}
+                  </span>
+                  <strong className="text-lg font-black">
+                    {cajaData.Diferencia > 0 ? "+" : ""}{fmtMoney(cajaData.Diferencia)}
+                  </strong>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* 4. DESGLOSE UNIFICADO POR MÉTODO DE PAGO */}
       <section className="flex flex-col gap-4 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-200 pb-5 mb-2 gap-4">
@@ -789,211 +967,425 @@ export default function CajaPage() {
         </div>
       </section>
 
-      {/* 5. TABLA DE MOVIMIENTOS DETALLADOS CON FILTROS */}
-      <section className="flex flex-col gap-3 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-2">
-            <svg className="h-5 w-5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
-              <rect x="8" y="2" width="8" height="4" rx="1" />
-            </svg>
-            <h2 className="text-base font-black text-slate-800">
-              Movimientos Detallados ({movimientosFiltrados.length})
-            </h2>
+      {/* 5. SECCIÓN DE MOVIMIENTOS Y CORTES DE CAJA */}
+      <section className="flex flex-col gap-4 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs">
+        {/* ENCABEZADO CON PESTAÑAS (TABS) */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab("MOVIMIENTOS")}
+              className={`flex items-center gap-2 rounded-2xl px-4 py-2 text-xs sm:text-sm font-black transition-all cursor-pointer ${
+                activeTab === "MOVIMIENTOS"
+                  ? "bg-slate-900 text-white shadow-xs"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+              }`}
+            >
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+                <rect x="8" y="2" width="8" height="4" rx="1" />
+              </svg>
+              <span>Movimientos de la Fecha ({movimientosFiltrados.length})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("CORTES")}
+              className={`flex items-center gap-2 rounded-2xl px-4 py-2 text-xs sm:text-sm font-black transition-all cursor-pointer ${
+                activeTab === "CORTES"
+                  ? "bg-blue-600 text-white shadow-xs"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+              }`}
+            >
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+                <line x1="16" x2="16" y1="2" y2="6" />
+                <line x1="8" x2="8" y1="2" y2="6" />
+                <line x1="3" x2="21" y1="10" y2="10" />
+                <path d="m9 16 2 2 4-4" />
+              </svg>
+              <span>Historial de Cortes de Caja ({cortesHistorial.length})</span>
+            </button>
           </div>
 
-          {/* FILTROS TÁCTILES */}
-          <div className="flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 p-1">
-            <button
-              type="button"
-              onClick={() => setFiltro("TODOS")}
-              className={`rounded-xl px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
-                filtro === "TODOS" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Todos
-            </button>
-            <button
-              type="button"
-              onClick={() => setFiltro("ENTRADA")}
-              className={`rounded-xl px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
-                filtro === "ENTRADA" ? "bg-emerald-600 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Ventas (Entradas)
-            </button>
-            <button
-              type="button"
-              onClick={() => setFiltro("SALIDA")}
-              className={`rounded-xl px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
-                filtro === "SALIDA" ? "bg-rose-600 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Gastos (Salidas)
-            </button>
-          </div>
+          {/* CONTROLES / FILTROS SEGÚN TAB */}
+          {activeTab === "MOVIMIENTOS" ? (
+            <div className="flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 p-1">
+              <button
+                type="button"
+                onClick={() => setFiltro("TODOS")}
+                className={`rounded-xl px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
+                  filtro === "TODOS" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Todos
+              </button>
+              <button
+                type="button"
+                onClick={() => setFiltro("ENTRADA")}
+                className={`rounded-xl px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
+                  filtro === "ENTRADA" ? "bg-emerald-600 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Ventas (Entradas)
+              </button>
+              <button
+                type="button"
+                onClick={() => setFiltro("SALIDA")}
+                className={`rounded-xl px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
+                  filtro === "SALIDA" ? "bg-rose-600 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Gastos (Salidas)
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <div className="relative min-w-[260px]">
+                <svg className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+                <input
+                  type="text"
+                  placeholder="Buscar corte por fecha, ID o cajero…"
+                  value={filtroCortes}
+                  onChange={(e) => setFiltroCortes(e.target.value)}
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-3 text-xs font-semibold text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
+                />
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* LISTADO DE MOVIMIENTOS */}
-        {movimientosFiltrados.length === 0 ? (
-          <div className="flex h-36 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 text-center text-slate-400">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
-              <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />
-                <path d="M8 7h8M8 11h8M8 15h5" />
-              </svg>
-            </div>
-            <p className="mt-2 text-xs font-semibold">No hay movimientos para este filtro.</p>
+        {/* CONTENIDO SEGÚN TAB ACTIVA */}
+        {activeTab === "MOVIMIENTOS" ? (
+          <div>
+            {movimientosFiltrados.length === 0 ? (
+              <div className="flex h-36 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 text-center text-slate-400">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                  <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />
+                    <path d="M8 7h8M8 11h8M8 15h5" />
+                  </svg>
+                </div>
+                <p className="mt-2 text-xs font-semibold">No hay movimientos para este filtro.</p>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {movimientosFiltrados.map((m) => {
+                  const isEntrada = m?.tipo === "ENTRADA";
+                  const isAnulado =
+                    (m?.concepto && String(m.concepto).includes("[ANULAD")) || Number(m?.monto ?? 0) === 0;
+
+                  const isVenta =
+                    m?.origen === "VENTA" ||
+                    (!m?.origen && isEntrada && !String(m?.concepto || "").toLowerCase().includes("préstamo"));
+                  const isPrestamoEntrada = isEntrada && !isVenta;
+                  const isDevolucionCambio =
+                    !isEntrada && String(m?.concepto || "").toLowerCase().includes("devolución préstamo");
+
+                  return (
+                    <div
+                      key={`${m?.tipo}-${m?.id}-${m?.fechaHora}`}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 transition-all hover:bg-slate-50 hover:border-slate-200"
+                    >
+                      <div className="flex items-center gap-3">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-black ${
+                            isVenta
+                              ? "border border-emerald-200 bg-emerald-100/90 text-emerald-900"
+                              : isPrestamoEntrada
+                              ? "border border-indigo-200 bg-indigo-100 text-indigo-900"
+                              : isDevolucionCambio
+                              ? "border border-amber-200 bg-amber-100 text-amber-900"
+                              : "border border-rose-200 bg-rose-100/90 text-rose-900"
+                          }`}
+                        >
+                          <span>
+                            {isVenta ? "↓" : isPrestamoEntrada ? "🪙" : isDevolucionCambio ? "🤝" : "↑"}
+                          </span>
+                          <span>
+                            {isVenta
+                              ? "VENTA"
+                              : isPrestamoEntrada
+                              ? "PRÉSTAMO CAMBIO"
+                              : isDevolucionCambio
+                              ? "DEV. CAMBIO"
+                              : "GASTO"}
+                          </span>
+                        </span>
+
+                        <div className="flex flex-col">
+                          <strong className="text-xs font-bold text-slate-800">
+                            {m?.concepto || (isEntrada ? "Venta en mostrador" : "Salida de caja")}
+                          </strong>
+                          <span className="text-[11px] text-slate-400">
+                            {fmtDateTime(m?.fechaHora)} · {m?.metodoPago || "Efectivo"} · Cajero: {m?.usuario || "Turno"}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-4">
+                        <div className="text-right">
+                          <div
+                            className={`text-sm font-black ${
+                              isEntrada
+                                ? isPrestamoEntrada
+                                  ? "text-indigo-700"
+                                  : "text-emerald-700"
+                                : isDevolucionCambio
+                                ? "text-amber-700"
+                                : "text-rose-700"
+                            }`}
+                          >
+                            {isEntrada ? "+" : "-"}{fmtMoney(m?.monto)}
+                          </div>
+                          {isAnulado && (
+                            <span className="text-[10px] font-bold text-rose-600 uppercase">Anulado</span>
+                          )}
+                        </div>
+
+                        {/* BOTONES DE ACCIÓN */}
+                        <div className="flex items-center gap-1">
+                          {isVenta ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => navigate(`/ventas/${m?.id}`)}
+                                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                              >
+                                Ver
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAccionError(null);
+                                  setMotivoAccion("");
+                                  setVentaAccion({ id: m?.id });
+                                }}
+                                disabled={!canMutate || isAnulado || isAccionando}
+                                className="rounded-xl border border-rose-200 bg-white px-2.5 py-1 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-40 cursor-pointer"
+                                title="Anular venta y reintegrar stock"
+                              >
+                                Anular
+                              </button>
+                            </>
+                          ) : isPrestamoEntrada ? (
+                            <span className="text-[11px] text-slate-400 italic px-1">
+                              Sin impacto en ventas
+                            </span>
+                          ) : (
+                            <>
+                              {!isDevolucionCambio && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setAccionError(null);
+                                    setMotivoAccion("");
+                                    setEditGasto({
+                                      id: m?.id,
+                                      montoStr: String(m?.monto ?? ""),
+                                      metodoPago: m?.metodoPago ?? "Efectivo",
+                                      concepto: m?.concepto ?? "",
+                                    });
+                                  }}
+                                  disabled={!canMutate || isAnulado || isAccionando}
+                                  className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+                                >
+                                  Editar
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAccionError(null);
+                                  setMotivoAccion("");
+                                  setGastoAccion({
+                                    id: m?.id,
+                                    monto: m?.monto,
+                                    metodoPago: m?.metodoPago,
+                                    concepto: m?.concepto,
+                                  });
+                                }}
+                                disabled={!canMutate || isAnulado || isAccionando}
+                                className="rounded-xl border border-rose-200 bg-white px-2.5 py-1 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-40 cursor-pointer"
+                              >
+                                Anular
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         ) : (
-          <div className="flex flex-col gap-2">
-            {movimientosFiltrados.map((m) => {
-              const isEntrada = m?.tipo === "ENTRADA";
-              const isAnulado =
-                (m?.concepto && String(m.concepto).includes("[ANULAD")) || Number(m?.monto ?? 0) === 0;
-
-              const isVenta =
-                m?.origen === "VENTA" ||
-                (!m?.origen && isEntrada && !String(m?.concepto || "").toLowerCase().includes("préstamo"));
-              const isPrestamoEntrada = isEntrada && !isVenta;
-              const isDevolucionCambio =
-                !isEntrada && String(m?.concepto || "").toLowerCase().includes("devolución préstamo");
-
-              return (
-                <div
-                  key={`${m?.tipo}-${m?.id}-${m?.fechaHora}`}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 transition-all hover:bg-slate-50 hover:border-slate-200"
-                >
-                  <div className="flex items-center gap-3">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-black ${
-                        isVenta
-                          ? "border border-emerald-200 bg-emerald-100/90 text-emerald-900"
-                          : isPrestamoEntrada
-                          ? "border border-indigo-200 bg-indigo-100 text-indigo-900"
-                          : isDevolucionCambio
-                          ? "border border-amber-200 bg-amber-100 text-amber-900"
-                          : "border border-rose-200 bg-rose-100/90 text-rose-900"
-                      }`}
-                    >
-                      <span>
-                        {isVenta ? "↓" : isPrestamoEntrada ? "🪙" : isDevolucionCambio ? "🤝" : "↑"}
-                      </span>
-                      <span>
-                        {isVenta
-                          ? "VENTA"
-                          : isPrestamoEntrada
-                          ? "PRÉSTAMO CAMBIO"
-                          : isDevolucionCambio
-                          ? "DEV. CAMBIO"
-                          : "GASTO"}
-                      </span>
-                    </span>
-
-                    <div className="flex flex-col">
-                      <strong className="text-xs font-bold text-slate-800">
-                        {m?.concepto || (isEntrada ? "Venta en mostrador" : "Salida de caja")}
-                      </strong>
-                      <span className="text-[11px] text-slate-400">
-                        {fmtDateTime(m?.fechaHora)} · {m?.metodoPago || "Efectivo"} · Cajero: {m?.usuario || "Turno"}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-4">
-                    <div className="text-right">
-                      <div
-                        className={`text-sm font-black ${
-                          isEntrada
-                            ? isPrestamoEntrada
-                              ? "text-indigo-700"
-                              : "text-emerald-700"
-                            : isDevolucionCambio
-                            ? "text-amber-700"
-                            : "text-rose-700"
-                        }`}
-                      >
-                        {isEntrada ? "+" : "-"}{fmtMoney(m?.monto)}
-                      </div>
-                      {isAnulado && (
-                        <span className="text-[10px] font-bold text-rose-600 uppercase">Anulado</span>
-                      )}
-                    </div>
-
-                    {/* BOTONES DE ACCIÓN */}
-                    <div className="flex items-center gap-1">
-                      {isVenta ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/ventas/${m?.id}`)}
-                            className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
-                          >
-                            Ver
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setAccionError(null);
-                              setMotivoAccion("");
-                              setVentaAccion({ id: m?.id });
-                            }}
-                            disabled={!canMutate || isAnulado || isAccionando}
-                            className="rounded-xl border border-rose-200 bg-white px-2.5 py-1 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-40 cursor-pointer"
-                            title="Anular venta y reintegrar stock"
-                          >
-                            Anular
-                          </button>
-                        </>
-                      ) : isPrestamoEntrada ? (
-                        <span className="text-[11px] text-slate-400 italic px-1">
-                          Sin impacto en ventas
-                        </span>
-                      ) : (
-                        <>
-                          {!isDevolucionCambio && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setAccionError(null);
-                                setMotivoAccion("");
-                                setEditGasto({
-                                  id: m?.id,
-                                  montoStr: String(m?.monto ?? ""),
-                                  metodoPago: m?.metodoPago ?? "Efectivo",
-                                  concepto: m?.concepto ?? "",
-                                });
-                              }}
-                              disabled={!canMutate || isAnulado || isAccionando}
-                              className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
-                            >
-                              Editar
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setAccionError(null);
-                              setMotivoAccion("");
-                              setGastoAccion({
-                                id: m?.id,
-                                monto: m?.monto,
-                                metodoPago: m?.metodoPago,
-                                concepto: m?.concepto,
-                              });
-                            }}
-                            disabled={!canMutate || isAnulado || isAccionando}
-                            className="rounded-xl border border-rose-200 bg-white px-2.5 py-1 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-40 cursor-pointer"
-                          >
-                            Anular
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
+          /* TABLA Y LISTADO DE CORTES DE CAJA */
+          <div>
+            {cortesFiltrados.length === 0 ? (
+              <div className="flex h-36 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 text-center text-slate-400">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                  <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+                    <line x1="16" x2="16" y1="2" y2="6" />
+                    <line x1="8" x2="8" y1="2" y2="6" />
+                    <line x1="3" x2="21" y1="10" y2="10" />
+                  </svg>
                 </div>
-              );
-            })}
+                <p className="mt-2 text-xs font-semibold">No se encontraron cortes de caja registrados con ese criterio.</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-2xl border border-slate-200">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                    <tr>
+                      <th className="py-3 px-4"># Corte</th>
+                      <th className="py-3 px-4">Fecha & Horario</th>
+                      <th className="py-3 px-4">Fondo Inicial</th>
+                      <th className="py-3 px-4">Ventas / Gastos Ef.</th>
+                      <th className="py-3 px-4">Esperado Sistema</th>
+                      <th className="py-3 px-4">Físico Contado</th>
+                      <th className="py-3 px-4">Diferencia</th>
+                      <th className="py-3 px-4">Responsables</th>
+                      <th className="py-3 px-4 text-center">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 bg-white">
+                    {cortesFiltrados.map((corte) => {
+                      const isCorteCerrado = corte?.estado === "CERRADA";
+                      const dif = corte?.diferencia;
+                      const hasDif = dif !== null && dif !== undefined && isCorteCerrado;
+
+                      const horarioCorte = fmtHorarioTurno(corte);
+
+                      return (
+                        <tr key={`corte-row-${corte.id_caja}`} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            <div className="flex items-center gap-2">
+                              <span className="font-black text-slate-900 text-sm">#{corte.id_caja}</span>
+                              <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-black ${
+                                isCorteCerrado
+                                  ? "bg-slate-100 text-slate-700 border border-slate-200"
+                                  : "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                              }`}>
+                                {corte.estado}
+                              </span>
+                            </div>
+                          </td>
+
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            <strong className="block font-bold text-slate-800">
+                              {fmtDate(corte.fecha_apertura)}
+                            </strong>
+                            <span className="text-[11px] text-slate-500 font-medium">
+                              {horarioCorte.display}
+                            </span>
+                          </td>
+
+                          <td className="py-3 px-4 whitespace-nowrap font-bold text-slate-700">
+                            {fmtMoney(corte.monto_inicial)}
+                          </td>
+
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            <span className="text-emerald-700 font-bold block">+{fmtMoney(corte.ventas_efectivo)}</span>
+                            <span className="text-rose-600 font-bold block">-{fmtMoney(corte.gastos_efectivo)}</span>
+                          </td>
+
+                          <td className="py-3 px-4 whitespace-nowrap font-black text-slate-900">
+                            {fmtMoney(corte.monto_actual)}
+                          </td>
+
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            {isCorteCerrado && corte.monto_final !== null ? (
+                              <strong className="text-emerald-700 font-black text-sm">
+                                {fmtMoney(corte.monto_final)}
+                              </strong>
+                            ) : (
+                              <span className="text-slate-400 italic">En curso</span>
+                            )}
+                          </td>
+
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            {!hasDif ? (
+                              <span className="text-slate-400">-</span>
+                            ) : Math.abs(dif) < 0.01 ? (
+                              <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 px-2.5 py-1 text-xs font-black text-emerald-700 border border-emerald-200">
+                                <span>✓</span>
+                                <span>Cuadrada</span>
+                              </span>
+                            ) : dif > 0 ? (
+                              <span className="inline-flex items-center gap-1 rounded-xl bg-blue-50 px-2.5 py-1 text-xs font-black text-blue-700 border border-blue-200">
+                                <span>+{fmtMoney(dif)}</span>
+                                <span className="text-[10px] font-bold uppercase">(Sobrante)</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-2.5 py-1 text-xs font-black text-rose-700 border border-rose-200">
+                                <span>{fmtMoney(dif)}</span>
+                                <span className="text-[10px] font-bold uppercase">(Faltante)</span>
+                              </span>
+                            )}
+                          </td>
+
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            <span className="block text-slate-700 font-medium">
+                              <span className="text-slate-400 text-[10px] font-bold uppercase">Abrió:</span> {corte.usuario_apertura_nombre}
+                            </span>
+                            {isCorteCerrado && (
+                              <span className="block text-slate-700 font-medium">
+                                <span className="text-slate-400 text-[10px] font-bold uppercase">Cerró:</span> {corte.usuario_cierre_nombre}
+                              </span>
+                            )}
+                          </td>
+
+                          <td className="py-3 px-4 whitespace-nowrap text-center">
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setCorteModal(corte)}
+                                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 hover:border-slate-300 transition-all cursor-pointer shadow-2xs"
+                                title="Ver Ficha y Auditoría Completa"
+                              >
+                                <svg className="h-3.5 w-3.5 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                  <polyline points="14 2 14 8 20 8" />
+                                  <line x1="16" y1="13" x2="8" y2="13" />
+                                  <line x1="16" y1="17" x2="8" y2="17" />
+                                </svg>
+                                <span>Ficha</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (corte.fecha_apertura) {
+                                    setSelectedDate(corte.fecha_apertura);
+                                    setActiveTab("MOVIMIENTOS");
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 hover:border-slate-300 transition-all cursor-pointer shadow-2xs"
+                                title="Cargar y ver todos los movimientos de este día"
+                              >
+                                <svg className="h-3.5 w-3.5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                  <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+                                  <line x1="16" x2="16" y1="2" y2="6" />
+                                  <line x1="8" x2="8" y1="2" y2="6" />
+                                  <line x1="3" x2="21" y1="10" y2="10" />
+                                </svg>
+                                <span>Ver Día</span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
       </section>
@@ -1440,6 +1832,197 @@ export default function CajaPage() {
                 className="rounded-xl bg-rose-600 px-5 py-2 text-xs font-black text-white hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
               >
                 {isAccionando ? "Anulando…" : "Anular Gasto"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: FICHA DETALLADA DE CORTE DE CAJA */}
+      {corteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="flex w-full max-w-2xl flex-col rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            {/* Header del Modal */}
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+                  <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+                    <line x1="16" x2="16" y1="2" y2="6" />
+                    <line x1="8" x2="8" y1="2" y2="6" />
+                    <line x1="3" x2="21" y1="10" y2="10" />
+                    <path d="m9 16 2 2 4-4" />
+                  </svg>
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-lg font-black text-slate-900">
+                      Corte de Caja #{corteModal.id_caja}
+                    </h3>
+                    <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-black ${
+                      corteModal.estado === "CERRADA"
+                        ? "bg-slate-100 text-slate-700 border border-slate-200"
+                        : "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                    }`}>
+                      {corteModal.estado}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-400 font-semibold">
+                    Turno del {fmtDate(corteModal.fecha_apertura)}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setCorteModal(null)}
+                className="rounded-full bg-slate-100 p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-200 cursor-pointer"
+              >
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+
+            {/* Grid de Auditoría y Turnos */}
+            <div className="my-5 flex flex-col gap-4">
+              {/* Turno y Horarios */}
+              {(() => {
+                const horarioModal = fmtHorarioTurno(corteModal);
+                return (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl bg-slate-50 p-4 border border-slate-100">
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Apertura</span>
+                      <strong className="text-sm font-black text-slate-800">
+                        {horarioModal.openStr}
+                      </strong>
+                      <span className="text-xs text-slate-600">
+                        Responsable: <span className="font-bold text-slate-900">{corteModal.usuario_apertura_nombre}</span>
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col gap-1 border-t sm:border-t-0 sm:border-l border-slate-200 pt-2 sm:pt-0 sm:pl-4">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Cierre</span>
+                      <strong className="text-sm font-black text-slate-800">
+                        {horarioModal.closeStr}
+                      </strong>
+                      <span className="text-xs text-slate-600">
+                        Responsable: <span className="font-bold text-slate-900">{corteModal.usuario_cierre_nombre}</span>
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Conciliación de Efectivo */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+                <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider mb-3">
+                  Conciliación de Efectivo (Flujo en Mostrador)
+                </h4>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="rounded-xl bg-slate-50 p-3">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Fondo Base</span>
+                    <strong className="text-sm font-black text-slate-800">{fmtMoney(corteModal.monto_inicial)}</strong>
+                  </div>
+                  <div className="rounded-xl bg-emerald-50/60 p-3 border border-emerald-100">
+                    <span className="text-[10px] font-bold text-emerald-700 uppercase block">+ Ventas Efectivo</span>
+                    <strong className="text-sm font-black text-emerald-800">+{fmtMoney(corteModal.ventas_efectivo)}</strong>
+                  </div>
+                  <div className="rounded-xl bg-rose-50/60 p-3 border border-rose-100">
+                    <span className="text-[10px] font-bold text-rose-700 uppercase block">- Gastos Efectivo</span>
+                    <strong className="text-sm font-black text-rose-800">-{fmtMoney(corteModal.gastos_efectivo)}</strong>
+                  </div>
+                  <div className="rounded-xl bg-slate-100 p-3 border border-slate-200">
+                    <span className="text-[10px] font-extrabold text-slate-600 uppercase block">= Esperado Sistema</span>
+                    <strong className="text-sm font-black text-slate-900">{fmtMoney(corteModal.monto_actual)}</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Resultado del Cierre Físico */}
+              {corteModal.estado === "CERRADA" ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-2xl bg-emerald-50 p-4 border border-emerald-200">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block">
+                      Efectivo Físico Contado
+                    </span>
+                    <strong className="text-2xl font-black text-emerald-900 mt-1 block">
+                      {fmtMoney(corteModal.monto_final)}
+                    </strong>
+                    <span className="text-[11px] text-emerald-600 font-medium">
+                      Monto ingresado por el cajero al cerrar
+                    </span>
+                  </div>
+
+                  <div className={`rounded-2xl p-4 border ${
+                    Math.abs(corteModal.diferencia ?? 0) < 0.01
+                      ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                      : (corteModal.diferencia ?? 0) > 0
+                      ? "bg-blue-50 border-blue-200 text-blue-900"
+                      : "bg-rose-50 border-rose-200 text-rose-900"
+                  }`}>
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider block">
+                      Diferencia de Caja
+                    </span>
+                    <strong className="text-2xl font-black mt-1 block">
+                      {Math.abs(corteModal.diferencia ?? 0) < 0.01
+                        ? "Cuadrada ($0.00)"
+                        : `${(corteModal.diferencia ?? 0) > 0 ? "+" : ""}${fmtMoney(corteModal.diferencia)}`}
+                    </strong>
+                    <span className="text-[11px] font-medium opacity-80">
+                      {Math.abs(corteModal.diferencia ?? 0) < 0.01
+                        ? "El dinero físico coincidió exactamente con el sistema."
+                        : (corteModal.diferencia ?? 0) > 0
+                        ? "Sobrante de efectivo reportado."
+                        : "Faltante de efectivo reportado."}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-2xl bg-amber-50 p-4 border border-amber-200 text-amber-900">
+                  <div className="flex items-center gap-2">
+                    <span className="text-base font-black">ℹ️</span>
+                    <span className="text-xs font-bold">Caja en curso: este turno aún no ha sido cerrado formalmente.</span>
+                  </div>
+                </div>
+              )}
+
+              {/* Total Globales de Venta */}
+              <div className="flex flex-wrap items-center justify-between rounded-2xl bg-slate-50 px-4 py-3 border border-slate-200/80 text-xs">
+                <span className="text-slate-500 font-bold">Total Facturado en este día (Todas las formas de pago):</span>
+                <strong className="text-sm font-black text-slate-900">{fmtMoney(corteModal.total_ventas)}</strong>
+              </div>
+            </div>
+
+            {/* Acciones del Modal */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                onClick={() => {
+                  if (corteModal.fecha_apertura) {
+                    setSelectedDate(corteModal.fecha_apertura);
+                    setActiveTab("MOVIMIENTOS");
+                    setCorteModal(null);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-2xl bg-slate-900 px-4 py-2.5 text-xs font-black text-white hover:bg-slate-800 transition-all cursor-pointer shadow-xs"
+              >
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+                  <line x1="16" x2="16" y1="2" y2="6" />
+                  <line x1="8" x2="8" y1="2" y2="6" />
+                  <line x1="3" x2="21" y1="10" y2="10" />
+                </svg>
+                <span>Cargar Movimientos de esta Fecha</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCorteModal(null)}
+                className="rounded-2xl border border-slate-200 px-5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100 transition-all cursor-pointer"
+              >
+                Cerrar
               </button>
             </div>
           </div>
