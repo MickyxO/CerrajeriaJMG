@@ -4,3 +4,4 @@ skills-lock.json
 /documents
 node_modules/
 dist-electron/
+database/*.sql
