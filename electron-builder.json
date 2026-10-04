@@ -8,8 +8,7 @@
   "publish": {
     "provider": "github",
     "owner": "MickyxO",
-    "repo": "CerrajeriaJMG",
-    "releaseType": "release"
+    "repo": "CerrajeriaJMG"
   },
   "files": [
     "electron/**/*",
@@ -62,6 +61,7 @@
     "icon": "electron/assets/icon.ico"
   },
   "nsis": {
+    "artifactName": "cerrajeria-jmg-pos-setup-${version}.${ext}",
     "oneClick": false,
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
