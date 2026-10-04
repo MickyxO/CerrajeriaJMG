@@ -8,7 +8,8 @@
   "publish": {
     "provider": "github",
     "owner": "MickyxO",
-    "repo": "CerrajeriaJMG"
+    "repo": "CerrajeriaJMG",
+    "releaseType": "release"
   },
   "files": [
     "electron/**/*",
