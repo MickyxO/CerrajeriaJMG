@@ -26,10 +26,22 @@ jobs:
         run: npm install
 
       - name: Install backend dependencies (production only)
-        run: npm --prefix backend install --omit=dev
+        working-directory: backend
+        run: npm install --omit=dev
 
       - name: Install frontend dependencies
-        run: npm --prefix frontend install
+        working-directory: frontend
+        run: npm install
+
+      - name: Clean recursive symlinks if any
+        shell: powershell
+        run: |
+          if (Test-Path "backend/node_modules/cerrajeria-jmg-pos") {
+            Remove-Item -Recurse -Force "backend/node_modules/cerrajeria-jmg-pos"
+          }
+          if (Test-Path "node_modules/cerrajeria-jmg-pos") {
+            Remove-Item -Recurse -Force "node_modules/cerrajeria-jmg-pos"
+          }
 
       - name: Prepare environment and asset placeholders
         shell: powershell
