@@ -1,28 +1,66 @@
-function getDynamicApiUrl() {
+/**
+ * Resuelve dinámicamente la URL base de la API:
+ * 1. Variable de entorno VITE_API_URL (si está definida en compilación).
+ * 2. Si se definió una IP manual en localStorage (útil para laptops clientes en red).
+ * 3. Si la ventana corre en Electron o navegador local en localhost / 127.0.0.1 -> http://localhost:3000.
+ * 4. Si una laptop o tablet accede vía IP de red local (ej. 192.168.1.X) -> http://192.168.1.X:3000.
+ */
+export function getDynamicApiUrl() {
   if (import.meta.env?.VITE_API_URL) {
-    return import.meta.env.VITE_API_URL;
+    return import.meta.env.VITE_API_URL.replace(/\/$/, "");
   }
-  // En el navegador dentro de la red local / intranet, conectar automáticamente a la IP del servidor
-  if (typeof window !== "undefined" && window.location?.hostname) {
-    const protocol = window.location.protocol || "http:";
-    return `${protocol}//${window.location.hostname}:3000`;
+
+  if (typeof window !== "undefined" && window.location) {
+    // Soporte para configurar manualmente la IP del servidor en terminales secundarias
+    const storedServer =
+      window.localStorage?.getItem("server_ip") ||
+      window.localStorage?.getItem("pos_server_ip") ||
+      window.localStorage?.getItem("api_url");
+
+    if (storedServer && storedServer.trim() !== "") {
+      const clean = storedServer.trim().replace(/\/$/, "");
+      return clean.startsWith("http://") || clean.startsWith("https://")
+        ? clean
+        : `http://${clean}:3000`;
+    }
+
+    const { hostname, protocol, port } = window.location;
+    const proto = protocol && protocol.startsWith("http") ? protocol : "http:";
+
+    // Si ya estamos accediendo por el puerto 3000 (servido por Express en Electron o LAN)
+    if (port === "3000") {
+      return `${proto}//${hostname}:3000`;
+    }
+
+    // Si estamos en entorno de desarrollo local (ej. Vite en localhost:5173)
+    if (hostname === "localhost" || hostname === "127.0.0.1") {
+      return "http://localhost:3000";
+    }
+
+    // Si un dispositivo secundario se conecta por IP de red local a otro puerto
+    if (hostname) {
+      return `${proto}//${hostname}:3000`;
+    }
   }
+
   return "http://localhost:3000";
 }
 
-export const API_URL = getDynamicApiUrl().replace(/\/$/, "");
+export const API_URL = getDynamicApiUrl();
 
 function buildUrl(path, params) {
-	const url = new URL(path, API_URL);
+  const base = getDynamicApiUrl();
+  const cleanPath = path.startsWith("/") ? path : `/${path}`;
+  const url = new URL(cleanPath, base.endsWith("/") ? base : `${base}/`);
 
-	if (params && typeof params === "object") {
-		Object.entries(params).forEach(([key, value]) => {
-			if (value === undefined || value === null || value === "") return;
-			url.searchParams.set(key, String(value));
-		});
-	}
+  if (params && typeof params === "object") {
+    Object.entries(params).forEach(([key, value]) => {
+      if (value === undefined || value === null || value === "") return;
+      url.searchParams.set(key, String(value));
+    });
+  }
 
-	return url.toString();
+  return url.toString();
 }
 
 async function parseResponse(response) {

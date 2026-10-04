@@ -1,3 +1,4 @@
+const fs = require("fs");
 const path = require("path");
 require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
 const express = require("express");
@@ -5,6 +6,7 @@ const cors = require("cors");
 const swaggerUi = require("swagger-ui-express");
 
 const SwaggerSpeci = require("./swagger/swaggerspecification");
+const { BASE_UPLOAD_DIR } = require("./middlewares/upload");
 
 const categoriaRoutes = require("./routes/categoria/categoria.routes");
 const itemsRoutes = require("./routes/items/items.routes");
@@ -21,8 +23,28 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Servir archivos estáticos locales (imágenes subidas) directamente desde disco
-app.use("/uploads", express.static(path.resolve(__dirname, "../uploads")));
+// Servir archivos estáticos locales (imágenes subidas) dinámicamente desde disco
+app.use("/uploads", express.static(BASE_UPLOAD_DIR));
+
+// Servir frontend compilado (resolución dinámica para dev y empaquetado)
+function getFrontendDistPath() {
+  const candidates = [
+    path.resolve(__dirname, "../../frontend/dist"),
+    path.join(process.resourcesPath || "", "app.asar.unpacked", "frontend", "dist"),
+    path.join(process.resourcesPath || "", "frontend", "dist"),
+    path.resolve(process.cwd(), "frontend/dist"),
+    path.resolve(process.cwd(), "../frontend/dist"),
+  ];
+  for (const c of candidates) {
+    if (c && fs.existsSync(path.join(c, "index.html"))) {
+      return c;
+    }
+  }
+  return path.resolve(__dirname, "../../frontend/dist");
+}
+
+const distPath = getFrontendDistPath();
+app.use(express.static(distPath));
 
 // Endpoint de salud
 app.get('/health', (req, res) => {
@@ -41,30 +63,54 @@ app.use("/", reportesRoutes);
 // Swagger UI local
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(SwaggerSpeci));
 
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`🚀 Servidor POS Local corriendo en el puerto ${PORT}`);
-  console.log(`📡 Accesible localmente en http://localhost:${PORT}`);
-
-  let autoCloseRunning = false;
-  const runAutoCloseCheck = async (trigger) => {
-    if (autoCloseRunning) return;
-    autoCloseRunning = true;
-    try {
-      const result = await CajaService.autoCloseOpenCajaIfNeeded();
-      if (result?.closed) {
-        console.log(
-          `[CajaAutoClose:${trigger}] Caja #${result?.cierre?.id_caja} cerrada automáticamente (${result?.motivo}).`
-        );
-      }
-    } catch (err) {
-      console.error(`[CajaAutoClose:${trigger}] Error:`, err.message);
-    } finally {
-      autoCloseRunning = false;
-    }
-  };
-
-  runAutoCloseCheck("startup");
-  const everyMs = Math.max(30_000, Number(process.env.CAJA_AUTOCLOSE_CHECK_MS) || 60_000);
-  setInterval(() => runAutoCloseCheck("interval"), everyMs);
+// Fallback para SPA (Single Page Application):
+// Cualquier petición GET que no empiece con /api o /uploads devuelve index.html
+app.use((req, res, next) => {
+  if (req.method !== "GET") return next();
+  if (req.path.startsWith("/api") || req.path.startsWith("/uploads")) {
+    return next();
+  }
+  const indexPath = path.join(distPath, "index.html");
+  if (fs.existsSync(indexPath)) {
+    return res.sendFile(indexPath);
+  }
+  return next();
 });
+
+const PORT = process.env.PORT || 3000;
+
+if (process.env.NODE_ENV !== "test") {
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`🚀 Servidor POS Local corriendo en el puerto ${PORT}`);
+    console.log(`📡 Accesible localmente en http://localhost:${PORT}`);
+    console.log(`📁 Almacenamiento de imágenes montado en: ${BASE_UPLOAD_DIR}`);
+    if (fs.existsSync(distPath)) {
+      console.log(`💻 Frontend estático servido desde: ${distPath}`);
+    }
+
+    let autoCloseRunning = false;
+    const runAutoCloseCheck = async (trigger) => {
+      if (autoCloseRunning) return;
+      autoCloseRunning = true;
+      try {
+        const result = await CajaService.autoCloseOpenCajaIfNeeded();
+        if (result?.closed) {
+          console.log(
+            `[CajaAutoClose:${trigger}] Caja #${result?.cierre?.id_caja} cerrada automáticamente (${result?.motivo}).`
+          );
+        }
+      } catch (err) {
+        console.error(`[CajaAutoClose:${trigger}] Error:`, err.message);
+      } finally {
+        autoCloseRunning = false;
+      }
+    };
+
+    runAutoCloseCheck("startup");
+    const everyMs = Math.max(30_000, Number(process.env.CAJA_AUTOCLOSE_CHECK_MS) || 60_000);
+    setInterval(() => runAutoCloseCheck("interval"), everyMs);
+  });
+}
+
+module.exports = app;
+

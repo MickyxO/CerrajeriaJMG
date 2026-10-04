@@ -122,8 +122,14 @@ class VentaController {
 			const idVenta = await VentaService.crearVenta(datosVenta, carrito);
 			return res.status(201).json({ message: "Venta creada exitosamente", idVenta });
 		} catch (err) {
-			// Usamos 400 para errores de validación/reglas de negocio (caja cerrada, etc.)
-			return res.status(400).json({ error: err.message });
+			// 400 para reglas de negocio/validación; 500 para fallos internos de base de datos / transacciones
+			const isClientError =
+				err.message?.includes("obligatorio") ||
+				err.message?.includes("no encontrado") ||
+				err.message?.includes("Caja cerrada");
+
+			const statusCode = isClientError ? 400 : 500;
+			return res.status(statusCode).json({ error: err.message });
 		}
 	}
 

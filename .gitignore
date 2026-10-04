@@ -1,3 +1,6 @@
 /.agents\skills
 .agents/
 skills-lock.json
+/documents
+node_modules/
+dist-electron/

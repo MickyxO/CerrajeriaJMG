@@ -1,0 +1,66 @@
+{
+  "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
+  "appId": "com.softsmith.cerrajeriajmg",
+  "productName": "Cerrajería JMG POS",
+  "directories": {
+    "output": "dist-electron"
+  },
+  "publish": {
+    "provider": "github",
+    "owner": "MickyxO",
+    "repo": "CerrajeriaJMG"
+  },
+  "files": [
+    "electron/**/*",
+    "backend/**/*",
+    "backend/.env",
+    "frontend/dist/**/*",
+    "!backend/uploads/**/*",
+    "!frontend/src/**/*",
+    "!frontend/public/**/*",
+    "!frontend/node_modules/**/*",
+    "!frontend/vite.config.js",
+    "!frontend/postcss.config.js",
+    "!frontend/tailwind.config.js",
+    "!frontend/eslint.config.js",
+    "!database/**/*",
+    "!documents/**/*",
+    "!scripts/**/*",
+    "!scratch/**/*",
+    "!.agents/**/*",
+    "!skills-lock.json",
+    "!**/*.git*",
+    "!**/*.md",
+    "!**/node_modules/*/{CHANGELOG.md,README.md,README,test,tests,example,examples}"
+  ],
+  "asarUnpack": [
+    "backend/**/*",
+    "frontend/dist/**/*"
+  ],
+  "extraResources": [
+    {
+      "from": "backend/uploads",
+      "to": "default-uploads"
+    }
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "icon": "electron/assets/icon.ico"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Cerrajería JMG",
+    "installerIcon": "electron/assets/icon.ico",
+    "uninstallerIcon": "electron/assets/icon.ico"
+  }
+}

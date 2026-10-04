@@ -1,5 +1,19 @@
 class Caja {
-    constructor(IdCaja, FechaApertura, HoraApertura, MontoInicial, MontoActual, Estado, UsuarioApertura) {
+    constructor(
+        IdCaja,
+        FechaApertura,
+        HoraApertura,
+        MontoInicial,
+        MontoActual,
+        Estado,
+        UsuarioApertura,
+        MontoFinal = null,
+        HoraCierre = null,
+        UsuarioCierre = null,
+        Diferencia = 0,
+        UsuarioAperturaNombre = null,
+        UsuarioCierreNombre = null
+    ) {
         this.IdCaja = IdCaja;
         this.FechaApertura = FechaApertura;
         this.HoraApertura = HoraApertura;
@@ -7,6 +21,12 @@ class Caja {
         this.MontoActual = MontoActual;
         this.Estado = Estado;
         this.UsuarioApertura = UsuarioApertura;
+        this.MontoFinal = MontoFinal;
+        this.HoraCierre = HoraCierre;
+        this.UsuarioCierre = UsuarioCierre;
+        this.Diferencia = Diferencia;
+        this.UsuarioAperturaNombre = UsuarioAperturaNombre;
+        this.UsuarioCierreNombre = UsuarioCierreNombre;
     }
 }
 

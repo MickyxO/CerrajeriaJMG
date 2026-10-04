@@ -1,0 +1,58 @@
+name: Continuous Deployment (CD)
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Release (Windows)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js v20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install root dependencies
+        run: npm install
+
+      - name: Install backend dependencies
+        run: npm --prefix backend install
+
+      - name: Install frontend dependencies
+        run: npm --prefix frontend install
+
+      - name: Prepare environment and asset placeholders
+        shell: powershell
+        run: |
+          if (!(Test-Path "backend/.env")) {
+            @"
+          DATABASE_URL=postgresql://postgres:root@localhost:5432/cerrajeria_prod
+          DB_TIMEZONE=America/Mexico_City
+          APP_TIMEZONE=America/Mexico_City
+          PORT=3000
+          NODE_ENV=production
+          "@ | Out-File -FilePath "backend/.env" -Encoding utf8
+          }
+          New-Item -ItemType Directory -Force -Path "backend/uploads/items"
+          New-Item -ItemType Directory -Force -Path "backend/uploads/categorias"
+          if (!(Test-Path "backend/uploads/items/.gitkeep")) {
+            New-Item -ItemType File -Force -Path "backend/uploads/items/.gitkeep"
+          }
+          if (!(Test-Path "backend/uploads/categorias/.gitkeep")) {
+            New-Item -ItemType File -Force -Path "backend/uploads/categorias/.gitkeep"
+          }
+
+      - name: Build and Publish Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm run dist -- --publish always

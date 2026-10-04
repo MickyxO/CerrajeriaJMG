@@ -91,6 +91,17 @@ class CajaController {
         }
     }
 
+    // GET: Obtener historial completo de cortes de caja realizados
+    async getHistorialCortes(req, res) {
+        try {
+            const { limit, fecha } = req.query || {};
+            const cortes = await CajaService.getHistorialCortes({ limit, fecha });
+            return res.status(200).json({ success: true, data: cortes });
+        } catch (err) {
+            return res.status(500).json({ success: false, error: err.message });
+        }
+    }
+
     // POST: Abrir caja
     async abrirCaja(req, res) {
         try {
