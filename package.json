@@ -1,6 +1,6 @@
 {
   "name": "cerrajeria-jmg-pos",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Sistema POS de Cerrajería JMG - Versión de Escritorio y Servidor Local",
   "main": "electron/main.js",
   "private": true,

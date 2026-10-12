@@ -186,6 +186,34 @@ router.get("/buscaritems", ItemsController.searchByNombre);
 
 /**
  * @swagger
+ * /items/verificar-nombre:
+ *   get:
+ *     tags:
+ *       - Items
+ *     summary: Verificar si ya existe un item activo con un nombre determinado
+ *     parameters:
+ *       - in: query
+ *         name: nombre
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Nombre a verificar
+ *       - in: query
+ *         name: excludeId
+ *         required: false
+ *         schema:
+ *           type: integer
+ *         description: ID de item a excluir de la verificación (para edición)
+ *     responses:
+ *       200:
+ *         description: Resultado de la verificación
+ *       500:
+ *         description: Error interno del servidor
+ */
+router.get("/items/verificar-nombre", ItemsController.checkDuplicateNombre);
+
+/**
+ * @swagger
  * /postitem:
  *   post:
  *     tags:

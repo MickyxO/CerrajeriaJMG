@@ -132,6 +132,17 @@ class ItemsController {
         }
     }
 
+    async checkDuplicateNombre(req, res) {
+        try {
+            const nombre = req.query?.nombre;
+            const excludeId = req.query?.excludeId;
+            const result = await ItemsService.checkDuplicateNombre(nombre, excludeId);
+            return res.status(200).json(result);
+        } catch (err) {
+            return res.status(500).json({ error: err.message });
+        }
+    }
+
     async create(req, res) {
         try {
             const insertId = await ItemsService.createItem(req.body);

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { reportesService } from "../../services/reportes.service";
+import InventarioReporte from "../../components/reportes/InventarioReporte";
+import ProductosMasVendidos from "../../components/reportes/ProductosMasVendidos";
 
 const money = new Intl.NumberFormat("es-MX", {
   style: "currency",
@@ -56,10 +58,6 @@ export default function ReportesPage() {
   const [bestLoading, setBestLoading] = useState(true);
   const [bestError, setBestError] = useState(null);
   const [best, setBest] = useState([]);
-
-  const [worstLoading, setWorstLoading] = useState(true);
-  const [worstError, setWorstError] = useState(null);
-  const [worst, setWorst] = useState([]);
 
   const [itemLoading, setItemLoading] = useState(false);
   const [itemError, setItemError] = useState(null);
@@ -145,31 +143,6 @@ export default function ReportesPage() {
       }
     }
     loadBest();
-    return () => {
-      cancelled = true;
-    };
-  }, [range]);
-
-  // Cargar peores vendidos
-  useEffect(() => {
-    let cancelled = false;
-    async function loadWorst() {
-      setWorstLoading(true);
-      setWorstError(null);
-      try {
-        const res = await reportesService.getWorstSellers({ range, limit: 10, incluyeInactivos: false });
-        if (cancelled) return;
-        setWorst(Array.isArray(res?.data) ? res.data : []);
-      } catch (e) {
-        if (cancelled) return;
-        setWorstError(e?.message || "Error al cargar peores vendidos");
-        setWorst([]);
-      } finally {
-        if (cancelled) return;
-        setWorstLoading(false);
-      }
-    }
-    loadWorst();
     return () => {
       cancelled = true;
     };
@@ -627,267 +600,22 @@ export default function ReportesPage() {
         )}
       </section>
 
-      {/* 4. PRODUCTOS MÁS Y MENOS VENDIDOS */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Más Vendidos */}
-        <section className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600 border border-amber-100">
-                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                </svg>
-              </div>
-              <div>
-                <h3 className="text-base font-black text-slate-900 tracking-tight">Top Productos Más Vendidos</h3>
-                <p className="text-xs text-slate-400 font-medium">Mayor volumen y facturación</p>
-              </div>
-            </div>
-            <span className="text-xs font-black px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-full border border-emerald-200">
-              Top {best.length}
-            </span>
-          </div>
+      {/* 4. TOP PRODUCTOS MÁS VENDIDOS & RENTABILIDAD (HORIZONTAL) */}
+      <section>
+        <ProductosMasVendidos
+          items={best}
+          loading={bestLoading}
+          error={bestError}
+          totalVentasPeriodo={resumenData?.resumen?.totalVentas || 0}
+          selectedItemId={itemId}
+          onSelectItem={selectItem}
+        />
+      </section>
 
-          {bestError && (
-            <div className="p-3 bg-red-50 text-red-600 rounded-2xl text-xs font-bold border border-red-200">
-              {bestError}
-            </div>
-          )}
-
-          {bestLoading ? (
-            <div className="p-8 text-center text-sm text-slate-400 font-medium">Cargando productos...</div>
-          ) : best.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-400 font-medium bg-slate-50 rounded-2xl border border-slate-200">
-              Sin ventas registradas en el periodo.
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-slate-200 overflow-hidden">
-              {/* Vista Móvil: Cards (< md) */}
-              <div className="md:hidden divide-y divide-slate-100 bg-white">
-                {best.map((r, idx) => {
-                  const isSelected = String(r.IdItem) === String(itemId);
-                  return (
-                    <div
-                      key={r.IdItem}
-                      className={`p-3.5 space-y-2 transition-colors ${
-                        isSelected ? "bg-indigo-50/75" : "hover:bg-slate-50/80"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-start gap-2 min-w-0 flex-1">
-                          <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-xs font-black ${
-                            idx === 0
-                              ? "bg-amber-100 text-amber-900 border border-amber-300"
-                              : idx === 1
-                              ? "bg-slate-200 text-slate-800"
-                              : idx === 2
-                              ? "bg-amber-50 text-amber-800 border border-amber-200"
-                              : "bg-slate-100 text-slate-500"
-                          }`}>
-                            #{idx + 1}
-                          </span>
-                          <span className="font-bold text-sm text-slate-900 leading-snug">
-                            {r.Nombre || `#${r.IdItem}`}
-                          </span>
-                        </div>
-                        <span className="font-black text-sm text-indigo-700 shrink-0">
-                          {fmtMoney(r.Ingresos)}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between text-xs pt-0.5">
-                        <span className="inline-flex items-center gap-1 rounded-xl bg-slate-100 px-2.5 py-1 font-bold text-slate-700 border border-slate-200/80">
-                          <strong className="text-slate-900 font-extrabold">{r.Unidades}</strong> {r.Unidades === 1 ? "unidad vendida" : "unidades vendidas"}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => selectItem(r.IdItem)}
-                          className="inline-flex items-center gap-1 px-3 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold rounded-xl transition-all cursor-pointer border border-indigo-200/80 text-xs active:scale-95"
-                        >
-                          <span>Ver detalle</span>
-                          <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="m9 18 6-6-6-6" />
-                          </svg>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Vista Desktop: Tabla completa (≥ md) */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-left border-collapse text-sm">
-                  <thead className="bg-slate-100/75 border-b border-slate-200 text-slate-600 font-black text-xs uppercase tracking-wider">
-                    <tr>
-                      <th className="py-2.5 px-3">#</th>
-                      <th className="py-2.5 px-3">Producto</th>
-                      <th className="py-2.5 px-3 text-right">Unidades</th>
-                      <th className="py-2.5 px-3 text-right">Ingresos</th>
-                      <th className="py-2.5 px-3 text-center">Acción</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {best.map((r, idx) => {
-                      const isSelected = String(r.IdItem) === String(itemId);
-                      return (
-                        <tr
-                          key={r.IdItem}
-                          className={`transition-colors ${
-                            isSelected ? "bg-indigo-50/75 font-semibold" : "hover:bg-slate-50/80"
-                          }`}
-                        >
-                          <td className="py-2.5 px-3 font-bold text-slate-400 text-xs">{idx + 1}</td>
-                          <td className="py-2.5 px-3 font-bold text-slate-900 truncate max-w-[180px]">
-                            {r.Nombre || `#${r.IdItem}`}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-black text-slate-900">{r.Unidades}</td>
-                          <td className="py-2.5 px-3 text-right font-black text-indigo-700">{fmtMoney(r.Ingresos)}</td>
-                          <td className="py-2.5 px-3 text-center">
-                            <button
-                              type="button"
-                              onClick={() => selectItem(r.IdItem)}
-                              className="text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-xl transition-all cursor-pointer"
-                            >
-                              Ver
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* Menos Vendidos */}
-        <section className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600 border border-slate-200">
-                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="10" />
-                  <polyline points="12 6 12 12 16 14" />
-                </svg>
-              </div>
-              <div>
-                <h3 className="text-base font-black text-slate-900 tracking-tight">Productos con Menos Movimiento</h3>
-                <p className="text-xs text-slate-400 font-medium">Bajo movimiento o stock estancado</p>
-              </div>
-            </div>
-            <span className="text-xs font-black px-2.5 py-1 bg-rose-50 text-rose-700 rounded-full border border-rose-200">
-              Bottom {worst.length}
-            </span>
-          </div>
-
-          {worstError && (
-            <div className="p-3 bg-red-50 text-red-600 rounded-2xl text-xs font-bold border border-red-200">
-              {worstError}
-            </div>
-          )}
-
-          {worstLoading ? (
-            <div className="p-8 text-center text-sm text-slate-400 font-medium">Cargando productos...</div>
-          ) : worst.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-400 font-medium bg-slate-50 rounded-2xl border border-slate-200">
-              Sin datos para este periodo.
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-slate-200 overflow-hidden">
-              {/* Vista Móvil: Cards (< md) */}
-              <div className="md:hidden divide-y divide-slate-100 bg-white">
-                {worst.map((r, idx) => {
-                  const isSelected = String(r.IdItem) === String(itemId);
-                  return (
-                    <div
-                      key={r.IdItem}
-                      className={`p-3.5 space-y-2 transition-colors ${
-                        isSelected ? "bg-indigo-50/75" : "hover:bg-slate-50/80"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-start gap-2 min-w-0 flex-1">
-                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 text-xs font-black">
-                            #{idx + 1}
-                          </span>
-                          <span className="font-bold text-sm text-slate-900 leading-snug">
-                            {r.Nombre || `#${r.IdItem}`}
-                          </span>
-                        </div>
-                        <span className="font-black text-sm text-slate-700 shrink-0">
-                          {fmtMoney(r.Ingresos)}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between text-xs pt-0.5">
-                        <span className="inline-flex items-center gap-1 rounded-xl bg-slate-100 px-2.5 py-1 font-bold text-slate-700 border border-slate-200/80">
-                          <strong className="text-slate-900 font-extrabold">{r.Unidades}</strong> {r.Unidades === 1 ? "unidad vendida" : "unidades vendidas"}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => selectItem(r.IdItem)}
-                          className="inline-flex items-center gap-1 px-3 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold rounded-xl transition-all cursor-pointer border border-indigo-200/80 text-xs active:scale-95"
-                        >
-                          <span>Ver detalle</span>
-                          <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="m9 18 6-6-6-6" />
-                          </svg>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Vista Desktop: Tabla completa (≥ md) */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-left border-collapse text-sm">
-                  <thead className="bg-slate-100/75 border-b border-slate-200 text-slate-600 font-black text-xs uppercase tracking-wider">
-                    <tr>
-                      <th className="py-2.5 px-3">#</th>
-                      <th className="py-2.5 px-3">Producto</th>
-                      <th className="py-2.5 px-3 text-right">Unidades</th>
-                      <th className="py-2.5 px-3 text-right">Ingresos</th>
-                      <th className="py-2.5 px-3 text-center">Acción</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {worst.map((r, idx) => {
-                      const isSelected = String(r.IdItem) === String(itemId);
-                      return (
-                        <tr
-                          key={r.IdItem}
-                          className={`transition-colors ${
-                            isSelected ? "bg-indigo-50/75 font-semibold" : "hover:bg-slate-50/80"
-                          }`}
-                        >
-                          <td className="py-2.5 px-3 font-bold text-slate-400 text-xs">{idx + 1}</td>
-                          <td className="py-2.5 px-3 font-bold text-slate-900 truncate max-w-[180px]">
-                            {r.Nombre || `#${r.IdItem}`}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-black text-slate-600">{r.Unidades}</td>
-                          <td className="py-2.5 px-3 text-right font-black text-slate-600">{fmtMoney(r.Ingresos)}</td>
-                          <td className="py-2.5 px-3 text-center">
-                            <button
-                              type="button"
-                              onClick={() => selectItem(r.IdItem)}
-                              className="text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-xl transition-all cursor-pointer"
-                            >
-                              Ver
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </section>
-      </div>
+      {/* 5. PRODUCTOS CON MENOS MOVIMIENTO (STOCK ESTANCADO - HORIZONTAL) */}
+      <section>
+        <InventarioReporte onSelectItem={selectItem} />
+      </section>
 
       {/* 5. DRILL-DOWN / DETALLE POR PRODUCTO */}
       {itemId && (

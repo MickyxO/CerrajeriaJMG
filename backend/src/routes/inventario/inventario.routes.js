@@ -100,5 +100,6 @@ router.post("/postajustestock", InventarioController.ajustarStock);
  *         description: Material desperdiciado registrado exitosamente
  */
 router.post("/postdesperdicio", InventarioController.registrarDesperdicio);
+router.post("/postconsumorefaccion", InventarioController.registrarConsumoRefaccion);
 
 module.exports = router;

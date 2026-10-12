@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { cajaService } from "../../services/caja.service";
 import { ventasService } from "../../services/ventas.service";
 import { useAuth } from "../../hooks/useAuth";
+import Select from "../../components/common/Select";
 
 const money = new Intl.NumberFormat("es-MX", {
   style: "currency",
@@ -741,7 +742,6 @@ export default function CajaPage() {
                     className="w-32 rounded-xl border border-blue-500 bg-white px-3 py-1.5 text-lg font-black text-slate-800 focus:outline-none"
                     value={montoInicialEdit}
                     onChange={(e) => setMontoInicialEdit(e.target.value)}
-                    autoFocus
                     onKeyDown={(e) => {
                       if (e.key === "Enter") handleActualizarMontoInicial();
                       if (e.key === "Escape") setIsEditingMontoInicial(false);
@@ -1602,7 +1602,6 @@ export default function CajaPage() {
                 <input
                   type="number"
                   inputMode="decimal"
-                  autoFocus
                   className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-base font-black text-slate-800 focus:border-blue-500 focus:outline-none"
                   value={montoFinalFisico}
                   onChange={(e) => setMontoFinalFisico(e.target.value)}
@@ -1734,16 +1733,12 @@ export default function CajaPage() {
 
               <label className="flex flex-col gap-1 text-xs font-bold text-slate-700">
                 <span>Método de Pago:</span>
-                <select
-                  className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-500 focus:outline-none"
+                <Select
                   value={editGasto.metodoPago}
                   onChange={(e) => setEditGasto((v) => ({ ...v, metodoPago: e.target.value }))}
                   disabled={isAccionando}
-                >
-                  <option>Efectivo</option>
-                  <option>Transferencia</option>
-                  <option>Tarjeta</option>
-                </select>
+                  options={["Efectivo", "Transferencia", "Tarjeta"]}
+                />
               </label>
 
               <label className="flex flex-col gap-1 text-xs font-bold text-slate-700">

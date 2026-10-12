@@ -23,4 +23,12 @@ export const inventarioService = {
       body: { idItem, cantidad, idUsuario, motivo },
     });
   },
+
+  /** Backend: POST /postconsumorefaccion - Vincula una refacción a un servicio y descuenta su stock */
+  registrarConsumoRefaccion({ idItemRefaccion, idItemServicio, cantidad, idUsuario, motivo } = {}) {
+    return apiRequest("/postconsumorefaccion", {
+      method: "POST",
+      body: { idItemRefaccion, idItemServicio, cantidad, idUsuario, motivo },
+    });
+  },
 };

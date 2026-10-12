@@ -54,6 +54,13 @@ export const itemsService = {
     });
   },
 
+  /** Backend: GET /items/verificar-nombre?nombre=...&excludeId=... */
+  verificarNombre(nombre, { excludeId } = {}) {
+    return apiRequest("/items/verificar-nombre", {
+      params: { nombre, excludeId: excludeId || undefined },
+    });
+  },
+
   /** Backend: POST /postitem */
   crearItem(payload) {
     return apiRequest("/postitem", { method: "POST", body: payload });

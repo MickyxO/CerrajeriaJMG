@@ -203,16 +203,21 @@ class ReportesService {
       SELECT
         dv.id_item AS "IdItem",
         COALESCE(NULLIF(dv.nombre_item_snapshot, ''), i.nombre) AS "Nombre",
+        COALESCE(c.nombre, 'Sin categoría') AS "Categoria",
         SUM(dv.cantidad) AS "Unidades",
-        SUM(dv.subtotal) AS "Ingresos"
+        SUM(dv.subtotal) AS "Ingresos",
+        COALESCE(i.stock_actual, 0) AS "StockActual",
+        COALESCE(i.stock_minimo, 1) AS "StockMinimo",
+        COALESCE(i.costo_referencia, 0)::numeric AS "CostoReferencia"
       FROM detalle_ventas dv
       JOIN ventas v ON v.id_venta = dv.id_venta
       LEFT JOIN items i ON i.id_item = dv.id_item
+      LEFT JOIN categorias c ON c.id_categoria = i.id_categoria
       WHERE dv.id_item IS NOT NULL
         AND v.fecha_venta >= ($1::timestamptz AT TIME ZONE 'UTC')
         AND v.estado = 'COMPLETADA'
         AND COALESCE(v.total, 0) <> 0
-      GROUP BY dv.id_item, "Nombre"
+      GROUP BY dv.id_item, i.nombre, dv.nombre_item_snapshot, c.nombre, i.stock_actual, i.stock_minimo, i.costo_referencia
       ORDER BY "Unidades" DESC, "Ingresos" DESC
       LIMIT $2
     `;
@@ -226,8 +231,12 @@ class ReportesService {
       data: rows.map((r) => ({
         IdItem: r.IdItem,
         Nombre: r.Nombre,
+        Categoria: r.Categoria,
         Unidades: Number(r.Unidades || 0),
         Ingresos: Number(r.Ingresos || 0),
+        StockActual: Number(r.StockActual || 0),
+        StockMinimo: Number(r.StockMinimo || 1),
+        CostoReferencia: Number(r.CostoReferencia || 0),
       })),
     };
   }
@@ -357,6 +366,85 @@ class ReportesService {
         Unidades: Number(r.Unidades || 0),
         Ingresos: Number(r.Ingresos || 0),
       })),
+    };
+  }
+
+  async getStockEstancado({ minDias, limit, idCategoria, soloConStock = true } = {}) {
+    const params = [];
+    const conditions = [
+      `i.es_servicio = FALSE`,
+      `i.activo = TRUE`,
+    ];
+
+    if (String(soloConStock).toLowerCase() !== "false") {
+      conditions.push(`i.stock_actual > 0`);
+    }
+
+    if (idCategoria) {
+      params.push(Number(idCategoria));
+      conditions.push(`i.id_categoria = $${params.length}`);
+    }
+
+    let havingClause = "";
+    if (minDias !== undefined && minDias !== null && !isNaN(Number(minDias))) {
+      params.push(Number(minDias));
+      havingClause = `HAVING (MAX(v.fecha_venta) IS NULL OR (CURRENT_DATE - DATE(MAX(v.fecha_venta))) >= $${params.length})`;
+    }
+
+    let limitClause = "";
+    if (limit) {
+      const lim = Math.max(1, Math.min(500, Number(limit)));
+      params.push(lim);
+      limitClause = `LIMIT $${params.length}`;
+    }
+
+    const query = `
+      SELECT
+        i.id_item AS "id_item",
+        i.nombre AS "producto",
+        COALESCE(c.nombre, 'Sin categoría') AS "categoria",
+        i.stock_actual AS "stock_actual",
+        COALESCE(i.costo_referencia, 0)::numeric AS "costo_referencia",
+        ROUND((i.stock_actual * COALESCE(i.costo_referencia, 0))::numeric, 2) AS "capital_estancado",
+        CASE
+          WHEN MAX(v.fecha_venta) IS NULL THEN 'Nunca'
+          ELSE (CURRENT_DATE - DATE(MAX(v.fecha_venta)))::text
+        END AS "dias_sin_rotacion",
+        MAX(v.fecha_venta) AS "ultima_fecha_venta"
+      FROM items i
+      LEFT JOIN categorias c ON i.id_categoria = c.id_categoria
+      LEFT JOIN detalle_ventas dv ON i.id_item = dv.id_item
+      LEFT JOIN ventas v ON dv.id_venta = v.id_venta AND v.estado = 'COMPLETADA'
+      WHERE ${conditions.join(" AND ")}
+      GROUP BY i.id_item, i.nombre, c.nombre, i.stock_actual, i.costo_referencia
+      ${havingClause}
+      ORDER BY "capital_estancado" DESC, i.stock_actual DESC
+      ${limitClause}
+    `;
+
+    const { rows } = await pool.query(query, params);
+
+    const data = rows.map((r) => ({
+      id_item: r.id_item,
+      producto: r.producto,
+      categoria: r.categoria,
+      stock_actual: Number(r.stock_actual || 0),
+      costo_referencia: Number(r.costo_referencia || 0),
+      capital_estancado: Number(r.capital_estancado || 0),
+      dias_sin_rotacion: r.dias_sin_rotacion,
+      ultima_fecha_venta: r.ultima_fecha_venta,
+    }));
+
+    const totalCapitalEstancado = data.reduce((acc, item) => acc + item.capital_estancado, 0);
+    const totalUnidadesEstancadas = data.reduce((acc, item) => acc + item.stock_actual, 0);
+
+    return {
+      totalItems: data.length,
+      resumenFinanciero: {
+        totalCapitalEstancado: Math.round(totalCapitalEstancado * 100) / 100,
+        totalUnidadesEstancadas,
+      },
+      data,
     };
   }
 }

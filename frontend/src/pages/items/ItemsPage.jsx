@@ -6,6 +6,9 @@ import { API_URL } from "../../services/api";
 import { resolveImageUrl } from "../../utils/image";
 import { useAuth } from "../../hooks/useAuth";
 import { useConfirmModal } from "../../hooks/useConfirmModal";
+import ItemFormModal from "../../components/items/ItemFormModal";
+import Select from "../../components/common/Select";
+import { Wrench, Search, MapPin, Check, X } from "lucide-react";
 
 const money = new Intl.NumberFormat("es-MX", {
   style: "currency",
@@ -26,26 +29,6 @@ function fmtDateTime(value) {
   return d.toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" });
 }
 
-function emptyItemForm() {
-  return {
-    IdItem: null,
-    Nombre: "",
-    Descripcion: "",
-    IdCategoria: "",
-    PrecioVenta: "",
-    CostoReferencia: "",
-    EsServicio: false,
-    StockActual: "0",
-    StockMinimo: "5",
-    CompatibilidadMarca: "",
-    TipoChip: "",
-    Frecuencia: "",
-    Activo: true,
-    ImagenUrl: null,
-    CodigoUbicacion: "",
-    AlertaStock: true,
-  };
-}
 
 function emptyCategoriaForm() {
   return {
@@ -87,14 +70,9 @@ export default function ItemsPage() {
   const [catPickerSearch, setCatPickerSearch] = useState("");
   const [catPickerMacro, setCatPickerMacro] = useState("TODAS");
 
-  // Modal: Edición / Creación de Item
+  // Modal: Edición / Creación de Item (Gestionado por ItemFormModal)
   const [showItemModal, setShowItemModal] = useState(false);
-  const [itemForm, setItemForm] = useState(emptyItemForm());
-  const [itemFormError, setItemFormError] = useState(null);
-  const [isSavingItem, setIsSavingItem] = useState(false);
-  const [uploadFile, setUploadFile] = useState(null);
-  const [remoteImageUrl, setRemoteImageUrl] = useState("");
-  const [eliminarFoto, setEliminarFoto] = useState(false);
+  const [selectedItemForEdit, setSelectedItemForEdit] = useState(null);
 
   // Modal: Conteo Físico Rápido y Específico
   const [countModalItem, setCountModalItem] = useState(null);
@@ -109,6 +87,181 @@ export default function ItemsPage() {
   const [catForm, setCatForm] = useState(emptyCategoriaForm());
   const [catFormError, setCatFormError] = useState(null);
   const [isSavingCat, setIsSavingCat] = useState(false);
+
+  // Modal: Vincular Refacción a Servicio (Salida de Stock)
+  const [vincularServicio, setVincularServicio] = useState(null);
+  const [refaccionBusqueda, setRefaccionBusqueda] = useState("");
+  const [refaccionSeleccionada, setRefaccionSeleccionada] = useState(null);
+  const [refaccionCantidad, setRefaccionCantidad] = useState("1");
+  const [refaccionNota, setRefaccionNota] = useState("");
+  const [isSavingRefaccion, setIsSavingRefaccion] = useState(false);
+  const [refaccionError, setRefaccionError] = useState(null);
+  const [refaccionSuccess, setRefaccionSuccess] = useState(null);
+
+  function openVincularRefaccionModal(serviceItem) {
+    setVincularServicio(serviceItem);
+    setRefaccionBusqueda("");
+    const currentRefId = serviceItem.IdItemRefaccion ?? serviceItem.id_item_refaccion;
+    const currentPart = currentRefId
+      ? items.find((it) => (it.IdItem ?? it.id_item) === currentRefId)
+      : null;
+    setRefaccionSeleccionada(currentPart || null);
+    setRefaccionCantidad(String(serviceItem.CantidadRefaccion ?? serviceItem.cantidad_refaccion ?? 1));
+    setRefaccionNota(`Consumo en servicio: ${serviceItem.Nombre}`);
+    setRefaccionError(null);
+    setRefaccionSuccess(null);
+  }
+
+  const refaccionesDisponibles = useMemo(() => {
+    const fisicos = items.filter((it) => !it.EsServicio && it.Activo);
+    if (!refaccionBusqueda.trim()) return fisicos.slice(0, 40);
+    const q = refaccionBusqueda.trim().toLowerCase();
+    const tokens = q.split(/\s+/).filter(Boolean);
+    return fisicos
+      .filter((it) => {
+        const target = `${it.Nombre || ""} ${it.CompatibilidadMarca || ""} ${it.CodigoUbicacion || ""} ${it.IdItem || ""}`.toLowerCase();
+        return tokens.every((token) => target.includes(token));
+      })
+      .slice(0, 40);
+  }, [items, refaccionBusqueda]);
+
+  async function handleGuardarRefaccionVinculada(e) {
+    if (e) e.preventDefault();
+    if (!vincularServicio) return;
+    const servId = vincularServicio.IdItem ?? vincularServicio.id_item;
+    const cant = Math.max(1, parseInt(refaccionCantidad, 10) || 1);
+    const refId = refaccionSeleccionada ? (refaccionSeleccionada.IdItem ?? refaccionSeleccionada.id_item) : null;
+
+    setIsSavingRefaccion(true);
+    setRefaccionError(null);
+    try {
+      await itemsService.actualizarItem(servId, {
+        IdItemRefaccion: refId,
+        CantidadRefaccion: cant,
+      });
+
+      // Actualizar estado local inmediatamente
+      setItems((prev) =>
+        prev.map((it) => {
+          if ((it.IdItem ?? it.id_item) === servId) {
+            return {
+              ...it,
+              IdItemRefaccion: refId,
+              id_item_refaccion: refId,
+              CantidadRefaccion: cant,
+              cantidad_refaccion: cant,
+              NombreRefaccionVinculada: refaccionSeleccionada?.Nombre || null,
+              StockRefaccionVinculada: refaccionSeleccionada?.StockActual ?? null,
+              UbicacionRefaccionVinculada: refaccionSeleccionada?.CodigoUbicacion || null,
+            };
+          }
+          return it;
+        })
+      );
+
+      setRefaccionSuccess(
+        refId
+          ? `¡Vinculación guardada! Al vender este servicio en el POS, se agregará automáticamente "${refaccionSeleccionada?.Nombre}" (x${cant}) con precio $0.`
+          : "Refacción desvinculada del servicio correctamente."
+      );
+      setTimeout(() => {
+        setVincularServicio(null);
+        setRefaccionSeleccionada(null);
+        setRefaccionSuccess(null);
+      }, 1600);
+    } catch (err) {
+      setRefaccionError(err?.message || "No se pudo actualizar la vinculación de la refacción.");
+    } finally {
+      setIsSavingRefaccion(false);
+    }
+  }
+
+  async function handleDesvincularRefaccion() {
+    if (!vincularServicio) return;
+    const servId = vincularServicio.IdItem ?? vincularServicio.id_item;
+    setIsSavingRefaccion(true);
+    setRefaccionError(null);
+    try {
+      await itemsService.actualizarItem(servId, {
+        IdItemRefaccion: null,
+        CantidadRefaccion: 1,
+      });
+
+      setItems((prev) =>
+        prev.map((it) => {
+          if ((it.IdItem ?? it.id_item) === servId) {
+            return {
+              ...it,
+              IdItemRefaccion: null,
+              id_item_refaccion: null,
+              CantidadRefaccion: 1,
+              cantidad_refaccion: 1,
+              NombreRefaccionVinculada: null,
+              StockRefaccionVinculada: null,
+              UbicacionRefaccionVinculada: null,
+            };
+          }
+          return it;
+        })
+      );
+
+      setRefaccionSuccess("Refacción desvinculada del servicio.");
+      setTimeout(() => {
+        setVincularServicio(null);
+        setRefaccionSeleccionada(null);
+        setRefaccionSuccess(null);
+      }, 1200);
+    } catch (err) {
+      setRefaccionError(err?.message || "No se pudo desvincular la refacción.");
+    } finally {
+      setIsSavingRefaccion(false);
+    }
+  }
+
+  async function handleConfirmarSalidaRefaccion(e) {
+    if (e) e.preventDefault();
+    if (!refaccionSeleccionada) {
+      setRefaccionError("Por favor selecciona una refacción física de la lista.");
+      return;
+    }
+    const cant = Math.max(1, parseInt(refaccionCantidad, 10) || 1);
+    setIsSavingRefaccion(true);
+    setRefaccionError(null);
+    try {
+      await inventarioService.registrarConsumoRefaccion({
+        idItemRefaccion: refaccionSeleccionada.IdItem ?? refaccionSeleccionada.id_item,
+        idItemServicio: vincularServicio?.IdItem ?? vincularServicio?.id_item,
+        cantidad: cant,
+        idUsuario: userId,
+        motivo: refaccionNota.trim() || `Consumo en servicio: ${vincularServicio?.Nombre}`,
+      });
+
+      // Actualizar el stock del item en el estado local
+      const partId = refaccionSeleccionada.IdItem ?? refaccionSeleccionada.id_item;
+      setItems((prev) =>
+        prev.map((it) =>
+          (it.IdItem ?? it.id_item) === partId
+            ? { ...it, StockActual: Math.max(0, Number(it.StockActual ?? 0) - cant) }
+            : it
+        )
+      );
+
+      if (activeTab === "KARDEX") {
+        loadMovimientos();
+      }
+
+      setRefaccionSuccess(`¡Salida registrada! Se descontaron ${cant} pz(s) de "${refaccionSeleccionada.Nombre}".`);
+      setTimeout(() => {
+        setVincularServicio(null);
+        setRefaccionSeleccionada(null);
+        setRefaccionSuccess(null);
+      }, 1500);
+    } catch (err) {
+      setRefaccionError(err?.message || "Error al registrar la salida de la refacción.");
+    } finally {
+      setIsSavingRefaccion(false);
+    }
+  }
 
   // Zoom de Imagen
   const [zoomSrc, setZoomSrc] = useState(null);
@@ -405,113 +558,13 @@ export default function ItemsPage() {
   // ACCIONES DE ITEM (CREAR / EDITAR)
   // -------------------------------------------------------------
   function openNewItemModal() {
-    setItemForm(emptyItemForm());
-    setItemFormError(null);
-    setUploadFile(null);
-    setRemoteImageUrl("");
-    setEliminarFoto(false);
+    setSelectedItemForEdit(null);
     setShowItemModal(true);
   }
 
   function openEditItemModal(item) {
-    setItemForm({
-      IdItem: item.IdItem,
-      Nombre: item.Nombre || "",
-      Descripcion: item.Descripcion || "",
-      IdCategoria: item.IdCategoria ? String(item.IdCategoria) : "",
-      PrecioVenta: item.PrecioVenta != null ? String(item.PrecioVenta) : "",
-      CostoReferencia: item.CostoReferencia != null ? String(item.CostoReferencia) : "",
-      EsServicio: Boolean(item.EsServicio),
-      StockActual: item.StockActual != null ? String(item.StockActual) : "0",
-      StockMinimo: item.StockMinimo != null ? String(item.StockMinimo) : "5",
-      CompatibilidadMarca: item.CompatibilidadMarca || "",
-      TipoChip: item.TipoChip || "",
-      Frecuencia: item.Frecuencia || "",
-      Activo: item.Activo !== false,
-      ImagenUrl: item.ImagenUrl || null,
-      CodigoUbicacion: item.CodigoUbicacion || "",
-      AlertaStock: Boolean(item.AlertaStock),
-    });
-    setItemFormError(null);
-    setUploadFile(null);
-    setRemoteImageUrl("");
-    setEliminarFoto(false);
+    setSelectedItemForEdit(item);
     setShowItemModal(true);
-  }
-
-  async function handleSaveItem(e) {
-    e.preventDefault();
-    setItemFormError(null);
-
-    if (!itemForm.Nombre.trim()) {
-      setItemFormError("El nombre del producto o servicio es obligatorio.");
-      return;
-    }
-    if (!itemForm.IdCategoria) {
-      setItemFormError("Selecciona una categoría.");
-      return;
-    }
-    const precio = Number(itemForm.PrecioVenta);
-    if (!Number.isFinite(precio) || precio < 0) {
-      setItemFormError("Ingresa un precio de venta válido.");
-      return;
-    }
-
-    setIsSavingItem(true);
-    try {
-      const payload = {
-        Nombre: itemForm.Nombre.trim(),
-        Descripcion: itemForm.Descripcion.trim() || null,
-        IdCategoria: Number(itemForm.IdCategoria),
-        PrecioVenta: precio,
-        CostoReferencia: itemForm.CostoReferencia ? Number(itemForm.CostoReferencia) : 0,
-        EsServicio: Boolean(itemForm.EsServicio),
-        StockActual: itemForm.EsServicio ? 0 : Math.max(0, parseInt(itemForm.StockActual || 0, 10)),
-        StockMinimo: itemForm.EsServicio ? 0 : Math.max(0, parseInt(itemForm.StockMinimo || 5, 10)),
-        CompatibilidadMarca: itemForm.CompatibilidadMarca.trim() || null,
-        TipoChip: itemForm.TipoChip.trim() || null,
-        Frecuencia: itemForm.Frecuencia.trim() || null,
-        Activo: Boolean(itemForm.Activo),
-        CodigoUbicacion: itemForm.CodigoUbicacion.trim() || null,
-        AlertaStock: Boolean(itemForm.AlertaStock),
-      };
-
-      if (eliminarFoto && !uploadFile && !remoteImageUrl.trim()) {
-        payload.ImagenUrl = null;
-      }
-
-      let savedItem = null;
-      if (itemForm.IdItem) {
-        savedItem = await itemsService.actualizarItem(itemForm.IdItem, payload);
-      } else {
-        savedItem = await itemsService.crearItem(payload);
-      }
-
-      const itemId = savedItem?.IdItem ?? savedItem?.insertId ?? savedItem?.id_item ?? itemForm.IdItem;
-
-      // Si se marcó para eliminar la foto y no se sube una nueva
-      if (itemId && eliminarFoto && !uploadFile && !remoteImageUrl.trim()) {
-        try {
-          await itemsService.eliminarImagen(itemId);
-        } catch (e) {
-          console.warn("Aviso al eliminar imagen:", e);
-        }
-      }
-
-      // Subir imagen si se seleccionó archivo o url remota
-      if (itemId && uploadFile) {
-        await itemsService.subirImagen(itemId, uploadFile);
-      } else if (itemId && remoteImageUrl.trim()) {
-        await itemsService.subirImagenDesdeUrl(itemId, remoteImageUrl.trim());
-      }
-
-      await loadAll();
-      setShowItemModal(false);
-    } catch (err) {
-      setItemFormError(err?.message || "Error al guardar item.");
-    } finally {
-      setIsSavingItem(false);
-    }
   }
 
   async function handleDeleteItem(item) {
@@ -1030,7 +1083,7 @@ export default function ItemsPage() {
                   type="text"
                   placeholder={
                     soloPorCoordenada
-                      ? "📍 Filtrar solo por coordenada física..."
+                      ? "Filtrar solo por coordenada física..."
                       : "Buscar por nombre, clave, coordenada..."
                   }
                   className={`w-full !pl-11 pr-24 sm:pr-36 py-2.5 rounded-2xl border text-xs font-bold text-slate-800 placeholder-slate-400 focus:outline-none transition-all ${
@@ -1226,6 +1279,12 @@ export default function ItemsPage() {
                         {!item.Activo && (
                           <span className="rounded-md bg-rose-100 border border-rose-200 px-1.5 py-0.5 text-[10px] font-black text-rose-700">Inactivo</span>
                         )}
+                        {esServicio && item.IdItemRefaccion && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 text-[10px] font-black text-indigo-700" title={`Refacción para POS (x${item.CantidadRefaccion || 1})`}>
+                            <Wrench className="h-2.5 w-2.5" />
+                            <span>↳ {item.NombreRefaccionVinculada || `Refacción #${item.IdItemRefaccion}`} (x{item.CantidadRefaccion || 1})</span>
+                          </span>
+                        )}
                       </div>
 
                       {/* Categoría + Ubicación */}
@@ -1279,7 +1338,7 @@ export default function ItemsPage() {
 
                   {/* Fila inferior: botones de acción */}
                   <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3">
-                    {/* Contar Stock */}
+                    {/* Contar Stock (Físicos) */}
                     {!esServicio && item.Activo && item.AlertaStock && (
                       <button
                         type="button"
@@ -1290,6 +1349,22 @@ export default function ItemsPage() {
                           <rect width="18" height="18" x="3" y="3" rx="2" /><line x1="8" y1="12" x2="16" y2="12" /><line x1="12" y1="8" x2="12" y2="16" />
                         </svg>
                         <span>Contar</span>
+                      </button>
+                    )}
+
+                    {/* Vincular Refacción (Servicios Activos) */}
+                    {esServicio && item.Activo && (
+                      <button
+                        type="button"
+                        onClick={() => openVincularRefaccionModal(item)}
+                        className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-black active:scale-95 cursor-pointer ${
+                          item.IdItemRefaccion
+                            ? "border-purple-300 bg-purple-100 text-purple-900 hover:bg-purple-200"
+                            : "border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100"
+                        }`}
+                      >
+                        <Wrench className="h-3.5 w-3.5 text-purple-600" />
+                        <span>{item.IdItemRefaccion ? `Refacción (x${item.CantidadRefaccion || 1})` : "+ Refacción"}</span>
                       </button>
                     )}
 
@@ -1392,6 +1467,12 @@ export default function ItemsPage() {
                               {esServicio && (
                                 <span className="rounded-md bg-purple-100 px-1.5 py-0.5 text-[10px] font-black text-purple-800">Servicio</span>
                               )}
+                              {esServicio && item.IdItemRefaccion && (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-black text-indigo-700" title={`Refacción que saldrá automáticamente al vender en POS (x${item.CantidadRefaccion || 1})`}>
+                                  <Wrench className="h-2.5 w-2.5" />
+                                  <span>Descuenta: {item.NombreRefaccionVinculada || `Refacción #${item.IdItemRefaccion}`} (x{item.CantidadRefaccion || 1})</span>
+                                </span>
+                              )}
                               {!item.Activo && (
                                 <span className="rounded-md bg-rose-100 border border-rose-200 px-2 py-0.5 text-[10px] font-black text-rose-700">Inactivo</span>
                               )}
@@ -1437,7 +1518,18 @@ export default function ItemsPage() {
                       {/* STOCK FÍSICO */}
                       <td className="px-3 py-3.5">
                         {esServicio ? (
-                          <span className="text-[11px] font-bold text-slate-400">Servicio (N/A)</span>
+                          item.IdItemRefaccion ? (
+                            <div className="flex flex-col text-[11px]">
+                              <span className="font-bold text-indigo-700">Refacción vinculada:</span>
+                              <span className="text-slate-800 font-semibold truncate max-w-[140px]">{item.NombreRefaccionVinculada || `ID #${item.IdItemRefaccion}`}</span>
+                              <span className="text-[10px] text-slate-500">
+                                Stock disp: <b className="text-slate-800">{item.StockRefaccionVinculada ?? "-"}</b>
+                                {item.UbicacionRefaccionVinculada ? ` [${item.UbicacionRefaccionVinculada}]` : ""}
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] font-bold text-slate-400">Servicio (N/A)</span>
+                          )
                         ) : !item.AlertaStock ? (
                           <div className="flex flex-col items-start gap-1">
                             <span className="inline-flex items-center gap-1 rounded-xl bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-500 border border-slate-200">
@@ -1494,6 +1586,21 @@ export default function ItemsPage() {
                                 <rect width="18" height="18" x="3" y="3" rx="2" /><line x1="8" y1="12" x2="16" y2="12" /><line x1="12" y1="8" x2="12" y2="16" />
                               </svg>
                               <span>Contar Stock</span>
+                            </button>
+                          )}
+                          {esServicio && item.Activo && (
+                            <button
+                              type="button"
+                              onClick={() => openVincularRefaccionModal(item)}
+                              title={item.IdItemRefaccion ? "Modificar refacción vinculada para POS" : "Vincular refacción física para salida en POS"}
+                              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-black shadow-2xs active:scale-95 cursor-pointer ${
+                                item.IdItemRefaccion
+                                  ? "border-purple-300 bg-purple-100 text-purple-900 hover:bg-purple-200"
+                                  : "border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100"
+                              }`}
+                            >
+                              <Wrench className="h-3.5 w-3.5 text-purple-600" />
+                              <span>{item.IdItemRefaccion ? `Refacción (x${item.CantidadRefaccion || 1})` : "+ Refacción"}</span>
                             </button>
                           )}
                           <button
@@ -1816,7 +1923,6 @@ export default function ItemsPage() {
                     type="number"
                     min="0"
                     step="1"
-                    autoFocus
                     className="w-full rounded-2xl border-2 border-blue-500 bg-white px-4 py-3 text-center text-3xl font-black text-slate-900 focus:outline-none"
                     value={conteoFisico}
                     onChange={(e) => setConteoFisico(e.target.value)}
@@ -1862,16 +1968,16 @@ export default function ItemsPage() {
               {/* MOTIVO DEL CONTEO */}
               <div className="flex flex-col gap-1">
                 <label className="text-xs font-bold text-slate-700">Motivo del ajuste:</label>
-                <select
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 focus:border-blue-500 focus:outline-none"
+                <Select
                   value={conteoMotivo}
                   onChange={(e) => setConteoMotivo(e.target.value)}
-                >
-                  <option>Auditoría / Conteo Físico</option>
-                  <option>Entrada de mercancía / Compra</option>
-                  <option>Merma / Llave rota o dañada</option>
-                  <option>Corrección de error de captura</option>
-                </select>
+                  options={[
+                    "Auditoría / Conteo Físico",
+                    "Entrada de mercancía / Compra",
+                    "Merma / Llave rota o dañada",
+                    "Corrección de error de captura",
+                  ]}
+                />
               </div>
 
               {/* COMENTARIO OPCIONAL */}
@@ -1919,377 +2025,234 @@ export default function ItemsPage() {
       )}
 
       {/* ======================================================== */}
-      {/* MODAL: CREAR O EDITAR ITEM COMPLETO                      */}
+      {/* MODAL: VINCULAR REFACCIÓN A SERVICIO (SALIDA DE STOCK)   */}
       {/* ======================================================== */}
-      {showItemModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs overflow-y-auto">
-          <div className="my-8 w-full max-w-2xl rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="inline-flex items-center gap-2 text-base font-black text-slate-900">
-                <svg className="h-4 w-4 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  {itemForm.IdItem ? (
-                    <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                  ) : (
-                    <>
-                      <line x1="12" y1="5" x2="12" y2="19" />
-                      <line x1="5" y1="12" x2="19" y2="12" />
-                    </>
-                  )}
-                </svg>
-                <span>{itemForm.IdItem ? "Editar Producto o Servicio" : "Nuevo Producto o Servicio"}</span>
-              </h3>
+      {vincularServicio && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-4 backdrop-blur-xs">
+          <div className="flex flex-col w-full max-w-lg max-h-[90vh] rounded-3xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            {/* Header Pinned */}
+            <div className="flex items-center justify-between border-b border-slate-100 bg-white px-5 sm:px-6 py-3.5 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-purple-50 text-purple-600 shrink-0">
+                  <Wrench className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-black text-slate-900 leading-tight truncate">
+                    Vincular Refacción a Servicio
+                  </h3>
+                  <p className="text-[11px] font-bold text-purple-700 truncate">
+                    Servicio: {vincularServicio.Nombre}
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
-                onClick={() => setShowItemModal(false)}
-                className="rounded-full bg-slate-100 p-1.5 text-slate-500 hover:bg-slate-200 cursor-pointer"
+                onClick={() => setVincularServicio(null)}
+                className="rounded-full bg-slate-100 p-1.5 text-slate-500 hover:bg-slate-200 cursor-pointer shrink-0 ml-2"
+                title="Cerrar"
               >
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
+                <X className="h-4 w-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveItem} className="mt-4 flex flex-col gap-4 text-xs">
-              {/* TIPO: PRODUCTO FÍSICO O SERVICIO */}
-              <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                <span className="font-bold text-slate-700">Tipo de elemento:</span>
-                <label className="flex items-center gap-1.5 cursor-pointer font-bold text-slate-800">
-                  <input
-                    type="radio"
-                    name="esServicio"
-                    checked={!itemForm.EsServicio}
-                    onChange={() => setItemForm((prev) => ({ ...prev, EsServicio: false }))}
-                  />
-                  <span className="inline-flex items-center gap-1">
-                    <svg className="h-3.5 w-3.5 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="7.5" cy="15.5" r="5.5" />
-                      <path d="m21 2-9.6 9.6" />
-                      <path d="m15.5 7.5 3 3L22 7l-3-3" />
-                    </svg>
-                    Producto Físico (Llave, Carcasa, Candado)
-                  </span>
-                </label>
-                <label className="flex items-center gap-1.5 cursor-pointer font-bold text-slate-800">
-                  <input
-                    type="radio"
-                    name="esServicio"
-                    checked={itemForm.EsServicio}
-                    onChange={() => setItemForm((prev) => ({ ...prev, EsServicio: true }))}
-                  />
-                  <span className="inline-flex items-center gap-1">
-                    <svg className="h-3.5 w-3.5 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-                    </svg>
-                    Servicio (Copia, Apertura, Programación)
-                  </span>
-                </label>
-              </div>
-
-              {/* DATOS BÁSICOS */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="flex flex-col gap-1">
-                  <label className="font-bold text-slate-700">Nombre del Producto / Servicio *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ej. Llave con Chip Ford o Copia Llave Tetra"
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                    value={itemForm.Nombre}
-                    onChange={(e) => setItemForm((prev) => ({ ...prev, Nombre: e.target.value }))}
-                  />
+            {/* Body Scrolleable */}
+            <form onSubmit={handleGuardarRefaccionVinculada} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+              <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 flex flex-col gap-3.5 text-xs">
+                <div className="rounded-2xl border border-purple-200 bg-purple-50/80 p-3 text-purple-950 flex flex-col gap-1 leading-relaxed">
+                  <div className="flex items-center gap-1.5 font-black text-purple-900">
+                    <Wrench className="h-4 w-4 text-purple-700 shrink-0" />
+                    <span>Salida Automática de Refacción en el POS</span>
+                  </div>
+                  <p className="text-[11px] font-medium text-purple-800">
+                    Al vincular una pieza física a este servicio, <strong>cada vez que lo agregues al ticket en mostrador (POS), la refacción se incluirá automáticamente con precio $0</strong> para descontar su existencia del almacén.
+                  </p>
                 </div>
 
-                <div className="flex flex-col gap-1">
-                  <label className="font-bold text-slate-700">Categoría *</label>
-                  <select
-                    required
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                    value={itemForm.IdCategoria}
-                    onChange={(e) => setItemForm((prev) => ({ ...prev, IdCategoria: e.target.value }))}
-                  >
-                    <option value="">-- Selecciona Categoría --</option>
-                    {categorias.map((c) => {
-                      const id = c.IdCategoria ?? c.id_categoria;
-                      const name = c.NombreCategoria ?? c.nombre;
-                      return (
-                        <option key={id} value={id}>
-                          {name}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-              </div>
-
-              {/* COORDENADA DE UBICACIÓN & PRECIOS */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="flex flex-col gap-1">
-                  <label className="inline-flex items-center gap-1 font-bold text-slate-700">
-                    <svg className="h-3.5 w-3.5 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z" />
-                      <circle cx="12" cy="10" r="3" />
-                    </svg>
-                    <span>Coordenada (Rack / Cajón)</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Ej. Rack A - Cajón 3"
-                    className="rounded-xl border border-amber-300 bg-amber-50/50 px-3 py-2 text-xs font-black text-amber-950 focus:border-blue-500 focus:bg-white focus:outline-none"
-                    value={itemForm.CodigoUbicacion}
-                    onChange={(e) => setItemForm((prev) => ({ ...prev, CodigoUbicacion: e.target.value }))}
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <label className="font-bold text-slate-700">Precio de Venta ($) *</label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min="0"
-                    required
-                    placeholder="0.00"
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-black text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                    value={itemForm.PrecioVenta}
-                    onChange={(e) => setItemForm((prev) => ({ ...prev, PrecioVenta: e.target.value }))}
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <label className="font-bold text-slate-700">Costo Referencia ($)</label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min="0"
-                    placeholder="0.00"
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:bg-white focus:outline-none"
-                    value={itemForm.CostoReferencia}
-                    onChange={(e) => setItemForm((prev) => ({ ...prev, CostoReferencia: e.target.value }))}
-                  />
-                </div>
-              </div>
-
-              {/* CONTROL DE INVENTARIO (SOLO SI ES FÍSICO) */}
-              {!itemForm.EsServicio && (
-                <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
-                  <label className="flex items-start gap-2.5 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={itemForm.AlertaStock}
-                      onChange={(e) =>
-                        setItemForm((prev) => ({ ...prev, AlertaStock: e.target.checked }))
-                      }
-                      className="mt-0.5 h-4 w-4 rounded-md border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                    />
-                    <div className="flex flex-col">
-                      <span className="text-xs font-black text-slate-800">
-                        ¿Contar y controlar stock de este producto?
+                {/* Refacción seleccionada o buscador */}
+                {refaccionSeleccionada ? (
+                  <div className="flex items-center justify-between p-3.5 rounded-2xl border border-purple-300 bg-purple-50/70 shadow-2xs">
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[10px] font-black uppercase text-purple-700 tracking-wider block">
+                        Pieza / Refacción Vinculada:
                       </span>
-                      <span className="text-[11px] text-slate-500 font-medium leading-relaxed">
-                        Si está activado, el sistema contabilizará existencias y emitirá alertas de bajo stock. Si está desactivado, no se exigirá control de inventario de esta pieza.
-                      </span>
-                    </div>
-                  </label>
-
-                  {itemForm.AlertaStock && (
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-2 border-t border-slate-200/80">
-                      <div className="flex flex-col gap-1">
-                        <label className="font-bold text-slate-700">Stock Inicial (Piezas)</label>
-                        <input
-                          type="number"
-                          min="0"
-                          step="1"
-                          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-black text-slate-900 focus:border-blue-500 focus:outline-none"
-                          value={itemForm.StockActual}
-                          onChange={(e) => setItemForm((prev) => ({ ...prev, StockActual: e.target.value }))}
-                        />
-                      </div>
-
-                      <div className="flex flex-col gap-1">
-                        <label className="font-bold text-slate-700">Stock Mínimo para Alerta</label>
-                        <input
-                          type="number"
-                          min="0"
-                          step="1"
-                          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-blue-500 focus:outline-none"
-                          value={itemForm.StockMinimo}
-                          onChange={(e) => setItemForm((prev) => ({ ...prev, StockMinimo: e.target.value }))}
-                        />
+                      <strong className="text-xs font-black text-slate-900 block truncate mt-0.5">
+                        {refaccionSeleccionada.Nombre}
+                      </strong>
+                      <div className="flex items-center gap-2 mt-1 text-[11px] text-slate-600 font-semibold">
+                        <span>Stock disponible: <strong className="text-slate-900">{refaccionSeleccionada.StockActual ?? 0} pzs</strong></span>
+                        {refaccionSeleccionada.CodigoUbicacion && (
+                          <span className="inline-flex items-center gap-0.5 bg-amber-100/90 text-amber-900 px-1.5 py-0.2 rounded-md border border-amber-200 text-[10px] font-black">
+                            <MapPin className="h-2.5 w-2.5 text-amber-700" />
+                            {refaccionSeleccionada.CodigoUbicacion}
+                          </span>
+                        )}
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setRefaccionSeleccionada(null)}
+                      className="text-xs text-purple-700 hover:text-purple-950 font-black underline cursor-pointer ml-3 shrink-0"
+                    >
+                      Cambiar Pieza
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    <label className="font-bold text-slate-700">Buscar y Seleccionar Refacción Física:</label>
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                      <input
+                        type="text"
+                        placeholder="Buscar forja, carcasa, chip o coordenada (ej. HON66, DD8)..."
+                        value={refaccionBusqueda}
+                        onChange={(e) => setRefaccionBusqueda(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2 text-xs font-bold rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 focus:outline-none"
+                      />
+                    </div>
+
+                    {/* Lista scrolleable de refacciones */}
+                    <div className="max-h-44 overflow-y-auto divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+                      {refaccionesDisponibles.length === 0 ? (
+                        <div className="py-6 text-center text-xs text-slate-400 font-medium">
+                          No se encontraron refacciones con "{refaccionBusqueda}".
+                        </div>
+                      ) : (
+                        refaccionesDisponibles.map((part) => (
+                          <button
+                            key={part.IdItem}
+                            type="button"
+                            onClick={() => setRefaccionSeleccionada(part)}
+                            className="flex w-full items-center justify-between p-2.5 text-left hover:bg-purple-50/50 transition-colors cursor-pointer group"
+                          >
+                            <div className="min-w-0 flex-1 pr-2">
+                              <strong className="text-xs font-bold text-slate-800 block truncate group-hover:text-purple-700">
+                                {part.Nombre}
+                              </strong>
+                              <div className="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5">
+                                {part.CompatibilidadMarca && <span>{part.CompatibilidadMarca} · </span>}
+                                {part.NombreCategoria && <span>{part.NombreCategoria}</span>}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              {part.CodigoUbicacion && (
+                                <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-50 px-1.5 py-0.5 text-[9px] font-black text-amber-800 border border-amber-200">
+                                  <MapPin className="h-2 w-2 text-amber-600" />
+                                  {part.CodigoUbicacion}
+                                </span>
+                              )}
+                              <span className={`text-[11px] font-black ${
+                                Number(part.StockActual) <= 0 ? "text-rose-600" : "text-slate-700"
+                              }`}>
+                                {part.StockActual ?? 0} pzs
+                              </span>
+                            </div>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Cantidad a descontar por servicio */}
+                <div className="flex flex-col gap-1 pt-1 w-44">
+                  <label className="font-bold text-slate-700">Cantidad a descontar por servicio:</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="99"
+                    step="1"
+                    required
+                    value={refaccionCantidad}
+                    onChange={(e) => setRefaccionCantidad(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-black text-slate-900 focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+
+                {/* Mensajes de error o éxito */}
+                {refaccionError && (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs font-bold text-rose-700">
+                    {refaccionError}
+                  </div>
+                )}
+                {refaccionSuccess && (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-bold text-emerald-700">
+                    {refaccionSuccess}
+                  </div>
+                )}
+
+                {/* Acción secundaria opcional: Salida puntual inmediata */}
+                {refaccionSeleccionada && (
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                    <span className="text-slate-500">¿Deseas descontar stock inmediatamente ahora mismo?</span>
+                    <button
+                      type="button"
+                      disabled={isSavingRefaccion}
+                      onClick={handleConfirmarSalidaRefaccion}
+                      className="font-bold text-purple-700 hover:text-purple-900 hover:underline cursor-pointer"
+                    >
+                      Registrar salida inmediata en Kardex
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Footer Pinned */}
+              <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/80 px-5 sm:px-6 py-3 shrink-0">
+                <div>
+                  {(vincularServicio.IdItemRefaccion || vincularServicio.id_item_refaccion) && (
+                    <button
+                      type="button"
+                      disabled={isSavingRefaccion}
+                      onClick={handleDesvincularRefaccion}
+                      className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                    >
+                      Desvincular Refacción
+                    </button>
                   )}
                 </div>
-              )}
-
-              {/* DETALLES DE CERRAJERÍA (COMPATIBILIDAD, CHIP, FRECUENCIA) */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="flex flex-col gap-1">
-                  <label className="font-bold text-slate-700">Marca / Compatibilidad</label>
-                  <input
-                    type="text"
-                    placeholder="Ej. Nissan, Ford, Philips"
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
-                    value={itemForm.CompatibilidadMarca}
-                    onChange={(e) => setItemForm((prev) => ({ ...prev, CompatibilidadMarca: e.target.value }))}
-                  />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setVincularServicio(null)}
+                    className="rounded-xl bg-slate-200/80 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200 cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSavingRefaccion || !refaccionSeleccionada}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 px-5 py-2 text-xs font-black text-white hover:bg-purple-700 active:scale-95 cursor-pointer shadow-xs disabled:opacity-50"
+                  >
+                    {isSavingRefaccion ? (
+                      <span>Guardando...</span>
+                    ) : (
+                      <>
+                        <Check className="h-3.5 w-3.5" />
+                        <span>Guardar Vinculación para POS</span>
+                      </>
+                    )}
+                  </button>
                 </div>
-
-                <div className="flex flex-col gap-1">
-                  <label className="font-bold text-slate-700">Tipo de Chip (Transponder)</label>
-                  <input
-                    type="text"
-                    placeholder="Ej. ID46, 4D63, H"
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
-                    value={itemForm.TipoChip}
-                    onChange={(e) => setItemForm((prev) => ({ ...prev, TipoChip: e.target.value }))}
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <label className="font-bold text-slate-700">Frecuencia</label>
-                  <input
-                    type="text"
-                    placeholder="Ej. 315 MHz, 433 MHz"
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
-                    value={itemForm.Frecuencia}
-                    onChange={(e) => setItemForm((prev) => ({ ...prev, Frecuencia: e.target.value }))}
-                  />
-                </div>
-              </div>
-
-              {/* FOTOGRAFÍA */}
-              <div className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
-                <span className="font-bold text-slate-700">Fotografía del Producto:</span>
-
-                {/* Si el item ya tiene una foto guardada y no se ha marcado para borrar */}
-                {itemForm.ImagenUrl && !eliminarFoto && (
-                  <div className="flex items-center justify-between gap-3 p-2.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <img
-                        src={resolveImageUrl(itemForm.ImagenUrl, { apiBaseUrl: API_URL })}
-                        alt="Foto actual"
-                        className="h-12 w-12 rounded-xl object-cover border border-slate-200 shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <span className="text-xs font-bold text-slate-800 block truncate">Foto actual asignada</span>
-                        <span className="text-[10px] text-slate-400">Puedes reemplazarla abajo o eliminarla</span>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEliminarFoto(true);
-                        setUploadFile(null);
-                        setRemoteImageUrl("");
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-xl border border-rose-200 text-xs transition-all cursor-pointer shrink-0 active:scale-95"
-                      title="Eliminar fotografía y borrar archivo del sistema"
-                    >
-                      <svg className="h-3.5 w-3.5 text-rose-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                      </svg>
-                      <span>Borrar foto</span>
-                    </button>
-                  </div>
-                )}
-
-                {/* Aviso si se marcó para eliminar la foto */}
-                {eliminarFoto && (
-                  <div className="flex items-center justify-between p-2.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 font-bold">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <svg className="h-4 w-4 text-rose-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <circle cx="12" cy="12" r="10" />
-                        <line x1="15" y1="9" x2="9" y2="15" />
-                        <line x1="9" y1="9" x2="15" y2="15" />
-                      </svg>
-                      <span className="truncate">La fotografía actual se borrará permanentemente al guardar.</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setEliminarFoto(false)}
-                      className="text-xs text-rose-700 hover:text-rose-950 underline font-black cursor-pointer shrink-0 ml-2"
-                    >
-                      Deshacer
-                    </button>
-                  </div>
-                )}
-
-                {/* Si se seleccionó un archivo nuevo desde el explorador */}
-                {uploadFile && (
-                  <div className="flex items-center justify-between p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-800 font-bold">
-                    <span className="truncate">Nueva foto lista: {uploadFile.name}</span>
-                    <button
-                      type="button"
-                      onClick={() => setUploadFile(null)}
-                      className="text-xs text-blue-600 hover:text-blue-900 underline font-black cursor-pointer shrink-0 ml-2"
-                    >
-                      Quitar
-                    </button>
-                  </div>
-                )}
-
-                {/* Input de archivo y URL */}
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="text-xs text-slate-500 file:mr-2 file:rounded-xl file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0] || null;
-                      setUploadFile(file);
-                      if (file) {
-                        setEliminarFoto(false);
-                        setRemoteImageUrl("");
-                      }
-                    }}
-                  />
-                  <span className="text-[11px] text-slate-400">o URL:</span>
-                  <input
-                    type="url"
-                    placeholder="https://ejemplo.com/foto.jpg"
-                    className="flex-1 min-w-[180px] rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
-                    value={remoteImageUrl}
-                    onChange={(e) => {
-                      setRemoteImageUrl(e.target.value);
-                      if (e.target.value.trim()) {
-                        setEliminarFoto(false);
-                        setUploadFile(null);
-                      }
-                    }}
-                  />
-                </div>
-              </div>
-
-              {itemFormError && (
-                <div className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs font-bold text-rose-700">
-                  {itemFormError}
-                </div>
-              )}
-
-              {/* BOTONES MODAL */}
-              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setShowItemModal(false)}
-                  className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200 cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSavingItem}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2 text-xs font-black text-white hover:bg-blue-700 active:scale-95 cursor-pointer shadow-xs"
-                >
-                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                  <span>{isSavingItem ? "Guardando..." : "Guardar Elemento"}</span>
-                </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      {/* ======================================================== */}
+      {/* MODAL: CREAR O EDITAR ITEM COMPLETO                      */}
+      {/* ======================================================== */}
+      {/* ======================================================== */}
+      {/* MODAL: CREAR O EDITAR ITEM COMPLETO (MODULARIZADO)       */}
+      {/* ======================================================== */}
+      <ItemFormModal
+        isOpen={showItemModal}
+        onClose={() => setShowItemModal(false)}
+        initialItem={selectedItemForEdit}
+        categorias={categorias}
+        onSaveSuccess={loadAll}
+        itemsList={items}
+      />
 
       {/* ======================================================== */}
       {/* MODAL: CREAR O EDITAR CATEGORÍA                          */}
@@ -2338,16 +2301,16 @@ export default function ItemsPage() {
 
               <div className="flex flex-col gap-1">
                 <label className="font-bold text-slate-700">Clasificación / Grupo</label>
-                <select
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+                <Select
                   value={catForm.Clasificacion}
                   onChange={(e) => setCatForm((prev) => ({ ...prev, Clasificacion: e.target.value }))}
-                >
-                  <option value="Automotriz">Automotriz</option>
-                  <option value="Residencial">Residencial</option>
-                  <option value="Servicios">Servicios</option>
-                  <option value="Accesorios">Accesorios y Herramientas</option>
-                </select>
+                  options={[
+                    { value: "Automotriz", label: "Automotriz" },
+                    { value: "Residencial", label: "Residencial" },
+                    { value: "Servicios", label: "Servicios" },
+                    { value: "Accesorios", label: "Accesorios y Herramientas" },
+                  ]}
+                />
               </div>
 
               {catFormError && (
@@ -2420,7 +2383,6 @@ export default function ItemsPage() {
                   className="w-full !pl-11 pr-8 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
                   value={catPickerSearch}
                   onChange={(e) => setCatPickerSearch(e.target.value)}
-                  autoFocus
                 />
                 {catPickerSearch && (
                   <button

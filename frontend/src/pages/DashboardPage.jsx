@@ -425,7 +425,6 @@ export default function DashboardPage() {
                   className="w-24 rounded-lg border border-blue-500 bg-white px-2 py-1 text-sm font-extrabold text-slate-800 focus:outline-none"
                   value={nuevoMontoInicial}
                   onChange={(e) => setNuevoMontoInicial(e.target.value)}
-                  autoFocus
                   onKeyDown={(e) => {
                     if (e.key === "Enter") handleGuardarMontoInicial();
                     if (e.key === "Escape") setIsEditingMontoInicial(false);

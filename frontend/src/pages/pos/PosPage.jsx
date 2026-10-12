@@ -9,6 +9,7 @@ import { API_URL } from "../../services/api";
 import { IMAGE_VARIANTS, resolveImageUrl } from "../../utils/image";
 import { useAuth } from "../../hooks/useAuth";
 import { useCart } from "../../hooks/useCart";
+import Select from "../../components/common/Select";
 
 function round2(n) {
   return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
@@ -680,9 +681,16 @@ export default function PosPage() {
     reloadCatalog(true);
   }, [reloadCatalog]);
 
-  // Autofocus en búsqueda
+  // Autofocus en búsqueda (únicamente en dispositivos no táctiles)
   useEffect(() => {
-    searchInputRef.current?.focus();
+    const isTouch =
+      typeof window !== "undefined" &&
+      ("ontouchstart" in window ||
+        navigator.maxTouchPoints > 0 ||
+        window.matchMedia("(pointer: coarse)").matches);
+    if (!isTouch) {
+      searchInputRef.current?.focus();
+    }
   }, []);
 
   // Restablecer filtros automotrices
@@ -701,7 +709,14 @@ export default function PosPage() {
     setActiveFastKeySubmenu(null);
     setSearchQuery("");
     resetAutoFilters();
-    searchInputRef.current?.focus();
+    const isTouch =
+      typeof window !== "undefined" &&
+      ("ontouchstart" in window ||
+        navigator.maxTouchPoints > 0 ||
+        window.matchMedia("(pointer: coarse)").matches);
+    if (!isTouch) {
+      searchInputRef.current?.focus();
+    }
   };
 
   // Seleccionar Subcategoría
@@ -1055,6 +1070,58 @@ export default function PosPage() {
     setEditingPriceKey(serviceKey);
     setEditingPriceVal("");
   };
+
+  // Agregar producto o servicio al ticket.
+  // Si el servicio tiene una refacción vinculada en el catálogo, se agrega automáticamente al ticket
+  // vinculada al servicio con precio $0 y la cantidad configurada para marcar su salida de stock.
+  const handleAddItemWithLinkedPart = useCallback(
+    (item, cantidad = 1, customKey = null) => {
+      if (!item) return;
+      const isService = isServiceFlag(item.EsServicio);
+      const refId = item.IdItemRefaccion || item.id_item_refaccion;
+
+      if (isService && refId) {
+        const parentKey = customKey || `SERVICE:${item.IdItem}_${Date.now()}`;
+        // 1. Agregar el servicio principal al carrito
+        addItem(item, cantidad, parentKey);
+
+        // 2. Buscar o armar el ítem de la refacción física
+        const cantRefConfigurada = Number(item.CantidadRefaccion || item.cantidad_refaccion || 1) || 1;
+        const refQty = cantRefConfigurada * cantidad;
+        const matchedPart = catalogo.articulos.find((a) => Number(a.IdItem) === Number(refId));
+
+        const partPayload = matchedPart
+          ? {
+              ...matchedPart,
+              PrecioVenta: 0.0,
+              nota: `Refacción vinculada a: ${item.Nombre}`,
+              refaccionDeKey: parentKey,
+            }
+          : {
+              IdItem: refId,
+              Nombre: item.NombreRefaccionVinculada || "Refacción Vinculada",
+              PrecioVenta: 0.0,
+              EsServicio: false,
+              StockActual: item.StockRefaccionVinculada ?? 0,
+              CodigoUbicacion: item.UbicacionRefaccionVinculada || null,
+              nota: `Refacción vinculada a: ${item.Nombre}`,
+              refaccionDeKey: parentKey,
+            };
+
+        // 3. Agregar la refacción vinculada con costo $0 para descontar de inventario
+        addItem(partPayload, refQty, `REFACCION:${parentKey}:${refId}`);
+        setAddedFeedback({ name: item.Nombre, code: "Servicio + Refacción Vinculada" });
+        setTimeout(() => setAddedFeedback(null), 1800);
+        return;
+      }
+
+      // Flujo normal para artículos físicos o servicios sin refacción predeterminada
+      addItem(item, cantidad, customKey);
+      setAddedFeedback({ name: item.Nombre, code: item.CodigoUbicacion || item.CompatibilidadMarca || "" });
+      setTimeout(() => setAddedFeedback(null), 1800);
+    },
+    [addItem, catalogo.articulos]
+  );
 
   // Cambio en tiempo real de precio inline mientras el usuario escribe
   const handleInlinePriceChange = (key, val) => {
@@ -1769,8 +1836,8 @@ export default function PosPage() {
               placeholder={
                 searchByCoordinateOnly
                   ? (subCategoriaId !== null && subCategoriaActivaNombre
-                      ? `📍 Filtrar por coordenada en ${subCategoriaActivaNombre}...`
-                      : "📍 Filtrar solo por coordenada física (ej. DD8, A1)...")
+                      ? `Filtrar por coordenada en ${subCategoriaActivaNombre}...`
+                      : "Filtrar solo por coordenada física (ej. DD8, A1)...")
                   : (subCategoriaId !== null && subCategoriaActivaNombre
                       ? `Buscar en ${subCategoriaActivaNombre}...`
                       : "Buscar producto, coordenada física (ej. DD8), marca o ID...")
@@ -1787,7 +1854,9 @@ export default function PosPage() {
                   type="button"
                   onClick={() => {
                     setSearchQuery("");
-                    searchInputRef.current?.focus();
+                    if (!("ontouchstart" in window || navigator.maxTouchPoints > 0)) {
+                      searchInputRef.current?.focus();
+                    }
                   }}
                   className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer rounded-lg transition-colors"
                   title="Borrar búsqueda"
@@ -1802,7 +1871,9 @@ export default function PosPage() {
                 type="button"
                 onClick={() => {
                   setSearchByCoordinateOnly((prev) => !prev);
-                  searchInputRef.current?.focus();
+                  if (!("ontouchstart" in window || navigator.maxTouchPoints > 0)) {
+                    searchInputRef.current?.focus();
+                  }
                 }}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer shadow-2xs select-none ${
                   searchByCoordinateOnly
@@ -2135,7 +2206,7 @@ export default function PosPage() {
                 </div>
               ) : (
                 <div className="grid max-h-[560px] grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-5">
-                  {articulosParaMostrar.map((item) => renderItemCard(item, addItem, setPreviewImage))}
+                  {articulosParaMostrar.map((item) => renderItemCard(item, handleAddItemWithLinkedPart, setPreviewImage))}
                 </div>
               )}
             </div>
@@ -2163,7 +2234,7 @@ export default function PosPage() {
                 </div>
               ) : (
                 <div className="grid max-h-[580px] grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-5">
-                  {articulosParaMostrar.map((item) => renderItemCard(item, addItem, setPreviewImage))}
+                  {articulosParaMostrar.map((item) => renderItemCard(item, handleAddItemWithLinkedPart, setPreviewImage))}
                 </div>
               )}
             </div>
@@ -2639,7 +2710,7 @@ export default function PosPage() {
                           </div>
                         ) : (
                           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
-                            {serviciosRegistrados.map((item) => renderItemCard(item, addItem, setPreviewImage))}
+                            {serviciosRegistrados.map((item) => renderItemCard(item, handleAddItemWithLinkedPart, setPreviewImage))}
                           </div>
                         )}
                       </div>
@@ -2716,7 +2787,6 @@ export default function PosPage() {
                                 type="number"
                                 step="any"
                                 min="0"
-                                autoFocus
                                 onFocus={(e) => e.target.select()}
                                 className="w-24 rounded-xl border-2 border-blue-500 bg-white px-2.5 py-1 text-sm font-black text-blue-700 focus:outline-none shadow-xs"
                                 value={editingPriceVal}
@@ -3235,10 +3305,11 @@ export default function PosPage() {
 
               <button
                 type="button"
-                autoFocus
                 onClick={() => {
                   setSuccessModal(null);
-                  searchInputRef.current?.focus();
+                  if (!("ontouchstart" in window || navigator.maxTouchPoints > 0)) {
+                    searchInputRef.current?.focus();
+                  }
                 }}
                 className="w-full rounded-2xl bg-slate-900 py-3 text-sm font-bold text-white shadow-md hover:bg-slate-800 active:scale-98 cursor-pointer"
               >
@@ -3428,15 +3499,11 @@ export default function PosPage() {
 
                 <label className="flex flex-col gap-1 text-xs font-bold text-slate-600">
                   Método de Pago:
-                  <select
-                    className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-800 focus:border-blue-500 focus:outline-none"
+                  <Select
                     value={gastoMetodo}
                     onChange={(e) => setGastoMetodo(e.target.value)}
-                  >
-                    <option value="Efectivo">Efectivo</option>
-                    <option value="Tarjeta">Tarjeta</option>
-                    <option value="Transferencia">Transferencia</option>
-                  </select>
+                    options={["Efectivo", "Tarjeta", "Transferencia"]}
+                  />
                 </label>
               </div>
 
@@ -3702,7 +3769,6 @@ export default function PosPage() {
                   <div className="relative">
                     <input
                       type="text"
-                      autoFocus
                       placeholder="Buscar por código (R1, MG1, X24...) o nombre..."
                       value={desperdicioSearch}
                       onChange={(e) => setDesperdicioSearch(e.target.value)}
@@ -3742,8 +3808,12 @@ export default function PosPage() {
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
                             {art.CodigoUbicacion && (
-                              <span className="rounded-md bg-amber-100/70 px-1.5 py-0.5 text-[10px] font-black text-amber-800">
-                                📍 {art.CodigoUbicacion}
+                              <span className="inline-flex items-center gap-1 rounded-md bg-amber-100/70 px-1.5 py-0.5 text-[10px] font-black text-amber-800">
+                                <svg className="h-2.5 w-2.5 text-amber-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z" />
+                                  <circle cx="12" cy="10" r="3" />
+                                </svg>
+                                <span>{art.CodigoUbicacion}</span>
                               </span>
                             )}
                             <span className="text-xs font-bold text-slate-700">
@@ -3863,7 +3933,6 @@ export default function PosPage() {
                   {desperdicioMotivo === "Otro" && (
                     <input
                       type="text"
-                      autoFocus
                       placeholder="Escribe el motivo detallado..."
                       value={desperdicioOtroMotivo}
                       onChange={(e) => setDesperdicioOtroMotivo(e.target.value)}
@@ -3987,7 +4056,6 @@ export default function PosPage() {
               </div>
               <input
                 type="text"
-                autoFocus
                 className="w-full rounded-2xl border border-slate-300 bg-slate-50 py-2.5 pr-10 !pl-10 text-sm font-semibold text-slate-800 placeholder-slate-400 shadow-xs focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-100 focus:outline-none"
                 placeholder="Buscar refacción por nombre, marca (ej. Honda) o código..."
                 value={vincularModal.searchQuery}
@@ -4139,7 +4207,11 @@ export default function PosPage() {
                   {previewImage.category && <span>· {previewImage.category}</span>}
                   {previewImage.code && (
                     <span className="inline-flex items-center gap-1 rounded-md bg-indigo-500/20 px-2 py-0.5 text-xs font-bold text-indigo-300 border border-indigo-500/30">
-                      📍 {previewImage.code}
+                      <svg className="h-3 w-3 text-indigo-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z" />
+                        <circle cx="12" cy="10" r="3" />
+                      </svg>
+                      <span>{previewImage.code}</span>
                     </span>
                   )}
                 </div>
@@ -4197,7 +4269,7 @@ export default function PosPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      addItem(previewImage.item, 1);
+                      handleAddItemWithLinkedPart(previewImage.item, 1);
                       setPreviewImage(null);
                     }}
                     className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-blue-600/30 transition hover:bg-blue-500 active:scale-95 cursor-pointer"
@@ -4316,10 +4388,21 @@ function renderItemCard(item, addItem, onPreviewImage) {
         <strong className="line-clamp-2 text-xs font-bold text-slate-800 leading-snug group-hover:text-blue-600" title={item.Nombre}>
           {item.Nombre}
         </strong>
-        <span className="text-[10px] text-slate-400 truncate">
-          {item.CompatibilidadMarca ? `${item.CompatibilidadMarca} · ` : ""}
-          {item.NombreCategoria}
-        </span>
+        <div className="flex items-center gap-1.5 text-[10px] text-slate-400 truncate">
+          {item.CodigoUbicacion && !isService ? (
+            <span className="inline-flex items-center gap-1 font-black bg-amber-100/70 text-amber-800 px-1.5 py-0.5 rounded-md border border-amber-200 shrink-0">
+              <svg className="h-2.5 w-2.5 text-amber-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z" />
+                <circle cx="12" cy="10" r="3" />
+              </svg>
+              <span>{item.CodigoUbicacion}</span>
+            </span>
+          ) : null}
+          <span className="truncate">
+            {item.CompatibilidadMarca ? `${item.CompatibilidadMarca} · ` : ""}
+            {item.NombreCategoria}
+          </span>
+        </div>
       </div>
 
       {/* Precio y Stock */}
@@ -4329,9 +4412,16 @@ function renderItemCard(item, addItem, onPreviewImage) {
         </strong>
 
         {isService ? (
-          <span className="rounded-md bg-purple-50 px-1.5 py-0.5 text-[9px] font-bold text-purple-700">
-            Servicio
-          </span>
+          <div className="flex items-center gap-1">
+            <span className="rounded-md bg-purple-50 px-1.5 py-0.5 text-[9px] font-bold text-purple-700">
+              Servicio
+            </span>
+            {item.IdItemRefaccion && (
+              <span className="rounded-md bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 text-[9px] font-black text-indigo-700" title={`Refacción incluida: ${item.NombreRefaccionVinculada || 'Pieza'} (x${item.CantidadRefaccion || 1})`}>
+                🔗 +Refacción
+              </span>
+            )}
+          </div>
         ) : lowStock ? (
           <span className="rounded-md bg-rose-50 px-1.5 py-0.5 text-[9px] font-bold text-rose-600">
             Agotándose ({item.StockActual})

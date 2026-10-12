@@ -1,5 +1,6 @@
 const pool = require("../../config/db");
 const Items = require("../../models/items/items.model");
+const { validateCreateItem, validateUpdateItem, normalizeText } = require("../../validators/items.validator");
 
 let ensureCategoriaImageColumnPromise = null;
 
@@ -22,7 +23,7 @@ class ItemsService {
 
     // Función auxiliar para mapear de BD (snake_case) a Modelo (PascalCase)
     _mapRowToModel(row) {
-        return new Items(
+        const item = new Items(
             row.id_item,
             row.nombre,
             row.descripcion,
@@ -38,16 +39,30 @@ class ItemsService {
             row.activo,
             row.imagen_url,
             row.codigo_ubicacion,
-            row.alerta_stock
+            row.alerta_stock,
+            row.id_item_refaccion || null,
+            row.cantidad_refaccion || 1
         );
+        if (row.nombre_refaccion_vinculada !== undefined) {
+            item.NombreRefaccionVinculada = row.nombre_refaccion_vinculada;
+        }
+        if (row.stock_refaccion_vinculada !== undefined) {
+            item.StockRefaccionVinculada = row.stock_refaccion_vinculada != null ? Number(row.stock_refaccion_vinculada) : null;
+        }
+        if (row.ubicacion_refaccion_vinculada !== undefined) {
+            item.UbicacionRefaccionVinculada = row.ubicacion_refaccion_vinculada;
+        }
+        return item;
     }
 
     async getAllItems({ incluyeInactivos = false } = {}) {
         try {
             const query = `
-                SELECT i.*, c.nombre as nombre_categoria, c.clasificacion as clasificacion_categoria
+                SELECT i.*, c.nombre as nombre_categoria, c.clasificacion as clasificacion_categoria,
+                       r.nombre as nombre_refaccion_vinculada, r.stock_actual as stock_refaccion_vinculada, r.codigo_ubicacion as ubicacion_refaccion_vinculada
                 FROM items i
                 INNER JOIN categorias c ON i.id_categoria = c.id_categoria
+                LEFT JOIN items r ON i.id_item_refaccion = r.id_item
                 ${incluyeInactivos ? "" : "WHERE i.activo = TRUE"}
                 ORDER BY i.id_item ASC
             `;
@@ -70,9 +85,11 @@ class ItemsService {
     async getItemById(idItem, { incluyeInactivos = false } = {}) {
         try {
             const query = `
-                SELECT i.*, c.nombre as nombre_categoria
+                SELECT i.*, c.nombre as nombre_categoria,
+                       r.nombre as nombre_refaccion_vinculada, r.stock_actual as stock_refaccion_vinculada, r.codigo_ubicacion as ubicacion_refaccion_vinculada
                 FROM items i
                 INNER JOIN categorias c ON i.id_categoria = c.id_categoria
+                LEFT JOIN items r ON i.id_item_refaccion = r.id_item
                 WHERE i.id_item = $1 ${incluyeInactivos ? "" : "AND i.activo = TRUE"}
                 LIMIT 1
             `;
@@ -92,9 +109,11 @@ class ItemsService {
     async getItemsPorCategoria(idCategoria, { incluyeInactivos = false } = {}) {
         try {
             const query = `
-                SELECT i.*, c.nombre as nombre_categoria 
+                SELECT i.*, c.nombre as nombre_categoria,
+                       r.nombre as nombre_refaccion_vinculada, r.stock_actual as stock_refaccion_vinculada, r.codigo_ubicacion as ubicacion_refaccion_vinculada
                 FROM items i
                 INNER JOIN categorias c ON i.id_categoria = c.id_categoria
+                LEFT JOIN items r ON i.id_item_refaccion = r.id_item
                 WHERE i.id_categoria = $1 ${incluyeInactivos ? "" : "AND i.activo = TRUE"}
             `; // <--- MODIFICADO: Agregado filtro activo
             
@@ -223,15 +242,33 @@ class ItemsService {
                     baseParams.push(qAsId, `%${qClean}%`);
                     idx += 2;
                 } else {
-                    baseWhere.push(`(
-                        i.nombre ILIKE $${idx}
-                        OR COALESCE(i.codigo_ubicacion, '') ILIKE $${idx}
-                        OR COALESCE(i.compatibilidad_marca, '') ILIKE $${idx}
-                        OR COALESCE(i.tipo_chip, '') ILIKE $${idx}
-                        OR COALESCE(i.frecuencia, '') ILIKE $${idx}
-                    )`);
-                    baseParams.push(`%${qClean}%`);
-                    idx += 1;
+                    const tokens = qClean.split(/\s+/).filter(Boolean);
+                    if (tokens.length <= 1) {
+                        baseWhere.push(`(
+                            i.nombre ILIKE $${idx}
+                            OR COALESCE(i.codigo_ubicacion, '') ILIKE $${idx}
+                            OR COALESCE(i.compatibilidad_marca, '') ILIKE $${idx}
+                            OR COALESCE(i.tipo_chip, '') ILIKE $${idx}
+                            OR COALESCE(i.frecuencia, '') ILIKE $${idx}
+                            OR c.nombre ILIKE $${idx}
+                        )`);
+                        baseParams.push(`%${qClean}%`);
+                        idx += 1;
+                    } else {
+                        // Multi-token: Cada palabra debe coincidir en algún atributo del item
+                        for (const token of tokens) {
+                            baseWhere.push(`(
+                                i.nombre ILIKE $${idx}
+                                OR COALESCE(i.codigo_ubicacion, '') ILIKE $${idx}
+                                OR COALESCE(i.compatibilidad_marca, '') ILIKE $${idx}
+                                OR COALESCE(i.tipo_chip, '') ILIKE $${idx}
+                                OR COALESCE(i.frecuencia, '') ILIKE $${idx}
+                                OR c.nombre ILIKE $${idx}
+                            )`);
+                            baseParams.push(`%${token}%`);
+                            idx += 1;
+                        }
+                    }
                 }
             }
 
@@ -289,10 +326,16 @@ class ItemsService {
                     i.imagen_url,
                     i.codigo_ubicacion,
                     i.alerta_stock,
+                    i.id_item_refaccion,
+                    i.cantidad_refaccion,
+                    r.nombre AS nombre_refaccion_vinculada,
+                    r.stock_actual AS stock_refaccion_vinculada,
+                    r.codigo_ubicacion AS ubicacion_refaccion_vinculada,
                     c.nombre AS nombre_categoria,
                     c.clasificacion AS clasificacion_categoria
                 FROM items i
                 INNER JOIN categorias c ON c.id_categoria = i.id_categoria
+                LEFT JOIN items r ON i.id_item_refaccion = r.id_item
                 ${articleWhereSql}
                 ORDER BY i.id_categoria ASC, i.es_servicio ASC, i.nombre ASC
                 LIMIT $${articleParams.length}
@@ -326,6 +369,11 @@ class ItemsService {
                 ImagenUrl: row.imagen_url,
                 CodigoUbicacion: row.codigo_ubicacion,
                 AlertaStock: row.alerta_stock,
+                IdItemRefaccion: row.id_item_refaccion,
+                CantidadRefaccion: row.cantidad_refaccion || 1,
+                NombreRefaccionVinculada: row.nombre_refaccion_vinculada || null,
+                StockRefaccionVinculada: row.stock_refaccion_vinculada != null ? Number(row.stock_refaccion_vinculada) : null,
+                UbicacionRefaccionVinculada: row.ubicacion_refaccion_vinculada || null,
             }));
 
             return { categorias, articulos };
@@ -335,34 +383,92 @@ class ItemsService {
         }
     }
 
-    async createItem(datos) {
-        const { 
-            Nombre, Descripcion, IdCategoria, PrecioVenta, CostoReferencia,
-            EsServicio, StockActual, StockMinimo, CompatibilidadMarca, TipoChip, Frecuencia,
-            ImagenUrl, CodigoUbicacion, AlertaStock
-        } = datos;
+    async checkDuplicateNombre(nombre, excludeIdItem = null) {
+        const clean = normalizeText(nombre);
+        if (!clean) return { existe: false, item: null };
 
-        if (!Nombre || !IdCategoria || !PrecioVenta) {
-            throw new Error("Nombre, IdCategoria y PrecioVenta son obligatorios.");
+        let query = `
+            SELECT i.id_item, i.nombre, i.codigo_ubicacion, i.stock_actual, i.precio_venta, i.es_servicio, i.activo, c.nombre as nombre_categoria
+            FROM items i
+            LEFT JOIN categorias c ON c.id_categoria = i.id_categoria
+            WHERE LOWER(TRIM(REGEXP_REPLACE(i.nombre, '\\s+', ' ', 'g'))) = LOWER(TRIM(REGEXP_REPLACE($1, '\\s+', ' ', 'g')))
+              AND i.activo = TRUE
+        `;
+        const params = [clean];
+
+        if (excludeIdItem) {
+            query += ` AND i.id_item != $2`;
+            params.push(Number(excludeIdItem));
+        }
+
+        query += ` LIMIT 1`;
+
+        try {
+            const { rows } = await pool.query(query, params);
+            if (rows && rows.length > 0) {
+                return {
+                    existe: true,
+                    item: {
+                        IdItem: rows[0].id_item,
+                        Nombre: rows[0].nombre,
+                        NombreCategoria: rows[0].nombre_categoria,
+                        CodigoUbicacion: rows[0].codigo_ubicacion,
+                        StockActual: Number(rows[0].stock_actual) || 0,
+                        PrecioVenta: Number(rows[0].precio_venta) || 0,
+                        EsServicio: Boolean(rows[0].es_servicio),
+                        Activo: Boolean(rows[0].activo)
+                    }
+                };
+            }
+            return { existe: false, item: null };
+        } catch (err) {
+            console.error("Error verificando duplicado de item: ", err.message);
+            throw err;
+        }
+    }
+
+    async createItem(datos) {
+        const sanitized = validateCreateItem(datos);
+
+        // Validar que no exista un duplicado activo con el mismo nombre normalizado
+        const duplicado = await this.checkDuplicateNombre(sanitized.Nombre);
+        if (duplicado.existe) {
+            const locInfo = duplicado.item.CodigoUbicacion ? `, Ubicación: ${duplicado.item.CodigoUbicacion}` : "";
+            throw new Error(
+                `Ya existe un producto o servicio activo con el nombre "${duplicado.item.Nombre}" (ID: #${duplicado.item.IdItem}${locInfo}, Stock: ${duplicado.item.StockActual}).`
+            );
         }
 
         try {
-            const catCheck = await pool.query('SELECT 1 FROM categorias WHERE id_categoria = $1', [IdCategoria]);
+            const catCheck = await pool.query('SELECT 1 FROM categorias WHERE id_categoria = $1', [sanitized.IdCategoria]);
             if (catCheck.rowCount === 0) throw new Error("La categoría especificada no existe.");
 
             const query = `
                 INSERT INTO items (
                     nombre, descripcion, id_categoria, precio_venta, costo_referencia,
                     es_servicio, stock_actual, stock_minimo, compatibilidad_marca, tipo_chip, frecuencia,
-                    imagen_url, codigo_ubicacion, alerta_stock
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                    imagen_url, codigo_ubicacion, alerta_stock, id_item_refaccion, cantidad_refaccion
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
                 RETURNING id_item
             `;
             
             const values = [
-                Nombre, Descripcion, IdCategoria, PrecioVenta, CostoReferencia || 0,
-                EsServicio || false, StockActual || 10, StockMinimo || 2, CompatibilidadMarca, TipoChip, Frecuencia,
-                ImagenUrl || null, CodigoUbicacion || null, AlertaStock !== undefined ? Boolean(AlertaStock) : false
+                sanitized.Nombre,
+                sanitized.Descripcion,
+                sanitized.IdCategoria,
+                sanitized.PrecioVenta,
+                sanitized.CostoReferencia,
+                sanitized.EsServicio,
+                sanitized.StockActual,
+                sanitized.StockMinimo,
+                sanitized.CompatibilidadMarca,
+                sanitized.TipoChip,
+                sanitized.Frecuencia,
+                sanitized.ImagenUrl,
+                sanitized.CodigoUbicacion,
+                sanitized.AlertaStock,
+                sanitized.IdItemRefaccion || null,
+                sanitized.CantidadRefaccion || 1
             ];
 
             const { rows } = await pool.query(query, values);
@@ -375,6 +481,29 @@ class ItemsService {
     }
 
     async updateItem(id, cuerpo) {
+        const idItem = Number(id);
+        if (!Number.isInteger(idItem) || idItem <= 0) {
+            throw new Error("ID de item inválido.");
+        }
+
+        const sanitized = validateUpdateItem(cuerpo);
+
+        // Si se actualiza el nombre, verificar que no colisione con otro item activo
+        if (sanitized.Nombre) {
+            const duplicado = await this.checkDuplicateNombre(sanitized.Nombre, idItem);
+            if (duplicado.existe) {
+                throw new Error(
+                    `Ya existe otro producto o servicio activo con el nombre "${duplicado.item.Nombre}" (ID: #${duplicado.item.IdItem}).`
+                );
+            }
+        }
+
+        // Si se actualiza la categoría, verificar que exista
+        if (sanitized.IdCategoria) {
+            const catCheck = await pool.query('SELECT 1 FROM categorias WHERE id_categoria = $1', [sanitized.IdCategoria]);
+            if (catCheck.rowCount === 0) throw new Error("La categoría especificada no existe.");
+        }
+
         const mapaCampos = {
             'Nombre': 'nombre',
             'Descripcion': 'descripcion',
@@ -390,7 +519,9 @@ class ItemsService {
             'ImagenUrl': 'imagen_url',
             'CodigoUbicacion': 'codigo_ubicacion',
             'AlertaStock': 'alerta_stock',
-            'Activo': 'activo' 
+            'Activo': 'activo',
+            'IdItemRefaccion': 'id_item_refaccion',
+            'CantidadRefaccion': 'cantidad_refaccion'
         };
 
         const columnas = [];
@@ -398,9 +529,9 @@ class ItemsService {
         let contador = 1;
 
         for (const [campoFront, campoBD] of Object.entries(mapaCampos)) {
-            if (cuerpo[campoFront] !== undefined) {
+            if (sanitized[campoFront] !== undefined) {
                 columnas.push(`${campoBD} = $${contador}`);
-                valores.push(cuerpo[campoFront]);
+                valores.push(sanitized[campoFront]);
                 contador++;
             }
         }
@@ -409,7 +540,7 @@ class ItemsService {
             throw new Error("No hay campos válidos para actualizar.");
         }
 
-        valores.push(id); 
+        valores.push(idItem); 
 
         try {
             const query = `UPDATE items SET ${columnas.join(", ")} WHERE id_item = $${contador} RETURNING *`;

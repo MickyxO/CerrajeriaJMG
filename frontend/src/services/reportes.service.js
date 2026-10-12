@@ -16,4 +16,10 @@ export const reportesService = {
   getReporteItem(idItem, { range = "7d" } = {}) {
     return apiRequest(`/reportes/item/${idItem}`, { params: { range } });
   },
+
+  getStockEstancado({ minDias, limit = 15, idCategoria, soloConStock = true } = {}) {
+    return apiRequest("/reportes/stock-estancado", {
+      params: { minDias, limit, idCategoria, soloConStock },
+    });
+  },
 };

@@ -175,6 +175,85 @@ class InventarioService {
       client.release();
     }
   }
+
+  async registrarConsumoRefaccion({ idItemRefaccion, idItemServicio, cantidad = 1, idUsuario, motivo } = {}) {
+    const refaccionId = Number(idItemRefaccion);
+    const cant = Math.max(1, Math.trunc(Number(cantidad) || 1));
+    const usuarioId = Number(idUsuario);
+
+    if (!Number.isInteger(refaccionId) || refaccionId <= 0) {
+      throw new Error("idItemRefaccion inválido");
+    }
+    if (!Number.isInteger(usuarioId) || usuarioId <= 0) {
+      throw new Error("idUsuario inválido");
+    }
+
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+
+      const resRefaccion = await client.query(
+        "SELECT id_item, nombre, stock_actual, es_servicio FROM items WHERE id_item = $1",
+        [refaccionId]
+      );
+      if (resRefaccion.rows.length === 0) {
+        throw new Error("Refacción no encontrada");
+      }
+
+      const refaccionRow = resRefaccion.rows[0];
+      if (refaccionRow.es_servicio) {
+        throw new Error("El item seleccionado es un servicio, no una refacción física.");
+      }
+
+      let nombreServicio = "Servicio";
+      if (idItemServicio) {
+        const resServ = await client.query(
+          "SELECT nombre FROM items WHERE id_item = $1",
+          [Number(idItemServicio)]
+        );
+        if (resServ.rows.length > 0) {
+          nombreServicio = resServ.rows[0].nombre;
+        }
+      }
+
+      const stockActual = Number(refaccionRow.stock_actual ?? 0);
+      const nuevoStock = stockActual - cant;
+
+      await client.query(
+        "UPDATE items SET stock_actual = stock_actual - $1 WHERE id_item = $2",
+        [cant, refaccionId]
+      );
+
+      const motivoTexto = (motivo ?? "").toString().trim();
+      const comentarioFinal = motivoTexto
+        ? motivoTexto
+        : `Consumo de refacción para servicio: ${nombreServicio}`;
+
+      await client.query(
+        `INSERT INTO movimientos_inventario (id_item, tipo_movimiento, cantidad, id_usuario, comentario)
+         VALUES ($1, 'SALIDA', $2, $3, $4)`,
+        [refaccionId, cant, usuarioId, comentarioFinal]
+      );
+
+      await client.query("COMMIT");
+
+      return {
+        idItemRefaccion: refaccionId,
+        nombreRefaccion: refaccionRow.nombre,
+        idItemServicio: idItemServicio ? Number(idItemServicio) : null,
+        nombreServicio,
+        cantidadDescontada: cant,
+        stockAnterior: stockActual,
+        stockActual: nuevoStock,
+        comentario: comentarioFinal,
+      };
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
 }
 
 module.exports = new InventarioService();

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { ventasService } from "../../services/ventas.service";
 import { useAuth } from "../../hooks/useAuth";
 import { useConfirmModal } from "../../hooks/useConfirmModal";
+import Select from "../../components/common/Select";
 
 function pad2(n) {
   return String(n).padStart(2, "0");
@@ -41,6 +42,18 @@ function formatMoney(n) {
 }
 
 function normalizeVenta(row) {
+  let concepto = row?.Concepto || row?.concepto || "";
+  if (!concepto) {
+    const rawItems = row?.Items || row?.items;
+    if (Array.isArray(rawItems) && rawItems.length > 0) {
+      concepto = rawItems
+        .map((i) => `${i.cantidad || i.Cantidad || 1}x ${i.nombre_producto || i.nombre || i.NombreProducto || "Artículo"}`)
+        .join(", ");
+    } else {
+      concepto = row?.Notas || row?.notas || "Venta en mostrador";
+    }
+  }
+
   return {
     IdVenta: row?.IdVenta ?? row?.id_venta ?? null,
     FechaVenta: row?.FechaVenta ?? row?.fecha_venta ?? null,
@@ -52,6 +65,7 @@ function normalizeVenta(row) {
     Notas: row?.Notas ?? row?.notas ?? "",
     Vendedor: row?.Vendedor ?? row?.vendedor ?? "Mostrador",
     Estado: row?.Estado ?? row?.estado ?? "COMPLETADA",
+    Concepto: concepto,
   };
 }
 
@@ -133,11 +147,12 @@ export default function VentasPage() {
     const q = searchQuery.trim().toLowerCase();
 
     return list.filter((v) => {
-      // Filtro de texto (cliente o folio)
+      // Filtro de texto (folio, concepto, vendedor o cliente)
       if (q && !/^#?\d+$/.test(q)) {
-        const cliente = (v.NombreCliente || "").toLowerCase();
+        const concepto = (v.Concepto || "").toLowerCase();
         const vendedor = (v.Vendedor || "").toLowerCase();
-        if (!cliente.includes(q) && !vendedor.includes(q)) return false;
+        const cliente = (v.NombreCliente || "").toLowerCase();
+        if (!concepto.includes(q) && !vendedor.includes(q) && !cliente.includes(q)) return false;
       }
 
       // Filtro de estado
@@ -423,7 +438,7 @@ export default function VentasPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar por folio (#123) o nombre de cliente..."
+              placeholder="Buscar por folio (#123), concepto o producto..."
               className="w-full !pl-11 pr-8 py-2.5 bg-slate-50 rounded-2xl border border-slate-200 text-sm font-medium text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
             />
             {searchQuery && (
@@ -461,15 +476,15 @@ export default function VentasPage() {
 
           {/* Filtro Estado */}
           <div className="md:col-span-3">
-            <select
+            <Select
               value={filtroEstado}
               onChange={(e) => setFiltroEstado(e.target.value)}
-              className="w-full px-3 py-2.5 bg-slate-50 rounded-2xl border border-slate-200 text-xs font-bold text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
-            >
-              <option value="TODOS">Todos los estados</option>
-              <option value="COMPLETADA">Solo Completadas</option>
-              <option value="ANULADA">Solo Anuladas</option>
-            </select>
+              options={[
+                { value: "TODOS", label: "Todos los estados" },
+                { value: "COMPLETADA", label: "Solo Completadas" },
+                { value: "ANULADA", label: "Solo Anuladas" },
+              ]}
+            />
           </div>
         </div>
 
@@ -555,16 +570,18 @@ export default function VentasPage() {
                     </span>
                   </div>
 
-                  {/* Línea 2: Cliente + Fecha + Método + Chevron */}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex flex-col gap-0.5 min-w-0">
-                      <span className="text-sm font-semibold text-slate-700 truncate">
-                        {v.NombreCliente || "Mostrador"}
-                      </span>
-                      <span className="text-[11px] text-slate-400">
-                        {formatDateTime(v.FechaVenta)}
-                      </span>
-                    </div>
+                  {/* Línea 2: Concepto de la Venta */}
+                  <div className="mb-2">
+                    <p className="text-xs font-bold text-slate-800 line-clamp-2 leading-relaxed" title={v.Concepto}>
+                      {v.Concepto || "Venta en mostrador"}
+                    </p>
+                  </div>
+
+                  {/* Línea 3: Fecha + Método + Chevron */}
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100/80">
+                    <span className="text-[11px] text-slate-400 font-medium">
+                      {formatDateTime(v.FechaVenta)}
+                    </span>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="px-2 py-0.5 bg-slate-100 text-slate-600 text-[10px] font-bold rounded-lg border border-slate-200">
                         {v.MetodoPago || "Efectivo"}
@@ -587,7 +604,7 @@ export default function VentasPage() {
               <tr>
                 <th className="py-3 px-4">Folio</th>
                 <th className="py-3 px-4">Fecha y Hora</th>
-                <th className="py-3 px-4">Cliente</th>
+                <th className="py-3 px-4">Concepto</th>
                 <th className="py-3 px-4">Método</th>
                 
                 <th className="py-3 px-4 text-center">Estado</th>
@@ -616,11 +633,11 @@ export default function VentasPage() {
                       <span className="text-xs text-slate-400">#</span>
                       {v.IdVenta}
                     </td>
-                    <td className="py-3.5 px-4 font-medium text-slate-600 text-xs">
+                    <td className="py-3.5 px-4 font-medium text-slate-600 text-xs whitespace-nowrap">
                       {formatDateTime(v.FechaVenta)}
                     </td>
-                    <td className="py-3.5 px-4 font-bold text-slate-900 truncate max-w-[160px]">
-                      {v.NombreCliente || "Mostrador"}
+                    <td className="py-3.5 px-4 font-bold text-slate-800 max-w-[280px] lg:max-w-[380px] truncate" title={v.Concepto}>
+                      {v.Concepto || "Venta en mostrador"}
                     </td>
                     <td className="py-3.5 px-4">
                       <span className="px-2.5 py-1 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl border border-slate-200">
@@ -646,7 +663,7 @@ export default function VentasPage() {
                       <button
                         type="button"
                         onClick={() => abrirTicket(v.IdVenta)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs rounded-xl transition-all border border-indigo-200"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs rounded-xl transition-all border border-indigo-200 cursor-pointer"
                       >
                         <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />

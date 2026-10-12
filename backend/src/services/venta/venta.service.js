@@ -189,15 +189,33 @@ class VentaService {
                 params.push(fechaInicio, fechaFin);
             }
 
-            // Agregamos subtotal, monto_iva y estado a la consulta
+            // Agregamos subtotal, monto_iva, estado y concepto de productos a la consulta
             const query = `
                 SELECT v.id_venta, v.fecha_venta, v.nombre_cliente, 
                        v.subtotal, v.monto_iva, v.total, 
                        v.metodo_pago, v.notas, v.estado,
-                       u.nombre_completo as vendedor
+                       u.nombre_completo as vendedor,
+                       COALESCE(
+                           NULLIF(
+                               STRING_AGG(
+                                   CASE 
+                                       WHEN dv.cantidad = 1 THEN COALESCE(dv.nombre_item_snapshot, i.nombre)
+                                       ELSE CONCAT(dv.cantidad, 'x ', COALESCE(dv.nombre_item_snapshot, i.nombre))
+                                   END, 
+                                   ', ' ORDER BY dv.id_detalle
+                               ),
+                               ''
+                           ),
+                           NULLIF(REGEXP_REPLACE(COALESCE(v.notas, ''), '^\\[ANULADA[^\\]]*\\]\\s*', ''), ''),
+                           NULLIF(v.notas, ''),
+                           'Venta en mostrador'
+                       ) as concepto
                 FROM ventas v
                 JOIN usuarios u ON v.id_usuario = u.id_usuario
+                LEFT JOIN detalle_ventas dv ON v.id_venta = dv.id_venta
+                LEFT JOIN items i ON dv.id_item = i.id_item
                 ${filtro}
+                GROUP BY v.id_venta, u.nombre_completo
                 ORDER BY v.fecha_venta DESC
             `;
             
@@ -239,11 +257,16 @@ class VentaService {
             const resItems = await pool.query(itemsQuery, [idVenta]);
 
             const ventaModel = this._mapRowToModel(resVenta.rows[0]);
+            const conceptoGenerado = (resItems.rows || []).map(it => 
+                Number(it.cantidad) === 1 ? it.nombre_producto : `${it.cantidad}x ${it.nombre_producto}`
+            ).join(', ') || resVenta.rows[0].notas || "Venta en mostrador";
             
             return {
                 ...ventaModel,
                 Vendedor: resVenta.rows[0].vendedor,
-                Items: resItems.rows
+                Items: resItems.rows,
+                Concepto: conceptoGenerado,
+                concepto: conceptoGenerado
             };
 
         } catch (err) {

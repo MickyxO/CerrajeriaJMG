@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { usuariosService } from "../../services/usuarios.service";
 import { useAuth } from "../../hooks/useAuth";
 import { useConfirmModal } from "../../hooks/useConfirmModal";
+import Select from "../../components/common/Select";
 
 function emptyForm() {
   return {
@@ -595,15 +596,16 @@ export default function UsuariosPage() {
                   <label className="block text-xs font-black uppercase tracking-wider text-slate-600 mb-1">
                     Rol en Sistema *
                   </label>
-                  <select
+                  <Select
                     value={form.Rol}
                     onChange={(e) => setForm((s) => ({ ...s, Rol: e.target.value }))}
                     disabled={!canEditSelectedUser}
-                    className="w-full px-4 py-2.5 bg-slate-50 rounded-2xl border border-slate-200 text-sm font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all disabled:opacity-60"
-                  >
-                    <option value="empleado">Empleado</option>
-                    <option value="admin">Administrador</option>
-                  </select>
+                    size="lg"
+                    options={[
+                      { value: "empleado", label: "Empleado" },
+                      { value: "admin", label: "Administrador" },
+                    ]}
+                  />
                 </div>
 
                 <div>
