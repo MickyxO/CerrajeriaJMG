@@ -1,7 +1,31 @@
 import { createPortal } from "react-dom";
-import { formatMoney, round2 } from "../utils/formato";
+import { formatMoney } from "../../utils/formato";
 
-export default function TicketImprimible({ successModal }) {
+const SUBTITULO_DEFAULT = "Duplicados de Llaves · Programación de módulos";
+
+// Ticket térmico imprimible (58 mm), renderizado en document.body (#printable-pos-ticket).
+// Recibe datos ya normalizados; cada página arma sus props con su propio adaptador.
+//  - lineas: [{ cantidad, nombre, codigoUbicacion?, nota?, subtotal }]
+//  - ajuste: número distinto de 0 muestra "Subtotal de líneas" (sumaLineas) + ajuste (motivoAjuste)
+//  - iva: número (se muestra "IVA (16%)") o null/undefined para ocultarlo
+//  - mostrarRecibido: muestra "Recibido" y, si cambio > 0, "Cambio"
+export default function TicketTermico({
+  subtitulo = SUBTITULO_DEFAULT,
+  folio,
+  fecha,
+  cliente,
+  lineas = [],
+  ajuste = 0,
+  sumaLineas,
+  motivoAjuste,
+  subtotal,
+  iva,
+  total,
+  metodoPago,
+  mostrarRecibido = false,
+  montoRecibido,
+  cambio,
+}) {
   return createPortal(
     <div id="printable-pos-ticket" className="hidden" aria-hidden="true">
       <div style={{ textAlign: "center", marginBottom: "6px" }}>
@@ -9,7 +33,7 @@ export default function TicketImprimible({ successModal }) {
           CERRAJERÍA JMG
         </div>
         <div style={{ fontSize: "9px", marginTop: "2px" }}>
-          Duplicados de Llaves · Programación de módulos
+          {subtitulo}
         </div>
         <div style={{ fontSize: "9px" }}>
           Llaves con Chip · Controles · Carcasas
@@ -24,12 +48,10 @@ export default function TicketImprimible({ successModal }) {
       <div style={{ fontSize: "10px", lineHeight: "1.4" }}>
         <div>
           <strong>Ticket #:</strong>{" "}
-          {typeof successModal.idVenta === "object"
-            ? (successModal.idVenta?.idVenta ?? successModal.idVenta?.IdVenta ?? "")
-            : successModal.idVenta}
+          {folio}
         </div>
-        <div><strong>Fecha:</strong> {successModal.fecha}</div>
-        <div><strong>Cliente:</strong> {successModal.nombreCliente}</div>
+        <div><strong>Fecha:</strong> {fecha}</div>
+        <div><strong>Cliente:</strong> {cliente}</div>
       </div>
 
       <div style={{ borderTop: "1px dashed #000", margin: "4px 0" }} />
@@ -43,7 +65,7 @@ export default function TicketImprimible({ successModal }) {
           </tr>
         </thead>
         <tbody>
-          {successModal.items?.map((it, idx) => (
+          {lineas.map((it, idx) => (
             <tr key={idx} style={{ verticalAlign: "top" }}>
               <td style={{ paddingTop: "2px" }}>{it.cantidad}x</td>
               <td style={{ paddingTop: "2px" }}>
@@ -70,30 +92,30 @@ export default function TicketImprimible({ successModal }) {
       <div style={{ borderTop: "1px dashed #000", margin: "4px 0" }} />
 
       <div style={{ fontSize: "10px", textAlign: "right", lineHeight: "1.4" }}>
-        {successModal.ajuste ? (
+        {ajuste ? (
           <>
-            <div>Subtotal de líneas: {formatMoney(successModal.sumaLineas)}</div>
+            <div>Subtotal de líneas: {formatMoney(sumaLineas)}</div>
             <div>
-              Ajuste{successModal.motivoAjuste ? ` (${successModal.motivoAjuste})` : ""}:{" "}
-              {successModal.ajuste > 0 ? "+" : "-"}{formatMoney(Math.abs(successModal.ajuste))}
+              Ajuste{motivoAjuste ? ` (${motivoAjuste})` : ""}:{" "}
+              {ajuste > 0 ? "+" : "-"}{formatMoney(Math.abs(ajuste))}
             </div>
           </>
         ) : (
-          <div>Subtotal: {formatMoney(successModal.subtotal ?? successModal.total)}</div>
+          <div>Subtotal: {formatMoney(subtotal)}</div>
         )}
-        {successModal.requiereFactura && (
-          <div>IVA (16%): +{formatMoney(successModal.iva || round2(successModal.total - (successModal.subtotal ?? successModal.total)))}</div>
+        {iva != null && (
+          <div>IVA (16%): +{formatMoney(iva)}</div>
         )}
         <div style={{ fontSize: "13px", fontWeight: "900", marginTop: "2px" }}>
-          TOTAL: {formatMoney(successModal.total)}
+          TOTAL: {formatMoney(total)}
         </div>
-        <div>Método: {successModal.metodoPago}</div>
-        {successModal.metodoPago === "Efectivo" && (
+        <div>Método: {metodoPago}</div>
+        {mostrarRecibido && (
           <>
-            <div>Recibido: {formatMoney(successModal.montoRecibido)}</div>
-            {successModal.cambio > 0 && (
+            <div>Recibido: {formatMoney(montoRecibido)}</div>
+            {Number(cambio) > 0 && (
               <div style={{ fontWeight: "bold" }}>
-                Cambio: {formatMoney(successModal.cambio)}
+                Cambio: {formatMoney(cambio)}
               </div>
             )}
           </>

@@ -7,7 +7,8 @@ import TabsMovil from "./components/TabsMovil";
 import CatalogoPanel from "./components/CatalogoPanel";
 import TicketPanel from "./components/TicketPanel";
 import ModalVentaExitosa from "./components/ModalVentaExitosa";
-import TicketImprimible from "./components/TicketImprimible";
+import TicketTermico from "../../components/ticket/TicketTermico";
+import { successModalATicketProps } from "./utils/ticket";
 import ModalGasto from "./components/ModalGasto";
 import ModalPrestamo from "./components/ModalPrestamo";
 import ModalDesperdicio from "./components/ModalDesperdicio";
@@ -22,7 +23,7 @@ import { useVincularRefaccion } from "./hooks/useVincularRefaccion";
 import { useDesperdicio } from "./hooks/useDesperdicio";
 import { useGastoRapido } from "./hooks/useGastoRapido";
 import { usePrestamoCambio } from "./hooks/usePrestamoCambio";
-import { useImpresionTicket } from "./hooks/useImpresionTicket";
+import { useImpresionTicket } from "../../components/ticket/useImpresionTicket";
 import { useVistaPreviaImagen } from "./hooks/useVistaPreviaImagen";
 
 export default function PosPage() {
@@ -166,7 +167,7 @@ export default function PosPage() {
     setPrestamoError,
     handleGuardarPrestamo,
   } = usePrestamoCambio({ user, setAddedFeedback });
-  const { handlePrintTicket } = useImpresionTicket({ successModal });
+  const { handlePrintTicket } = useImpresionTicket({ atajoP: Boolean(successModal) });
   const { previewImage, setPreviewImage } = useVistaPreviaImagen();
 
   // Remover línea del carrito y cualquier refacción vinculada a ella
@@ -307,9 +308,7 @@ export default function PosPage() {
 
       {/* ===================== TICKET TÉRMICO IMPRIMIBLE POS (58mm / 80mm) ===================== */}
       {successModal && (
-        <TicketImprimible
-          successModal={successModal}
-        />
+        <TicketTermico {...successModalATicketProps(successModal)} />
       )}
 
       {/* ===================== 4. MODAL DE GASTO RÁPIDO ===================== */}

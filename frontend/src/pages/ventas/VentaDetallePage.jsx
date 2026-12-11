@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ventasService } from "../../services/ventas.service";
 import { useAuth } from "../../hooks/useAuth";
+import TicketTermico from "../../components/ticket/TicketTermico";
+import { useImpresionTicket } from "../../components/ticket/useImpresionTicket";
+import { formatFechaHoraDetallada, formatMoney } from "../../utils/formato";
+import { esVentaAnulada, normalizeLinea, normalizeVentaDetalle, ventaATicketProps } from "../../utils/ventas";
 import { Ban, AlertTriangle } from "lucide-react";
 import {
   MENSAJE_SOLO_ADMIN,
@@ -12,59 +15,6 @@ import {
   motivoAnulacionValido,
   textoAnulacion,
 } from "../../utils/anulacion";
-
-function formatDateTime(value) {
-  if (!value) return "-";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "-";
-  return d.toLocaleString("es-MX", {
-    year: "numeric",
-    month: "short",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-function formatMoney(n) {
-  const v = Number(n);
-  if (!Number.isFinite(v)) return "$0.00";
-  return v.toLocaleString("es-MX", {
-    style: "currency",
-    currency: "MXN",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-}
-
-function normalizeVentaDetalle(row) {
-  return {
-    IdVenta: row?.IdVenta ?? row?.id_venta ?? null,
-    FechaVenta: row?.FechaVenta ?? row?.fecha_venta ?? null,
-    NombreCliente: row?.NombreCliente ?? row?.nombre_cliente ?? "Mostrador",
-    Subtotal: row?.Subtotal ?? row?.subtotal ?? 0,
-    MontoIva: row?.MontoIva ?? row?.monto_iva ?? 0,
-    Ajuste: Number(row?.Ajuste ?? row?.ajuste ?? 0),
-    MotivoAjuste: row?.MotivoAjuste ?? row?.motivo_ajuste ?? "",
-    Total: row?.Total ?? row?.total ?? 0,
-    MetodoPago: row?.MetodoPago ?? row?.metodo_pago ?? "Efectivo",
-    Notas: row?.Notas ?? row?.notas ?? "",
-    Vendedor: row?.Vendedor ?? row?.vendedor ?? "-",
-    Estado: row?.Estado ?? row?.estado ?? "COMPLETADA",
-    FechaAnulacion: row?.FechaAnulacion ?? row?.fecha_anulacion ?? null,
-    MotivoAnulacion: row?.MotivoAnulacion ?? row?.motivo_anulacion ?? null,
-    Items: Array.isArray(row?.Items ?? row?.items) ? (row?.Items ?? row?.items) : [],
-  };
-}
-
-function normalizeLinea(l) {
-  return {
-    cantidad: Number(l?.Cantidad ?? l?.cantidad ?? 0),
-    precio_unitario: Number(l?.PrecioUnitario ?? l?.precio_unitario ?? 0),
-    subtotal: Number(l?.Subtotal ?? l?.subtotal ?? 0),
-    nombre_producto: (l?.NombreProducto ?? l?.nombre_producto ?? "").toString(),
-  };
-}
 
 export default function VentaDetallePage() {
   const { id } = useParams();
@@ -102,14 +52,7 @@ export default function VentaDetallePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  const isAnulada = useMemo(() => {
-    if (!venta) return false;
-    return (
-      (venta?.Notas && String(venta.Notas).includes("[ANULADA]")) ||
-      String(venta?.Estado).toUpperCase() === "ANULADA" ||
-      Number(venta?.Total) === 0
-    );
-  }, [venta]);
+  const isAnulada = useMemo(() => esVentaAnulada(venta), [venta]);
 
   const diaAnterior = useMemo(() => esVentaDiaAnterior(venta?.FechaVenta), [venta]);
   const esEfectivo = String(venta?.MetodoPago ?? "").toLowerCase() === "efectivo";
@@ -117,13 +60,7 @@ export default function VentaDetallePage() {
   const anulacionBloqueada = diaAnterior && Boolean(user?.rol) && !esUsuarioAdmin(user);
   const fechaAnulacionTxt = formatoFechaAnulacion(venta?.FechaAnulacion);
 
-  const handlePrintTicket = useCallback(() => {
-    document.body.classList.add("printing-pos-ticket");
-    window.print();
-    setTimeout(() => {
-      document.body.classList.remove("printing-pos-ticket");
-    }, 500);
-  }, []);
+  const { handlePrintTicket } = useImpresionTicket();
 
   async function handleAnular() {
     if (!venta?.IdVenta) return;
@@ -160,7 +97,7 @@ export default function VentaDetallePage() {
               Detalle de Ticket #{id}
             </h1>
             <p className="text-sm text-slate-500 font-medium">
-              {venta?.FechaVenta ? formatDateTime(venta.FechaVenta) : "Comprobante individual"}
+              {venta?.FechaVenta ? formatFechaHoraDetallada(venta.FechaVenta) : "Comprobante individual"}
             </p>
           </div>
         </div>
@@ -339,7 +276,7 @@ export default function VentaDetallePage() {
               <div className="flex justify-between">
                 <span className="text-slate-500 font-medium">Fecha:</span>
                 <span className="font-medium text-slate-700 text-xs">
-                  {formatDateTime(venta.FechaVenta)}
+                  {formatFechaHoraDetallada(venta.FechaVenta)}
                 </span>
               </div>
 
@@ -404,111 +341,8 @@ export default function VentaDetallePage() {
       )}
 
       {/* ===================== TICKET TÉRMICO IMPRIMIBLE ===================== */}
-      {venta && createPortal(
-        <div id="printable-pos-ticket" className="hidden" aria-hidden="true">
-          <div style={{ textAlign: "center", marginBottom: "6px" }}>
-            <div style={{ fontSize: "14px", fontWeight: "900", letterSpacing: "1px" }}>
-              CERRAJERÍA JMG
-            </div>
-            <div style={{ fontSize: "9px", marginTop: "2px" }}>
-              Duplicados de Llaves • Programación de Módulos
-            </div>
-            <div style={{ fontSize: "9px" }}>
-              Llaves con Chip • Controles • Carcasas
-            </div>
-            <div style={{ fontSize: "9px" }}>
-              Aperturas Automotrices y Más
-            </div>
-          </div>
+      {venta && <TicketTermico {...ventaATicketProps(venta, lineas)} />}
 
-          <div style={{ borderTop: "1px dashed #000", margin: "4px 0" }} />
-
-          <div style={{ fontSize: "10px", lineHeight: "1.4" }}>
-            <div>
-              <strong>Ticket #:</strong>{" "}
-              {venta.IdVenta ?? venta.id_venta}
-            </div>
-            <div><strong>Fecha:</strong> {formatDateTime(venta.FechaVenta ?? venta.fecha_venta)}</div>
-            <div><strong>Cliente:</strong> {venta.NombreCliente ?? venta.nombre_cliente ?? "Mostrador"}</div>
-          </div>
-
-          <div style={{ borderTop: "1px dashed #000", margin: "4px 0" }} />
-
-          <table style={{ width: "100%", fontSize: "10px", borderCollapse: "collapse" }}>
-            <thead>
-              <tr style={{ borderBottom: "1px solid #000", textAlign: "left" }}>
-                <th style={{ width: "15%", paddingBottom: "2px" }}>Cant</th>
-                <th style={{ width: "50%", paddingBottom: "2px" }}>Concepto</th>
-                <th style={{ width: "35%", textAlign: "right", paddingBottom: "2px" }}>Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lineas.map((it, idx) => (
-                <tr key={idx} style={{ verticalAlign: "top" }}>
-                  <td style={{ paddingTop: "2px" }}>{it.cantidad}x</td>
-                  <td style={{ paddingTop: "2px" }}>
-                    <div>{it.nombre_producto ?? it.nombre}</div>
-                    {it.codigoUbicacion && (
-                      <div style={{ fontSize: "8px", color: "#333" }}>
-                        [Ubic: {it.codigoUbicacion}]
-                      </div>
-                    )}
-                    {it.nota && (
-                      <div style={{ marginTop: "1px" }}>
-                        ({it.nota})
-                      </div>
-                    )}
-                  </td>
-                  <td style={{ paddingTop: "2px", textAlign: "right", fontWeight: "bold" }}>
-                    {formatMoney(it.subtotal)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <div style={{ borderTop: "1px dashed #000", margin: "4px 0" }} />
-
-          <div style={{ fontSize: "10px", textAlign: "right", lineHeight: "1.4" }}>
-            {Number(venta.Ajuste) !== 0 ? (
-              <>
-                <div>Subtotal de líneas: {formatMoney(Number(venta.Subtotal ?? 0) - Number(venta.Ajuste))}</div>
-                <div>
-                  Ajuste{venta.MotivoAjuste ? ` (${venta.MotivoAjuste})` : ""}:{" "}
-                  {Number(venta.Ajuste) > 0 ? "+" : "-"}{formatMoney(Math.abs(Number(venta.Ajuste)))}
-                </div>
-              </>
-            ) : (
-              <div>Subtotal: {formatMoney(venta.Subtotal ?? venta.subtotal ?? 0)}</div>
-            )}
-            {Number(venta.MontoIva ?? venta.monto_iva ?? 0) > 0 && (
-              <div>IVA (16%): +{formatMoney(venta.MontoIva ?? venta.monto_iva)}</div>
-            )}
-            <div style={{ fontSize: "13px", fontWeight: "900", marginTop: "2px" }}>
-              TOTAL: {formatMoney(venta.Total ?? venta.total ?? 0)}
-            </div>
-            <div>Método: {venta.MetodoPago ?? venta.metodo_pago ?? "Efectivo"}</div>
-            {(venta.MetodoPago ?? venta.metodo_pago) === "Efectivo" && (
-              <>
-                <div>Recibido: {formatMoney(venta.MontoRecibido ?? venta.monto_recibido ?? 0)}</div>
-                {Number(venta.Cambio ?? venta.cambio ?? 0) > 0 && (
-                  <div style={{ fontWeight: "bold" }}>
-                    Cambio: {formatMoney(venta.Cambio ?? venta.cambio)}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-
-          <div style={{ borderTop: "1px dashed #000", margin: "6px 0" }} />
-
-          <div style={{ textAlign: "center", fontSize: "9px", lineHeight: "1.3" }}>
-            <div style={{ fontWeight: "bold" }}>¡Gracias por su preferencia!</div>
-            <div>Garantía en duplicados presentando este comprobante y llave original.</div>
-          </div>
-        </div>,
-        document.body
-      )}
     </div>
   );
 }

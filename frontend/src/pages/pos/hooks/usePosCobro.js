@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from "react";
-import { round2, generarClaveIdempotencia } from "../utils/formato";
+import { round2 } from "../../../utils/formato";
+import { generarClaveIdempotencia } from "../utils/formato";
 import { ventasService } from "../../../services/ventas.service";
 
 export function usePosCobro({ lines, setPrice, totals, user, setCatalogo, reloadCatalog, clear }) {

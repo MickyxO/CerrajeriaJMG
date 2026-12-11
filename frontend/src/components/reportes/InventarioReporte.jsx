@@ -12,6 +12,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { reportesService } from "../../services/reportes.service";
+import { formatMoney } from "../../utils/formato";
 
 // ============================================================================
 // COMPONENTES ESTILO SHADCN/UI (Card Primitives & Badge)
@@ -87,16 +88,6 @@ export function Badge({ variant = "default", className = "", children, ...props 
   );
 }
 
-// Formateador de moneda MXN
-const formatMoney = (amount) => {
-  const num = Number(amount);
-  if (!Number.isFinite(num)) return "$0.00";
-  return new Intl.NumberFormat("es-MX", {
-    style: "currency",
-    currency: "MXN",
-    minimumFractionDigits: 2,
-  }).format(num);
-};
 
 // ============================================================================
 // COMPONENTE PRINCIPAL: InventarioReporte (Dinámico con useEffect & apiRequest)

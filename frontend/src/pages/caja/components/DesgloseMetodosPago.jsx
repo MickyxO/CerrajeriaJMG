@@ -1,4 +1,4 @@
-import { fmtMoney } from "../utils/formatos";
+import { formatMoney } from "../../../utils/formato";
 
 export default function DesgloseMetodosPago({
   gananciaNeta,
@@ -20,7 +20,7 @@ export default function DesgloseMetodosPago({
         </div>
         <div className="rounded-2xl bg-gradient-to-br from-indigo-50 to-indigo-100/40 border border-indigo-200 px-6 py-3 text-right shadow-sm min-w-[200px]">
           <span className="block text-[11px] font-extrabold uppercase tracking-widest text-indigo-600 mb-0.5">Ganancia Neta</span>
-          <strong className="text-3xl sm:text-4xl font-black text-indigo-700 tracking-tighter">{fmtMoney(gananciaNeta)}</strong>
+          <strong className="text-3xl sm:text-4xl font-black text-indigo-700 tracking-tighter">{formatMoney(gananciaNeta)}</strong>
         </div>
       </div>
 
@@ -51,18 +51,18 @@ export default function DesgloseMetodosPago({
               </div>
               <div className="text-right">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Ganancia Neta</span>
-                <strong className="text-base font-black text-slate-900">{fmtMoney(item.gananciaNeta)}</strong>
+                <strong className="text-base font-black text-slate-900">{formatMoney(item.gananciaNeta)}</strong>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4 pt-1">
               <div className="flex items-center justify-between rounded-xl bg-white px-3 py-2 border border-slate-100 shadow-sm">
                 <span className="text-[11px] font-bold text-slate-500">Ingresos</span>
-                <span className="text-xs font-black text-emerald-600">+{fmtMoney(item.ingresos)}</span>
+                <span className="text-xs font-black text-emerald-600">+{formatMoney(item.ingresos)}</span>
               </div>
               <div className="flex items-center justify-between rounded-xl bg-white px-3 py-2 border border-slate-100 shadow-sm">
                 <span className="text-[11px] font-bold text-slate-500">Egresos</span>
-                <span className="text-xs font-black text-rose-600">-{fmtMoney(item.egresos)}</span>
+                <span className="text-xs font-black text-rose-600">-{formatMoney(item.egresos)}</span>
               </div>
             </div>
           </div>

@@ -22,17 +22,8 @@ import {
   CardContent,
   Badge,
 } from "./InventarioReporte";
+import { formatMoney } from "../../utils/formato";
 
-// Formateador de moneda MXN
-const formatMoney = (amount) => {
-  const num = Number(amount);
-  if (!Number.isFinite(num)) return "$0.00";
-  return new Intl.NumberFormat("es-MX", {
-    style: "currency",
-    currency: "MXN",
-    maximumFractionDigits: 2,
-  }).format(num);
-};
 
 export default function ProductosMasVendidos({
   items = [],

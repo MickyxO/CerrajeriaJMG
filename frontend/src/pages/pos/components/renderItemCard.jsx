@@ -1,4 +1,5 @@
-import { resolveImagenUrl, iconTextFromName, formatMoney } from "../utils/formato";
+import { formatMoney } from "../../../utils/formato";
+import { resolveImagenUrl, iconTextFromName } from "../utils/formato";
 import { IMAGE_VARIANTS } from "../../../utils/image";
 import { isServiceFlag } from "../utils/servicios";
 

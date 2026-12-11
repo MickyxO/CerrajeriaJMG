@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { fmtMoney, fmtDateTime } from "../utils/formatos";
+import { formatMoney, formatFechaHoraMedia } from "../../../utils/formato";
 
 export default function ListaMovimientos({
   movimientosFiltrados,
@@ -78,7 +78,7 @@ export default function ListaMovimientos({
                       {m?.concepto || (isEntrada ? "Venta en mostrador" : "Salida de caja")}
                     </strong>
                     <span className="text-[11px] text-slate-400">
-                      {fmtDateTime(m?.fechaHora)} · {m?.metodoPago || "Efectivo"} · Cajero: {m?.usuario || "Turno"}
+                      {formatFechaHoraMedia(m?.fechaHora)} · {m?.metodoPago || "Efectivo"} · Cajero: {m?.usuario || "Turno"}
                     </span>
                   </div>
                 </div>
@@ -98,7 +98,7 @@ export default function ListaMovimientos({
                           : "text-rose-700"
                       }`}
                     >
-                      {isEntrada ? "+" : "-"}{fmtMoney(m?.monto)}
+                      {isEntrada ? "+" : "-"}{formatMoney(m?.monto)}
                     </div>
                     {isAnulado && (
                       <span className="text-[10px] font-bold text-rose-600 uppercase">Anulado</span>

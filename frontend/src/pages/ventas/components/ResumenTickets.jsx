@@ -1,4 +1,4 @@
-import { formatMoney } from "../utils/formatos";
+import { formatMoney } from "../../../utils/formato";
 
 export default function ResumenTickets({
   metricas,

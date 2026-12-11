@@ -1,4 +1,4 @@
-import { fmtMoney, fmtDateTime } from "../utils/formatos";
+import { formatMoney, formatFechaHoraMedia } from "../../../utils/formato";
 
 export default function TarjetaEfectivoCaja({
   efectivoEnCaja,
@@ -20,7 +20,7 @@ export default function TarjetaEfectivoCaja({
             <span>Saldo Físico en Mostrador</span>
           </span>
           <div className="mt-3 text-3xl font-black text-emerald-800 sm:text-4xl">
-            {fmtMoney(efectivoEnCaja)}
+            {formatMoney(efectivoEnCaja)}
           </div>
           <p className="mt-1 text-xs font-semibold text-emerald-700">
             Efectivo real disponible para cambio y operaciones del taller.
@@ -38,7 +38,7 @@ export default function TarjetaEfectivoCaja({
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-emerald-100 pt-3">
         <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-          <span>Apertura: <strong>{fmtDateTime(cajaData?.HoraApertura ?? cajaData?.FechaApertura)}</strong></span>
+          <span>Apertura: <strong>{formatFechaHoraMedia(cajaData?.HoraApertura ?? cajaData?.FechaApertura)}</strong></span>
         </div>
 
         {/* BOTÓN REALIZAR CORTE DE CAJA */}

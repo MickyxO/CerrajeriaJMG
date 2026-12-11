@@ -1,7 +1,7 @@
 import { Wrench } from "lucide-react";
 import { resolveImageUrl } from "../../../utils/image";
 import { API_URL } from "../../../services/api";
-import { fmtMoney } from "../utils/formato";
+import { formatMoney } from "../../../utils/formato";
 
 export default function ItemsMobileList({ itemsFiltrados, isLoading, catMap, setZoomSrc, openCountModal, openVincularRefaccionModal, openEditItemModal, handleReactivarItem, handleDeleteItem }) {
   return (
@@ -92,9 +92,9 @@ export default function ItemsMobileList({ itemsFiltrados, isLoading, catMap, set
 
             {/* Precio + Stock — columna derecha */}
             <div className="shrink-0 text-right">
-              <div className="text-base font-black text-slate-900">{fmtMoney(item.PrecioVenta)}</div>
+              <div className="text-base font-black text-slate-900">{formatMoney(item.PrecioVenta)}</div>
               {Number(item.CostoReferencia) > 0 && (
-                <div className="text-[10px] text-slate-400">Costo: {fmtMoney(item.CostoReferencia)}</div>
+                <div className="text-[10px] text-slate-400">Costo: {formatMoney(item.CostoReferencia)}</div>
               )}
               {/* Stock badge */}
               {!esServicio && item.AlertaStock && (

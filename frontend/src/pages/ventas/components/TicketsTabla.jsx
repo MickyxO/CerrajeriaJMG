@@ -1,5 +1,6 @@
 import { formatoFechaAnulacion } from "../../../utils/anulacion";
-import { formatDateTime, formatMoney } from "../utils/formatos";
+import { formatFechaHoraDetallada, formatMoney } from "../../../utils/formato";
+import { esVentaAnulada } from "../../../utils/ventas";
 
 export default function TicketsTabla({
   ventas,
@@ -31,10 +32,7 @@ export default function TicketsTabla({
         ) : null}
 
         {ventas.map((v) => {
-          const isAnulada =
-            (v.Notas && String(v.Notas).includes("[ANULADA]")) ||
-            String(v.Estado).toUpperCase() === "ANULADA" ||
-            Number(v.Total) === 0;
+          const isAnulada = esVentaAnulada(v);
 
           return (
             <tr key={v.IdVenta} className="hover:bg-slate-50/80 transition-colors">
@@ -43,7 +41,7 @@ export default function TicketsTabla({
                 {v.IdVenta}
               </td>
               <td className="py-3.5 px-4 font-medium text-slate-600 text-xs whitespace-nowrap">
-                {formatDateTime(v.FechaVenta)}
+                {formatFechaHoraDetallada(v.FechaVenta)}
               </td>
               <td className="py-3.5 px-4 font-bold text-slate-800 max-w-[280px] lg:max-w-[380px] truncate" title={v.Concepto}>
                 {v.Concepto || "Venta en mostrador"}

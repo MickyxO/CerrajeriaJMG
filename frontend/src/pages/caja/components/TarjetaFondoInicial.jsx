@@ -1,4 +1,4 @@
-import { fmtMoney } from "../utils/formatos";
+import { formatMoney } from "../../../utils/formato";
 
 export default function TarjetaFondoInicial({
   isEditingMontoInicial,
@@ -63,7 +63,7 @@ export default function TarjetaFondoInicial({
           ) : (
             <div className="mt-3 flex items-baseline gap-3">
               <div className="text-3xl font-black text-slate-800 sm:text-4xl">
-                {fmtMoney(cajaData?.MontoInicial ?? resumen?.monto_inicial ?? 0)}
+                {formatMoney(cajaData?.MontoInicial ?? resumen?.monto_inicial ?? 0)}
               </div>
               {isToday && estado === "ABIERTA" && (
                 <button
@@ -104,7 +104,7 @@ export default function TarjetaFondoInicial({
           Ganancia Neta (Ventas - Gastos):
         </span>
         <strong className="text-base font-black text-slate-800">
-          {fmtMoney(gananciaNeta)}
+          {formatMoney(gananciaNeta)}
         </strong>
       </div>
     </div>

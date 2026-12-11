@@ -1,4 +1,4 @@
-import { fmtDateTime } from "../utils/formato";
+import { formatFechaHoraCorta } from "../../../utils/formato";
 
 export default function KardexTab({ movimientos, movsLoading, loadMovimientos }) {
   return (
@@ -46,7 +46,7 @@ export default function KardexTab({ movimientos, movsLoading, loadMovimientos })
                 return (
                   <tr key={m.id_movimiento} className="hover:bg-slate-50/60">
                     <td className="py-3 pl-6 pr-3 text-slate-500 whitespace-nowrap">
-                      {fmtDateTime(m.fecha)}
+                      {formatFechaHoraCorta(m.fecha)}
                     </td>
                     <td className="px-3 py-3 font-bold text-slate-900">
                       {m.nombre_item || `Item #${m.id_item}`}

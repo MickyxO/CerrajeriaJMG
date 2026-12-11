@@ -1,7 +1,8 @@
 import { useCallback, useEffect } from "react";
 
-export function useImpresionTicket({ successModal }) {
-  // Impresión directa de Ticket Térmico POS
+// Impresión directa del ticket térmico (#printable-pos-ticket). Las reglas @media print viven en index.css.
+// atajoP: si es true, la tecla "P" imprime el ticket (p. ej. con el modal de venta exitosa abierto).
+export function useImpresionTicket({ atajoP = false } = {}) {
   const handlePrintTicket = useCallback(() => {
     document.body.classList.add("printing-pos-ticket");
     window.print();
@@ -10,9 +11,8 @@ export function useImpresionTicket({ successModal }) {
     }, 500);
   }, []);
 
-  // Atajo de teclado: Tecla 'P' para imprimir ticket cuando el modal de venta exitosa está abierto
   useEffect(() => {
-    if (!successModal) return;
+    if (!atajoP) return;
     const handleKeyDown = (e) => {
       if (e.key === "p" || e.key === "P") {
         e.preventDefault();
@@ -21,7 +21,7 @@ export function useImpresionTicket({ successModal }) {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [successModal, handlePrintTicket]);
+  }, [atajoP, handlePrintTicket]);
 
   return { handlePrintTicket };
 }

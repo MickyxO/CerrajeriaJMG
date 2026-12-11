@@ -1,4 +1,5 @@
-import { fmtMoney, fmtDate, fmtHorarioTurno } from "../utils/formatos";
+import { formatMoney } from "../../../utils/formato";
+import { fmtDate, fmtHorarioTurno } from "../utils/formatos";
 
 export default function TablaCortes({
   cortesFiltrados,
@@ -69,22 +70,22 @@ export default function TablaCortes({
                     </td>
 
                     <td className="py-3 px-4 whitespace-nowrap font-bold text-slate-700">
-                      {fmtMoney(corte.monto_inicial)}
+                      {formatMoney(corte.monto_inicial)}
                     </td>
 
                     <td className="py-3 px-4 whitespace-nowrap">
-                      <span className="text-emerald-700 font-bold block">+{fmtMoney(corte.ventas_efectivo)}</span>
-                      <span className="text-rose-600 font-bold block">-{fmtMoney(corte.gastos_efectivo)}</span>
+                      <span className="text-emerald-700 font-bold block">+{formatMoney(corte.ventas_efectivo)}</span>
+                      <span className="text-rose-600 font-bold block">-{formatMoney(corte.gastos_efectivo)}</span>
                     </td>
 
                     <td className="py-3 px-4 whitespace-nowrap font-black text-slate-900">
-                      {fmtMoney(corte.monto_actual)}
+                      {formatMoney(corte.monto_actual)}
                     </td>
 
                     <td className="py-3 px-4 whitespace-nowrap">
                       {isCorteCerrado && corte.monto_final !== null ? (
                         <strong className="text-emerald-700 font-black text-sm">
-                          {fmtMoney(corte.monto_final)}
+                          {formatMoney(corte.monto_final)}
                         </strong>
                       ) : (
                         <span className="text-slate-400 italic">En curso</span>
@@ -101,12 +102,12 @@ export default function TablaCortes({
                         </span>
                       ) : dif > 0 ? (
                         <span className="inline-flex items-center gap-1 rounded-xl bg-blue-50 px-2.5 py-1 text-xs font-black text-blue-700 border border-blue-200">
-                          <span>+{fmtMoney(dif)}</span>
+                          <span>+{formatMoney(dif)}</span>
                           <span className="text-[10px] font-bold uppercase">(Sobrante)</span>
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-2.5 py-1 text-xs font-black text-rose-700 border border-rose-200">
-                          <span>{fmtMoney(dif)}</span>
+                          <span>{formatMoney(dif)}</span>
                           <span className="text-[10px] font-bold uppercase">(Faltante)</span>
                         </span>
                       )}

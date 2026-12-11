@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { cajaService } from "../../../services/caja.service";
-import { fmtMoney } from "../utils/formatos";
+import { formatMoney } from "../../../utils/formato";
 
 export default function useCajaCierre({ userId, estado, efectivoEnCaja, refresh }) {
   // Modificar Fondo Inicial (Monto Inicial)
@@ -38,7 +38,7 @@ export default function useCajaCierre({ userId, estado, efectivoEnCaja, refresh 
       setIsEditingMontoInicial(false);
       await refresh();
       if (Number.isFinite(diff) && diff !== 0) {
-        setMontoInicialEditInfo(`Fondo actualizado. Ajuste a caja: ${fmtMoney(diff)}.`);
+        setMontoInicialEditInfo(`Fondo actualizado. Ajuste a caja: ${formatMoney(diff)}.`);
       }
     } catch (e) {
       setMontoInicialEditError(e?.message || "Error al actualizar fondo inicial.");

@@ -2,25 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { cajaService } from "../services/caja.service";
 import { useAuth } from "../hooks/useAuth";
-
-const money = new Intl.NumberFormat("es-MX", {
-  style: "currency",
-  currency: "MXN",
-  maximumFractionDigits: 2,
-});
-
-function fmtMoney(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return "$0.00";
-  return money.format(n);
-}
-
-function fmtDateTime(value) {
-  if (!value) return "-";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "-";
-  return d.toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
-}
+import { formatMoney, formatFechaHoraMedia } from "../utils/formato";
 
 function sumByKey(rows, key) {
   if (!Array.isArray(rows)) return 0;
@@ -205,7 +187,7 @@ export default function DashboardPage() {
               <line x1="12" y1="16" x2="12" y2="12" />
               <line x1="12" y1="8" x2="12.01" y2="8" />
             </svg>
-            <span>{autoCloseNotice.message}{autoCloseNotice?.horaCierre ? ` Último cierre automático: ${fmtDateTime(autoCloseNotice.horaCierre)}.` : ""}</span>
+            <span>{autoCloseNotice.message}{autoCloseNotice?.horaCierre ? ` Último cierre automático: ${formatFechaHoraMedia(autoCloseNotice.horaCierre)}.` : ""}</span>
           </div>
           <button
             type="button"
@@ -332,7 +314,7 @@ export default function DashboardPage() {
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Efectivo en Caja</span>
               <div className="text-base font-black text-emerald-600 sm:text-lg">
-                {fmtMoney(efectivoEnCaja)}
+                {formatMoney(efectivoEnCaja)}
               </div>
             </div>
             <div className="flex items-center gap-1.5 text-sm font-black text-blue-600 group-hover:text-blue-800">
@@ -361,7 +343,7 @@ export default function DashboardPage() {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-black text-emerald-700 sm:text-3xl">
-              {fmtMoney(efectivoEnCaja)}
+              {formatMoney(efectivoEnCaja)}
             </div>
             <span className="text-[11px] font-semibold text-emerald-600">Saldo actual en caja física</span>
           </div>
@@ -381,7 +363,7 @@ export default function DashboardPage() {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-black text-blue-700 sm:text-3xl">
-              {fmtMoney(ventasTotal)}
+              {formatMoney(ventasTotal)}
             </div>
             <span className="text-[11px] font-semibold text-blue-600">Total cobrado en ventas</span>
           </div>
@@ -400,7 +382,7 @@ export default function DashboardPage() {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-black text-rose-700 sm:text-3xl">
-              {fmtMoney(gastosTotal)}
+              {formatMoney(gastosTotal)}
             </div>
             <span className="text-[11px] font-semibold text-rose-600">Salidas de caja chica</span>
           </div>
@@ -455,7 +437,7 @@ export default function DashboardPage() {
             ) : (
               <div className="flex items-baseline gap-2">
                 <div className="text-2xl font-black text-slate-800 sm:text-3xl">
-                  {fmtMoney(cajaData?.MontoInicial ?? resumen?.monto_inicial ?? 0)}
+                  {formatMoney(cajaData?.MontoInicial ?? resumen?.monto_inicial ?? 0)}
                 </div>
                 <button
                   type="button"
@@ -545,14 +527,14 @@ export default function DashboardPage() {
                           {m?.concepto || (isEntrada ? "Venta en mostrador" : "Salida de caja")}
                         </strong>
                         <span className="text-[11px] text-slate-400">
-                          {fmtDateTime(m?.fechaHora)} · {m?.metodoPago || "Efectivo"} · {m?.usuario || "Turno"}
+                          {formatFechaHoraMedia(m?.fechaHora)} · {m?.metodoPago || "Efectivo"} · {m?.usuario || "Turno"}
                         </span>
                       </div>
                     </div>
 
                     <div className="text-right">
                       <div className={`text-sm font-black ${isEntrada ? "text-emerald-700" : "text-rose-700"}`}>
-                        {isEntrada ? "+" : "-"}{fmtMoney(m?.monto)}
+                        {isEntrada ? "+" : "-"}{formatMoney(m?.monto)}
                       </div>
                     </div>
                   </div>

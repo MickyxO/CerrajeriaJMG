@@ -1,4 +1,4 @@
-import { formatDateTime, formatMoney } from "../utils/formatos";
+import { formatFechaHoraDetallada, formatMoney } from "../../../utils/formato";
 
 export default function TicketComprobante({
   ticketDetalle,
@@ -19,7 +19,7 @@ export default function TicketComprobante({
               <div className="space-y-1 border-b border-dashed border-slate-300 pb-3">
                 <div className="flex justify-between">
                   <span className="text-slate-500">Fecha:</span>
-                  <span className="font-bold">{formatDateTime(ticketDetalle.FechaVenta ?? ticketDetalle.fecha_venta)}</span>
+                  <span className="font-bold">{formatFechaHoraDetallada(ticketDetalle.FechaVenta ?? ticketDetalle.fecha_venta)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Cliente:</span>

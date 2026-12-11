@@ -1,4 +1,4 @@
-import { formatMoney } from "../utils/formato";
+import { formatMoney } from "../../../utils/formato";
 
 export default function FastTender({ cambio, setMontoRecibido, totalPagar, suggestedBills, montoRecibido }) {
   return (

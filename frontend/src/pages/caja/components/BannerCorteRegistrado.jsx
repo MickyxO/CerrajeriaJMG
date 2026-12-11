@@ -1,4 +1,5 @@
-import { fmtMoney, fmtDate, fmtHorarioTurno } from "../utils/formatos";
+import { formatMoney } from "../../../utils/formato";
+import { fmtDate, fmtHorarioTurno } from "../utils/formatos";
 
 export default function BannerCorteRegistrado({
   cajaData,
@@ -48,14 +49,14 @@ export default function BannerCorteRegistrado({
           <div className="rounded-2xl bg-white/5 border border-white/10 px-4 py-2.5 text-right min-w-[130px]">
             <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Físico Contado</span>
             <strong className="text-lg font-black text-emerald-300">
-              {cajaData?.MontoFinal !== null && cajaData?.MontoFinal !== undefined ? fmtMoney(cajaData.MontoFinal) : "N/D"}
+              {cajaData?.MontoFinal !== null && cajaData?.MontoFinal !== undefined ? formatMoney(cajaData.MontoFinal) : "N/D"}
             </strong>
           </div>
 
           <div className="rounded-2xl bg-white/5 border border-white/10 px-4 py-2.5 text-right min-w-[130px]">
             <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Esperado Sistema</span>
             <strong className="text-lg font-black text-slate-200">
-              {fmtMoney(cajaData?.MontoActual ?? 0)}
+              {formatMoney(cajaData?.MontoActual ?? 0)}
             </strong>
           </div>
 
@@ -71,7 +72,7 @@ export default function BannerCorteRegistrado({
                 {Math.abs(cajaData.Diferencia) < 0.01 ? "Caja Cuadrada" : cajaData.Diferencia > 0 ? "Sobrante" : "Faltante"}
               </span>
               <strong className="text-lg font-black">
-                {cajaData.Diferencia > 0 ? "+" : ""}{fmtMoney(cajaData.Diferencia)}
+                {cajaData.Diferencia > 0 ? "+" : ""}{formatMoney(cajaData.Diferencia)}
               </strong>
             </div>
           )}

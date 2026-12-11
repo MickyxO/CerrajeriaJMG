@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ventasService } from "../../../services/ventas.service";
 import { toDateInputValue } from "../utils/formatos";
-import { normalizeVenta } from "../utils/normalizar";
+import { esVentaAnulada, normalizeVenta } from "../../../utils/ventas";
 
 export default function useVentasLista() {
   const today = useMemo(() => new Date(), []);
@@ -66,10 +66,7 @@ export default function useVentasLista() {
       }
 
       // Filtro de estado
-      const isAnulada =
-        (v.Notas && String(v.Notas).includes("[ANULADA]")) ||
-        String(v.Estado).toUpperCase() === "ANULADA" ||
-        Number(v.Total) === 0;
+      const isAnulada = esVentaAnulada(v);
 
       if (filtroEstado === "COMPLETADA" && isAnulada) return false;
       if (filtroEstado === "ANULADA" && !isAnulada) return false;
@@ -92,10 +89,7 @@ export default function useVentasLista() {
     let countAnuladas = 0;
 
     ventas.forEach((v) => {
-      const isAnulada =
-        (v.Notas && String(v.Notas).includes("[ANULADA]")) ||
-        String(v.Estado).toUpperCase() === "ANULADA" ||
-        Number(v.Total) === 0;
+      const isAnulada = esVentaAnulada(v);
 
       if (isAnulada) {
         countAnuladas++;

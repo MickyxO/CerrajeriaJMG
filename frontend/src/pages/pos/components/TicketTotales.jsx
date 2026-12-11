@@ -1,4 +1,4 @@
-import { round2, formatMoney } from "../utils/formato";
+import { round2, formatMoney } from "../../../utils/formato";
 
 export default function TicketTotales({
   subtotalEditado,

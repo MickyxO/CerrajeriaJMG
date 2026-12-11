@@ -1,4 +1,5 @@
-import { fmtMoney, fmtDate, fmtHorarioTurno } from "../utils/formatos";
+import { formatMoney } from "../../../utils/formato";
+import { fmtDate, fmtHorarioTurno } from "../utils/formatos";
 
 export default function CorteFichaModal({
   corteModal,
@@ -90,19 +91,19 @@ export default function CorteFichaModal({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="rounded-xl bg-slate-50 p-3">
                 <span className="text-[10px] font-bold text-slate-400 uppercase block">Fondo Base</span>
-                <strong className="text-sm font-black text-slate-800">{fmtMoney(corteModal.monto_inicial)}</strong>
+                <strong className="text-sm font-black text-slate-800">{formatMoney(corteModal.monto_inicial)}</strong>
               </div>
               <div className="rounded-xl bg-emerald-50/60 p-3 border border-emerald-100">
                 <span className="text-[10px] font-bold text-emerald-700 uppercase block">+ Ventas Efectivo</span>
-                <strong className="text-sm font-black text-emerald-800">+{fmtMoney(corteModal.ventas_efectivo)}</strong>
+                <strong className="text-sm font-black text-emerald-800">+{formatMoney(corteModal.ventas_efectivo)}</strong>
               </div>
               <div className="rounded-xl bg-rose-50/60 p-3 border border-rose-100">
                 <span className="text-[10px] font-bold text-rose-700 uppercase block">- Gastos Efectivo</span>
-                <strong className="text-sm font-black text-rose-800">-{fmtMoney(corteModal.gastos_efectivo)}</strong>
+                <strong className="text-sm font-black text-rose-800">-{formatMoney(corteModal.gastos_efectivo)}</strong>
               </div>
               <div className="rounded-xl bg-slate-100 p-3 border border-slate-200">
                 <span className="text-[10px] font-extrabold text-slate-600 uppercase block">= Esperado Sistema</span>
-                <strong className="text-sm font-black text-slate-900">{fmtMoney(corteModal.monto_actual)}</strong>
+                <strong className="text-sm font-black text-slate-900">{formatMoney(corteModal.monto_actual)}</strong>
               </div>
             </div>
           </div>
@@ -115,7 +116,7 @@ export default function CorteFichaModal({
                   Efectivo Físico Contado
                 </span>
                 <strong className="text-2xl font-black text-emerald-900 mt-1 block">
-                  {fmtMoney(corteModal.monto_final)}
+                  {formatMoney(corteModal.monto_final)}
                 </strong>
                 <span className="text-[11px] text-emerald-600 font-medium">
                   Monto ingresado por el cajero al cerrar
@@ -135,7 +136,7 @@ export default function CorteFichaModal({
                 <strong className="text-2xl font-black mt-1 block">
                   {Math.abs(corteModal.diferencia ?? 0) < 0.01
                     ? "Cuadrada ($0.00)"
-                    : `${(corteModal.diferencia ?? 0) > 0 ? "+" : ""}${fmtMoney(corteModal.diferencia)}`}
+                    : `${(corteModal.diferencia ?? 0) > 0 ? "+" : ""}${formatMoney(corteModal.diferencia)}`}
                 </strong>
                 <span className="text-[11px] font-medium opacity-80">
                   {Math.abs(corteModal.diferencia ?? 0) < 0.01
@@ -158,7 +159,7 @@ export default function CorteFichaModal({
           {/* Total Globales de Venta */}
           <div className="flex flex-wrap items-center justify-between rounded-2xl bg-slate-50 px-4 py-3 border border-slate-200/80 text-xs">
             <span className="text-slate-500 font-bold">Total Facturado en este día (Todas las formas de pago):</span>
-            <strong className="text-sm font-black text-slate-900">{fmtMoney(corteModal.total_ventas)}</strong>
+            <strong className="text-sm font-black text-slate-900">{formatMoney(corteModal.total_ventas)}</strong>
           </div>
         </div>
 

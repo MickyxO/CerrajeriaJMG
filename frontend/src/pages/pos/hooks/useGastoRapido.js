@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { cajaService } from "../../../services/caja.service";
-import { round2 } from "../utils/formato";
+import { round2 } from "../../../utils/formato";
 
 export function useGastoRapido({ user }) {
   // Modal de Gasto Rápido

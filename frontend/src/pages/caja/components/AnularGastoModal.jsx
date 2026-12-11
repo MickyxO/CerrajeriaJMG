@@ -1,4 +1,4 @@
-import { fmtMoney } from "../utils/formatos";
+import { formatMoney } from "../../../utils/formato";
 
 export default function AnularGastoModal({
   gastoAccion,
@@ -16,7 +16,7 @@ export default function AnularGastoModal({
           ¿Anular Gasto #{gastoAccion.id}?
         </h3>
         <p className="mt-1 text-xs text-slate-500">
-          Se restaurará el monto a la caja ({fmtMoney(gastoAccion.monto)}).
+          Se restaurará el monto a la caja ({formatMoney(gastoAccion.monto)}).
         </p>
 
         <div className="my-4">

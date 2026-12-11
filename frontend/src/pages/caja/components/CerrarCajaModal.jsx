@@ -1,4 +1,4 @@
-import { fmtMoney } from "../utils/formatos";
+import { formatMoney } from "../../../utils/formato";
 
 export default function CerrarCajaModal({
   montoFinalFisico,
@@ -40,7 +40,7 @@ export default function CerrarCajaModal({
 
           <div className="text-xs text-slate-600">
             <span>Según sistema (efectivo esperado): </span>
-            <strong className="text-slate-800 font-extrabold">{fmtMoney(efectivoEnCaja)}</strong>
+            <strong className="text-slate-800 font-extrabold">{formatMoney(efectivoEnCaja)}</strong>
             {Number.isFinite(Number(montoFinalFisico)) && (
               <div className="mt-1">
                 <span>Diferencia: </span>
@@ -51,7 +51,7 @@ export default function CerrarCajaModal({
                       : "text-rose-700"
                   }`}
                 >
-                  {fmtMoney(Number(montoFinalFisico) - efectivoEnCaja)}
+                  {formatMoney(Number(montoFinalFisico) - efectivoEnCaja)}
                 </strong>
               </div>
             )}

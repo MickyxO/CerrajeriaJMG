@@ -7,11 +7,12 @@ import ResumenTickets from "./components/ResumenTickets";
 import FiltrosVentas from "./components/FiltrosVentas";
 import ListadoTickets from "./components/ListadoTickets";
 import TicketDetalleModal from "./components/TicketDetalleModal";
-import TicketTermico from "./components/TicketTermico";
+import TicketTermico from "../../components/ticket/TicketTermico";
+import { ventaATicketProps } from "../../utils/ventas";
 
 export default function VentasPage() {
   const { user } = useAuth();
-  const { confirm, modal: confirmDialog } = useConfirmModal();
+  const { modal: confirmDialog } = useConfirmModal();
 
   const {
     fechaInicio,
@@ -124,7 +125,7 @@ export default function VentasPage() {
 
       {/* ===================== TICKET TÉRMICO IMPRIMIBLE ===================== */}
       {ticketDetalle && (
-        <TicketTermico ticketDetalle={ticketDetalle} detalleLineas={detalleLineas} />
+        <TicketTermico {...ventaATicketProps(ticketDetalle, detalleLineas)} />
       )}
     </div>
   );

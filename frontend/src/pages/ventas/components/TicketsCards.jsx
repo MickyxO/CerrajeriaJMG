@@ -1,6 +1,7 @@
 import { Ban } from "lucide-react";
 import { formatoFechaAnulacion } from "../../../utils/anulacion";
-import { formatDateTime, formatMoney } from "../utils/formatos";
+import { formatFechaHoraDetallada, formatMoney } from "../../../utils/formato";
+import { esVentaAnulada } from "../../../utils/ventas";
 
 export default function TicketsCards({
   ventas,
@@ -15,10 +16,7 @@ export default function TicketsCards({
       </div>
     ) : (
       ventas.map((v) => {
-        const isAnulada =
-          (v.Notas && String(v.Notas).includes("[ANULADA]")) ||
-          String(v.Estado).toUpperCase() === "ANULADA" ||
-          Number(v.Total) === 0;
+        const isAnulada = esVentaAnulada(v);
 
         return (
           <button
@@ -68,7 +66,7 @@ export default function TicketsCards({
             {/* Línea 3: Fecha + Método + Chevron */}
             <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100/80">
               <span className="text-[11px] text-slate-400 font-medium">
-                {formatDateTime(v.FechaVenta)}
+                {formatFechaHoraDetallada(v.FechaVenta)}
               </span>
               <div className="flex items-center gap-1.5 shrink-0">
                 <span className="px-2 py-0.5 bg-slate-100 text-slate-600 text-[10px] font-bold rounded-lg border border-slate-200">

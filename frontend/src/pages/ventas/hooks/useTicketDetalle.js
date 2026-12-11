@@ -1,6 +1,7 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ventasService } from "../../../services/ventas.service";
-import { normalizeLinea } from "../utils/normalizar";
+import { normalizeLinea, esVentaAnulada } from "../../../utils/ventas";
+import { useImpresionTicket } from "../../../components/ticket/useImpresionTicket";
 import { esUsuarioAdmin, esVentaDiaAnterior, formatoFechaAnulacion } from "../../../utils/anulacion";
 
 export default function useTicketDetalle({ user, loadVentas }) {
@@ -35,13 +36,7 @@ export default function useTicketDetalle({ user, loadVentas }) {
     }
   }
 
-  const handlePrintTicket = useCallback(() => {
-    document.body.classList.add("printing-pos-ticket");
-    window.print();
-    setTimeout(() => {
-      document.body.classList.remove("printing-pos-ticket");
-    }, 500);
-  }, []);
+  const { handlePrintTicket } = useImpresionTicket();
 
   function cerrarTicket() {
     setSelectedTicketId(null);
@@ -91,12 +86,7 @@ export default function useTicketDetalle({ user, loadVentas }) {
   const ticketAnulacionFecha = formatoFechaAnulacion(ticketDetalle?.FechaAnulacion ?? ticketDetalle?.fecha_anulacion);
   const ticketAnulacionMotivo = ticketDetalle?.MotivoAnulacion ?? ticketDetalle?.motivo_anulacion ?? null;
 
-  const ticketEsAnulado = useMemo(() => {
-    if (!ticketDetalle) return false;
-    const notas = ticketDetalle.Notas ?? ticketDetalle.notas ?? "";
-    const estado = ticketDetalle.Estado ?? ticketDetalle.estado ?? "";
-    return String(notas).includes("[ANULADA]") || String(estado).toUpperCase() === "ANULADA";
-  }, [ticketDetalle]);
+  const ticketEsAnulado = useMemo(() => esVentaAnulada(ticketDetalle), [ticketDetalle]);
 
   return {
     selectedTicketId,

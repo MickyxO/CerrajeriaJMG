@@ -1,7 +1,7 @@
 import { Wrench } from "lucide-react";
 import { resolveImageUrl } from "../../../utils/image";
 import { API_URL } from "../../../services/api";
-import { fmtMoney } from "../utils/formato";
+import { formatMoney } from "../../../utils/formato";
 
 export default function ItemsTable({ itemsFiltrados, isLoading, catMap, setZoomSrc, openCountModal, openVincularRefaccionModal, openEditItemModal, handleReactivarItem, handleDeleteItem, handleToggleAlertaStock }) {
   return (
@@ -101,9 +101,9 @@ export default function ItemsTable({ itemsFiltrados, isLoading, catMap, setZoomS
                 {/* PRECIO VENTA & COSTO */}
                 <td className="px-3 py-3.5">
                   <div>
-                    <strong className="text-sm font-black text-slate-900">{fmtMoney(item.PrecioVenta)}</strong>
+                    <strong className="text-sm font-black text-slate-900">{formatMoney(item.PrecioVenta)}</strong>
                     {Number(item.CostoReferencia) > 0 && (
-                      <div className="text-[11px] font-semibold text-slate-400">Costo: {fmtMoney(item.CostoReferencia)}</div>
+                      <div className="text-[11px] font-semibold text-slate-400">Costo: {formatMoney(item.CostoReferencia)}</div>
                     )}
                   </div>
                 </td>

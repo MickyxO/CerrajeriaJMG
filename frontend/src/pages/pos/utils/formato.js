@@ -1,16 +1,6 @@
 import { resolveImageUrl } from "../../../utils/image";
 import { API_URL } from "../../../services/api";
 
-export function round2(n) {
-  return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
-}
-
-export function formatMoney(n) {
-  const num = Number(n);
-  if (!Number.isFinite(num)) return "$0.00";
-  return num.toLocaleString("es-MX", { style: "currency", currency: "MXN" });
-}
-
 export function resolveImagenUrl(value, variant) {
   return resolveImageUrl(value, { apiBaseUrl: API_URL, variant });
 }
