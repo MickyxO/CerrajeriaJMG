@@ -1,7 +1,9 @@
+import { Package, Car } from "lucide-react";
 import { formatMoney } from "../../../utils/formato";
 import { resolveImagenUrl, iconTextFromName } from "../utils/formato";
 import { IMAGE_VARIANTS } from "../../../utils/image";
 import { isServiceFlag } from "../utils/servicios";
+import { resumirCompatibilidades } from "../../../utils/compatibilidad";
 import ImagenMiniatura from "../../../components/common/ImagenMiniatura";
 
 export function renderItemCard(item, addItem, onPreviewImage) {
@@ -10,6 +12,8 @@ export function renderItemCard(item, addItem, onPreviewImage) {
   const rawImagen = item?.ImagenUrl || item?.ImagenCategoria || null;
   const src = resolveImagenUrl(rawImagen, IMAGE_VARIANTS.THUMB);
   const isService = isServiceFlag(item?.EsServicio);
+  const compatResumen = resumirCompatibilidades(item?.Compatibilidades, item?.CompatibilidadMarca);
+  const cantidadKit = Array.isArray(item?.Componentes) ? item.Componentes.length : 0;
   const lowStock =
     !isService &&
     Boolean(item?.AlertaStock) &&
@@ -45,6 +49,14 @@ export function renderItemCard(item, addItem, onPreviewImage) {
         }}
         title={src ? "Clic para ver en grande" : undefined}
       >
+        {/* Badge de Compatible con vehículo activo */}
+        {item._compatibleVehiculo ? (
+          <div className="absolute top-1.5 left-1.5 z-10 inline-flex items-center gap-0.5 rounded-md border border-emerald-200 bg-emerald-50/95 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-700 shadow-2xs">
+            <Car className="h-2.5 w-2.5 shrink-0" />
+            <span>Compatible</span>
+          </div>
+        ) : null}
+
         {/* Badge de Coordenada Física [DD8] si existe */}
         {item.CodigoUbicacion ? (
           <div className="absolute top-1.5 right-1.5 z-10 inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50/95 px-1.5 py-0.5 text-[10px] font-extrabold text-indigo-700 shadow-2xs backdrop-blur-xs">
@@ -126,8 +138,8 @@ export function renderItemCard(item, addItem, onPreviewImage) {
               <span>{item.CodigoUbicacion}</span>
             </span>
           ) : null}
-          <span className="truncate">
-            {item.CompatibilidadMarca ? `${item.CompatibilidadMarca} · ` : ""}
+          <span className="truncate" title={compatResumen || item.NombreCategoria}>
+            {compatResumen ? `${compatResumen} · ` : ""}
             {item.NombreCategoria}
           </span>
         </div>
@@ -144,9 +156,21 @@ export function renderItemCard(item, addItem, onPreviewImage) {
             <span className="rounded-md bg-purple-50 px-1.5 py-0.5 text-[9px] font-bold text-purple-700">
               Servicio
             </span>
-            {item.IdItemRefaccion && (
-              <span className="rounded-md bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 text-[9px] font-black text-indigo-700" title={`Refacción incluida: ${item.NombreRefaccionVinculada || 'Pieza'} (x${item.CantidadRefaccion || 1})`}>
-                🔗 +Refacción
+            {cantidadKit > 1 ? (
+              <span
+                className="inline-flex items-center gap-0.5 rounded-md bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[9px] font-black text-amber-800"
+                title={`Kit de ${cantidadKit} refacciones incluidas`}
+              >
+                <Package className="h-2.5 w-2.5" />
+                Kit ({cantidadKit})
+              </span>
+            ) : (cantidadKit === 1 || item.IdItemRefaccion) && (
+              <span
+                className="inline-flex items-center gap-0.5 rounded-md bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 text-[9px] font-black text-indigo-700"
+                title={`Refacción incluida: ${item.Componentes?.[0]?.Nombre || item.NombreRefaccionVinculada || 'Pieza'} (x${item.Componentes?.[0]?.Cantidad || item.CantidadRefaccion || 1})`}
+              >
+                <Package className="h-2.5 w-2.5" />
+                +Refacción
               </span>
             )}
           </div>

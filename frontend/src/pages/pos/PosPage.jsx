@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Barcode, CheckCircle2, AlertCircle } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { useCart } from "../../hooks/useCart";
+import { itemsService } from "../../services/items.service";
 import EncabezadoPos from "./components/EncabezadoPos";
 import TabsMovil from "./components/TabsMovil";
 import CatalogoPanel from "./components/CatalogoPanel";
@@ -25,6 +27,8 @@ import { useGastoRapido } from "./hooks/useGastoRapido";
 import { usePrestamoCambio } from "./hooks/usePrestamoCambio";
 import { useImpresionTicket } from "../../components/ticket/useImpresionTicket";
 import { useVistaPreviaImagen } from "./hooks/useVistaPreviaImagen";
+import { useVehiculoVenta } from "./hooks/useVehiculoVenta";
+import { useLectorCodigoBarras } from "./hooks/useLectorCodigoBarras";
 
 export default function PosPage() {
   const navigate = useNavigate();
@@ -32,11 +36,35 @@ export default function PosPage() {
   const { lines, totals, addItem, setQty, setPrice, setLineNote, inc, dec, remove, clear } = useCart();
 
   const [addedFeedback, setAddedFeedback] = useState(null);
+  const [avisoEscaner, setAvisoEscaner] = useState(null);
+  const avisoEscanerTimerRef = useRef(null);
 
   // Vista mobile: 'catalogo' | 'ticket'  (en xl siempre se muestran ambas columnas)
   const [mobileView, setMobileView] = useState("catalogo");
 
   const { catalogo, setCatalogo, isLoadingCatalog, catalogError, reloadCatalog } = usePosCatalogo();
+  const vehiculoState = useVehiculoVenta();
+
+  const handleClearTicket = useCallback(() => {
+    clear();
+    vehiculoState.limpiarVehiculo();
+  }, [clear, vehiculoState]);
+
+  const mostrarAvisoEscaner = useCallback((tipo, texto) => {
+    if (avisoEscanerTimerRef.current) {
+      clearTimeout(avisoEscanerTimerRef.current);
+    }
+    setAvisoEscaner({ tipo, texto });
+    avisoEscanerTimerRef.current = setTimeout(() => {
+      setAvisoEscaner(null);
+    }, tipo === "error" ? 2600 : 2000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (avisoEscanerTimerRef.current) clearTimeout(avisoEscanerTimerRef.current);
+    };
+  }, []);
 
   const {
     activeFastKeySubmenu,
@@ -74,7 +102,7 @@ export default function PosPage() {
     autoFilterOptions,
     articulosParaMostrar,
     subCategoriaActivaNombre,
-  } = useNavegacionCatalogo({ setActiveFastKeySubmenu, catalogo });
+  } = useNavegacionCatalogo({ setActiveFastKeySubmenu, catalogo, vehiculoVenta: vehiculoState.vehiculo });
   const {
     editingPriceKey,
     setEditingPriceKey,
@@ -110,8 +138,38 @@ export default function PosPage() {
     suggestedBills,
     cambio,
     handleCobrar,
-  } = usePosCobro({ lines, setPrice, totals, user, setCatalogo, reloadCatalog, clear });
+  } = usePosCobro({ lines, setPrice, totals, user, setCatalogo, reloadCatalog, clear: handleClearTicket });
   const { handleAddQuickService, handleAddItemWithLinkedPart } = useAgregarAlTicket({ catalogo, setChargeError, addItem, setEditingPriceKey, setEditingPriceVal, setAddedFeedback });
+
+  const handleCodigoBarrasDetectado = useCallback(
+    async (codigo) => {
+      const limpio = String(codigo || "").trim();
+      if (!limpio) return;
+
+      // 1) Buscar primero en el catálogo cargado en memoria
+      let articulo = (catalogo.articulos || []).find(
+        (a) => a.CodigoBarras && String(a.CodigoBarras).trim().toLowerCase() === limpio.toLowerCase()
+      );
+
+      // 2) Si no está en memoria, consultar el servidor
+      if (!articulo) {
+        try {
+          articulo = await itemsService.getItemPorCodigo(limpio);
+        } catch {
+          articulo = null;
+        }
+      }
+
+      if (articulo) {
+        handleAddItemWithLinkedPart(articulo, 1);
+        mostrarAvisoEscaner("ok", `Agregado: ${articulo.Nombre}`);
+      } else {
+        mostrarAvisoEscaner("error", `Código no encontrado (${limpio})`);
+      }
+    },
+    [catalogo.articulos, handleAddItemWithLinkedPart, mostrarAvisoEscaner]
+  );
+
   const {
     vincularModal,
     setVincularModal,
@@ -119,7 +177,7 @@ export default function PosPage() {
     handleSelectRefaccionToLink,
     busqueda,
     cerrarVincularModal,
-  } = useVincularRefaccion({ addItem, setAddedFeedback, catalogo });
+  } = useVincularRefaccion({ addItem, setAddedFeedback, catalogo, vehiculoVenta: vehiculoState.vehiculo });
   const {
     showDesperdicioModal,
     setShowDesperdicioModal,
@@ -171,6 +229,18 @@ export default function PosPage() {
   const { handlePrintTicket } = useImpresionTicket({ atajoP: Boolean(successModal) });
   const { previewImage, setPreviewImage } = useVistaPreviaImagen();
 
+  // Debe ir después de los hooks de modales: usa su estado para pausar el lector.
+  const hayModalAbierto = Boolean(
+    successModal || showGastoModal || showPrestamoModal || showDesperdicioModal || vincularModal.isOpen || previewImage
+  );
+
+  useLectorCodigoBarras({
+    activo: !hayModalAbierto,
+    searchInputRef,
+    onCodigoDetectado: handleCodigoBarrasDetectado,
+    onLimpiarBuscador: () => setSearchQuery(""),
+  });
+
   // Remover línea del carrito y cualquier refacción vinculada a ella
   const handleRemoveLine = (key) => {
     remove(key);
@@ -181,6 +251,26 @@ export default function PosPage() {
 
   return (
     <div className="posFastContainer flex flex-col gap-3 pb-8 w-full max-w-full overflow-x-hidden">
+      {/* Aviso breve del lector de código de barras */}
+      {avisoEscaner && (
+        <div
+          role="status"
+          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-extrabold shadow-lg animate-in fade-in slide-in-from-bottom-2 duration-150 ${
+            avisoEscaner.tipo === "error"
+              ? "border-rose-300 bg-rose-50 text-rose-800"
+              : "border-emerald-300 bg-emerald-50 text-emerald-800"
+          }`}
+        >
+          {avisoEscaner.tipo === "error" ? (
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+          ) : (
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+          )}
+          <Barcode className="h-3.5 w-3.5 shrink-0 opacity-70" />
+          <span>{avisoEscaner.texto}</span>
+        </div>
+      )}
+
       {/* 1. BARRA SUPERIOR: BRANDING, VENDEDOR Y ACCIONES RÁPIDAS */}
       <EncabezadoPos
         user={user}
@@ -249,12 +339,13 @@ export default function PosPage() {
           setAddedFeedback={setAddedFeedback}
           handleSelectSubcategoria={handleSelectSubcategoria}
           handleAddQuickService={handleAddQuickService}
+          vehiculoState={vehiculoState}
         />
 
         <TicketPanel
           mobileView={mobileView}
           lines={lines}
-          clear={clear}
+          clear={handleClearTicket}
           editingPriceKey={editingPriceKey}
           editingPriceVal={editingPriceVal}
           handleInlinePriceChange={handleInlinePriceChange}
@@ -376,6 +467,7 @@ export default function PosPage() {
           busqueda={busqueda}
           cerrarVincularModal={cerrarVincularModal}
           handleSelectRefaccionToLink={handleSelectRefaccionToLink}
+          vehiculoState={vehiculoState}
         />
       )}
 

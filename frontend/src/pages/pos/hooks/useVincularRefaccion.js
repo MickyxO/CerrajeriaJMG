@@ -10,11 +10,13 @@ const MODAL_CERRADO = {
   serviceNote: "",
   searchQuery: "",
   detectedBrand: "",
+  detectedModel: "",
+  detectedYear: "",
   detectedComponent: "",
   suggestedQuery: "",
 };
 
-export function useVincularRefaccion({ addItem, setAddedFeedback, catalogo }) {
+export function useVincularRefaccion({ addItem, setAddedFeedback, catalogo, vehiculoVenta = null }) {
   // Modal para vincular refacción / salida de inventario a un servicio
   const [vincularModal, setVincularModal] = useState(MODAL_CERRADO);
 
@@ -32,6 +34,8 @@ export function useVincularRefaccion({ addItem, setAddedFeedback, catalogo }) {
       serviceNote: serviceLine.nota || "",
       searchQuery: "",
       detectedBrand: detected.brand,
+      detectedModel: detected.model,
+      detectedYear: detected.year,
       detectedComponent: detected.component,
       suggestedQuery: detected.query || "",
     });
@@ -61,13 +65,21 @@ export function useVincularRefaccion({ addItem, setAddedFeedback, catalogo }) {
     setTimeout(() => setAddedFeedback(null), 1800);
   };
 
-  // Búsqueda en servidor (debounce + cancelación) con respaldo local tolerante.
+  // Búsqueda en servidor (debounce + cancelación) con filtro de vehículo y respaldo local tolerante.
   const busqueda = useBusquedaRefacciones({
     activo: vincularModal.isOpen,
     texto: vincularModal.searchQuery,
     idServicio: vincularModal.serviceId,
+    vehiculo: vehiculoVenta,
     articulosLocales: catalogo.articulos,
   });
 
-  return { vincularModal, setVincularModal, handleOpenVincularRefaccion, handleSelectRefaccionToLink, busqueda, cerrarVincularModal: () => setVincularModal(MODAL_CERRADO) };
+  return {
+    vincularModal,
+    setVincularModal,
+    handleOpenVincularRefaccion,
+    handleSelectRefaccionToLink,
+    busqueda,
+    cerrarVincularModal: () => setVincularModal(MODAL_CERRADO),
+  };
 }

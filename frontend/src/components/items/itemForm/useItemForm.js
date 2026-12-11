@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { itemsService } from "../../../services/items.service";
 import { useItemFormDerivados } from "./useItemFormDerivados";
 import { useDuplicadoNombre } from "./useDuplicadoNombre";
+import { useCatalogoVehiculos } from "../../../hooks/useCatalogoVehiculos";
+import { ANIO_MINIMO_VEHICULO, obtenerAnioMaximoVehiculo } from "../../../utils/compatibilidad";
 
 export function useItemForm({
   isOpen,
@@ -34,17 +36,21 @@ export function useItemForm({
   const [resTipo, setResTipo] = useState("CASA");
   const [resForja, setResForja] = useState("");
 
-  // Atributos de Servicio
+  // Atributos de Servicio y Kit de refacciones
   const [servicioNombre, setServicioNombre] = useState("");
-  const [vincularRefaccionServicio, setVincularRefaccionServicio] = useState(false);
-  const [refaccionSeleccionadaId, setRefaccionSeleccionadaId] = useState("");
-  const [refaccionCantidadServicio, setRefaccionCantidadServicio] = useState("1");
+  const [kitComponentes, setKitComponentes] = useState([]);
+  const [kitCargadoId, setKitCargadoId] = useState(null);
+
+  // Compatibilidad vehicular estructurada
+  const [compatibilidades, setCompatibilidades] = useState([]);
+  const [compatCargadoId, setCompatCargadoId] = useState(null);
 
   // Campos Comunes
   const [idCategoria, setIdCategoria] = useState("");
   const [precioVenta, setPrecioVenta] = useState("");
   const [costoReferencia, setCostoReferencia] = useState("");
   const [codigoUbicacion, setCodigoUbicacion] = useState("");
+  const [codigoBarras, setCodigoBarras] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [activo, setActivo] = useState(true);
 
@@ -68,11 +74,15 @@ export function useItemForm({
   const [isCheckingDuplicate, setIsCheckingDuplicate] = useState(false);
 
   const {
+    marcas: marcasVehiculo,
+    cargarModelosDeMarca,
+    obtenerModelosSugeridos,
+  } = useCatalogoVehiculos({ activo: isOpen });
+
+  const {
     ubicacionesExistentes,
     marcasDisponibles,
     modelosSugeridos,
-    refaccionOptions,
-    refaccionSeleccionadaObj,
     canonicalGeneratedName,
     effectiveName,
     categoriasFiltradas,
@@ -90,7 +100,7 @@ export function useItemForm({
     resTipo,
     resForja,
     servicioNombre,
-    refaccionSeleccionadaId,
+    refaccionSeleccionadaId: "",
   });
 
   // Inicializar o resetear formulario al abrir modal
@@ -123,6 +133,7 @@ export function useItemForm({
       setPrecioVenta(initialItem.PrecioVenta != null ? String(initialItem.PrecioVenta) : "");
       setCostoReferencia(initialItem.CostoReferencia != null ? String(initialItem.CostoReferencia) : "");
       setCodigoUbicacion(initialItem.CodigoUbicacion || "");
+      setCodigoBarras(initialItem.CodigoBarras ?? initialItem.codigo_barras ?? "");
       setDescripcion(initialItem.Descripcion || "");
       setActivo(initialItem.Activo !== false);
       setAlertaStock(Boolean(initialItem.AlertaStock));
@@ -130,11 +141,10 @@ export function useItemForm({
       setStockMinimo(initialItem.StockMinimo != null ? String(initialItem.StockMinimo) : "2");
       setCurrentImageUrl(initialItem.ImagenUrl || null);
 
-      const refId = initialItem.IdItemRefaccion ?? initialItem.id_item_refaccion;
-      const refCant = initialItem.CantidadRefaccion ?? initialItem.cantidad_refaccion ?? 1;
-      setVincularRefaccionServicio(Boolean(refId));
-      setRefaccionSeleccionadaId(refId ? String(refId) : "");
-      setRefaccionCantidadServicio(String(refCant || 1));
+      setKitComponentes([]);
+      setKitCargadoId(null);
+      setCompatibilidades([]);
+      setCompatCargadoId(null);
     } else {
       // Modo Creación: Valores limpios por defecto
       setActiveTab("AUTOMOTRIZ");
@@ -150,12 +160,14 @@ export function useItemForm({
       setResTipo("CASA");
       setResForja("");
       setServicioNombre("");
-      setVincularRefaccionServicio(false);
-      setRefaccionSeleccionadaId("");
-      setRefaccionCantidadServicio("1");
+      setKitComponentes([]);
+      setKitCargadoId("nuevo");
+      setCompatibilidades([]);
+      setCompatCargadoId("nuevo");
       setPrecioVenta("");
       setCostoReferencia("");
       setCodigoUbicacion("");
+      setCodigoBarras("");
       setDescripcion("");
       setActivo(true);
       setAlertaStock(true);
@@ -212,6 +224,148 @@ export function useItemForm({
     [categorias, initialItem]
   );
 
+  // Cargar kit de refacciones y compatibilidad vehicular al editar un artículo existente
+  const editItemId = isOpen && initialItem ? (initialItem.IdItem ?? initialItem.id_item ?? null) : null;
+  const esEditServicio = Boolean(initialItem?.EsServicio);
+
+  useEffect(() => {
+    if (!editItemId) return undefined;
+    let cancelado = false;
+
+    if (esEditServicio) {
+      itemsService
+        .getComponentes(editItemId)
+        .then((rows) => {
+          if (cancelado) return;
+          if (Array.isArray(rows) && rows.length > 0) {
+            setKitComponentes(
+              rows.map((r) => ({
+                IdItem: r.IdItem ?? r.IdItemHijo,
+                Nombre: r.Nombre,
+                Cantidad: Number(r.Cantidad) || 1,
+                StockActual: r.StockActual ?? 0,
+                CodigoUbicacion: r.CodigoUbicacion || null,
+              }))
+            );
+          } else if (initialItem?.IdItemRefaccion || initialItem?.id_item_refaccion) {
+            const refId = Number(initialItem.IdItemRefaccion ?? initialItem.id_item_refaccion);
+            const matched = itemsList.find((it) => Number(it.IdItem ?? it.id_item) === refId);
+            setKitComponentes([
+              {
+                IdItem: refId,
+                Nombre: matched?.Nombre || initialItem.NombreRefaccionVinculada || `Refacción #${refId}`,
+                Cantidad: Number(initialItem.CantidadRefaccion ?? initialItem.cantidad_refaccion ?? 1) || 1,
+                StockActual: matched?.StockActual ?? initialItem.StockRefaccionVinculada ?? 0,
+                CodigoUbicacion: matched?.CodigoUbicacion || initialItem.UbicacionRefaccionVinculada || null,
+              },
+            ]);
+          } else {
+            setKitComponentes([]);
+          }
+          setKitCargadoId(editItemId);
+        })
+        .catch(() => {
+          if (!cancelado) setKitCargadoId(editItemId);
+        });
+    }
+
+    itemsService
+      .getCompatibilidad(editItemId)
+      .then((rows) => {
+        if (cancelado) return;
+        const mapeadas = Array.isArray(rows)
+          ? rows.map((r, i) => ({
+              _uid: `${r.Id || i}-${Date.now()}`,
+              marca: r.Marca || "",
+              modelo: r.Modelo || "",
+              anioDesde: r.AnioDesde != null ? String(r.AnioDesde) : "",
+              anioHasta: r.AnioHasta != null ? String(r.AnioHasta) : "",
+            }))
+          : [];
+        setCompatibilidades(mapeadas);
+        setCompatCargadoId(editItemId);
+        const marcasUnicas = [...new Set(mapeadas.map((m) => m.marca).filter(Boolean))];
+        marcasUnicas.forEach((m) => cargarModelosDeMarca(m));
+      })
+      .catch(() => {
+        if (!cancelado) setCompatCargadoId(editItemId);
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [editItemId, esEditServicio, initialItem, itemsList, cargarModelosDeMarca]);
+
+  const cargandoKit = Boolean(editItemId && esEditServicio && kitCargadoId !== editItemId);
+  const cargandoCompatibilidad = Boolean(editItemId && compatCargadoId !== editItemId);
+
+  // Acciones de Kit de refacciones
+  const handleAgregarComponenteKit = useCallback((part) => {
+    const id = Number(part.IdItem ?? part.id_item);
+    if (!id) return;
+    setKitComponentes((prev) => {
+      const idx = prev.findIndex((c) => Number(c.IdItem) === id);
+      if (idx >= 0) {
+        return prev.map((c, i) => (i === idx ? { ...c, Cantidad: Number(c.Cantidad || 1) + 1 } : c));
+      }
+      return [
+        ...prev,
+        {
+          IdItem: id,
+          Nombre: part.Nombre || `Refacción #${id}`,
+          Cantidad: 1,
+          StockActual: part.StockActual ?? 0,
+          CodigoUbicacion: part.CodigoUbicacion || null,
+        },
+      ];
+    });
+  }, []);
+
+  const handleCambiarCantidadKit = useCallback((idItem, valor) => {
+    const num = Math.max(1, parseInt(valor, 10) || 1);
+    setKitComponentes((prev) =>
+      prev.map((c) => (Number(c.IdItem) === Number(idItem) ? { ...c, Cantidad: num } : c))
+    );
+  }, []);
+
+  const handleQuitarComponenteKit = useCallback((idItem) => {
+    setKitComponentes((prev) => prev.filter((c) => Number(c.IdItem) !== Number(idItem)));
+  }, []);
+
+  const handleMoverComponenteKit = useCallback((fromIdx, toIdx) => {
+    setKitComponentes((prev) => {
+      if (toIdx < 0 || toIdx >= prev.length) return prev;
+      const copia = prev.slice();
+      const [movido] = copia.splice(fromIdx, 1);
+      copia.splice(toIdx, 0, movido);
+      return copia;
+    });
+  }, []);
+
+  // Acciones de Compatibilidad vehicular
+  const handleAgregarFilaCompatibilidad = useCallback(() => {
+    setCompatibilidades((prev) => [
+      ...prev,
+      {
+        _uid: `new-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        marca: autoMarca.trim() || "",
+        modelo: autoModelo.trim() || "",
+        anioDesde: "",
+        anioHasta: "",
+      },
+    ]);
+  }, [autoMarca, autoModelo]);
+
+  const handleActualizarFilaCompatibilidad = useCallback((idx, campo, valor) => {
+    setCompatibilidades((prev) =>
+      prev.map((fila, i) => (i === idx ? { ...fila, [campo]: valor } : fila))
+    );
+  }, []);
+
+  const handleQuitarFilaCompatibilidad = useCallback((idx) => {
+    setCompatibilidades((prev) => prev.filter((_, i) => i !== idx));
+  }, []);
+
   // Verificación de duplicado en vivo (con debounce de 400ms)
   useDuplicadoNombre({ effectiveName, initialItem, setDuplicateWarning, setIsCheckingDuplicate });
 
@@ -235,11 +389,44 @@ export function useItemForm({
       return;
     }
 
+    // Validar compatibilidades vehiculares antes de guardar
+    const isService = activeTab === "SERVICIO";
+    const anioMax = obtenerAnioMaximoVehiculo();
+    const compatPayload = [];
+    if (!isService) {
+      for (let i = 0; i < compatibilidades.length; i++) {
+        const f = compatibilidades[i];
+        const marcaLimpia = String(f.marca || "").trim();
+        if (!marcaLimpia) {
+          setFormError(`La fila #${i + 1} de compatibilidad requiere una marca vehicular.`);
+          return;
+        }
+        const desde = String(f.anioDesde || "").trim() ? Number(f.anioDesde) : null;
+        const hasta = String(f.anioHasta || "").trim() ? Number(f.anioHasta) : null;
+        if (desde !== null && (!Number.isInteger(desde) || desde < ANIO_MINIMO_VEHICULO || desde > anioMax)) {
+          setFormError(`El año desde en la fila #${i + 1} debe estar entre ${ANIO_MINIMO_VEHICULO} y ${anioMax}.`);
+          return;
+        }
+        if (hasta !== null && (!Number.isInteger(hasta) || hasta < ANIO_MINIMO_VEHICULO || hasta > anioMax)) {
+          setFormError(`El año hasta en la fila #${i + 1} debe estar entre ${ANIO_MINIMO_VEHICULO} y ${anioMax}.`);
+          return;
+        }
+        if (desde !== null && hasta !== null && desde > hasta) {
+          setFormError(`En la fila #${i + 1} de compatibilidad, el año desde (${desde}) no puede ser mayor al año hasta (${hasta}).`);
+          return;
+        }
+        compatPayload.push({
+          marca: marcaLimpia,
+          modelo: String(f.modelo || "").trim() || null,
+          anioDesde: desde,
+          anioHasta: hasta,
+        });
+      }
+    }
+
     setIsSaving(true);
     try {
-      const isService = activeTab === "SERVICIO";
-
-      // Armar compatibilidad de marca para automotriz
+      // Armar compatibilidad de marca para automotriz (mantiene compatibilidad con columna legada)
       let marcaComp = null;
       if (activeTab === "AUTOMOTRIZ") {
         const marcaTokens = [];
@@ -247,6 +434,11 @@ export function useItemForm({
         if (autoModelo.trim()) marcaTokens.push(autoModelo.trim());
         marcaComp = marcaTokens.length > 0 ? marcaTokens.join(", ") : null;
       }
+      if (!marcaComp && compatPayload.length > 0) {
+        marcaComp = [...new Set(compatPayload.map((c) => c.marca))].join(", ").slice(0, 255);
+      }
+
+      const primerComponente = isService && kitComponentes.length > 0 ? kitComponentes[0] : null;
 
       const payload = {
         Nombre: nombreFinal,
@@ -262,9 +454,10 @@ export function useItemForm({
         Frecuencia: activeTab === "AUTOMOTRIZ" ? autoFrecuencia.trim() || null : null,
         Activo: Boolean(activo),
         CodigoUbicacion: !isService && codigoUbicacion.trim() ? codigoUbicacion.trim().toUpperCase() : null,
+        CodigoBarras: codigoBarras.trim() || null,
         AlertaStock: isService ? false : Boolean(alertaStock),
-        IdItemRefaccion: isService && vincularRefaccionServicio && refaccionSeleccionadaId ? Number(refaccionSeleccionadaId) : null,
-        CantidadRefaccion: isService && vincularRefaccionServicio && refaccionSeleccionadaId ? Math.max(1, parseInt(refaccionCantidadServicio, 10) || 1) : 1,
+        IdItemRefaccion: primerComponente ? Number(primerComponente.IdItem) : null,
+        CantidadRefaccion: primerComponente ? Math.max(1, parseInt(primerComponente.Cantidad, 10) || 1) : 1,
       };
 
       if (eliminarFoto && !uploadFile && !remoteImageUrl.trim()) {
@@ -282,6 +475,23 @@ export function useItemForm({
 
       const targetId = savedItem?.IdItem ?? savedItem?.insertId ?? savedItem?.id_item ?? itemId;
       if (!itemId && targetId) createdItemIdRef.current = targetId;
+
+      // Guardar kit de refacciones si es servicio
+      if (targetId && isService) {
+        await itemsService.guardarComponentes(
+          targetId,
+          kitComponentes.map((c, idx) => ({
+            idItemHijo: Number(c.IdItem),
+            cantidad: Math.max(1, parseInt(c.Cantidad, 10) || 1),
+            orden: idx,
+          }))
+        );
+      }
+
+      // Guardar compatibilidad vehicular si es producto físico (o si ya existía en edición)
+      if (targetId && !isService && (compatPayload.length > 0 || Boolean(initialItem))) {
+        await itemsService.guardarCompatibilidad(targetId, compatPayload);
+      }
 
       // Gestión de imagen física o remota
       if (targetId && eliminarFoto && !uploadFile && !remoteImageUrl.trim()) {
@@ -340,12 +550,20 @@ export function useItemForm({
     setResForja,
     servicioNombre,
     setServicioNombre,
-    vincularRefaccionServicio,
-    setVincularRefaccionServicio,
-    refaccionSeleccionadaId,
-    setRefaccionSeleccionadaId,
-    refaccionCantidadServicio,
-    setRefaccionCantidadServicio,
+    kitComponentes,
+    cargandoKit,
+    handleAgregarComponenteKit,
+    handleCambiarCantidadKit,
+    handleQuitarComponenteKit,
+    handleMoverComponenteKit,
+    compatibilidades,
+    cargandoCompatibilidad,
+    marcasVehiculo,
+    cargarModelosDeMarca,
+    obtenerModelosSugeridos,
+    handleAgregarFilaCompatibilidad,
+    handleActualizarFilaCompatibilidad,
+    handleQuitarFilaCompatibilidad,
     idCategoria,
     setIdCategoria,
     precioVenta,
@@ -354,6 +572,8 @@ export function useItemForm({
     setCostoReferencia,
     codigoUbicacion,
     setCodigoUbicacion,
+    codigoBarras,
+    setCodigoBarras,
     descripcion,
     setDescripcion,
     activo,
@@ -378,11 +598,11 @@ export function useItemForm({
     ubicacionesExistentes,
     marcasDisponibles,
     modelosSugeridos,
-    refaccionOptions,
-    refaccionSeleccionadaObj,
     canonicalGeneratedName,
     effectiveName,
     categoriasFiltradas,
+    editItemId,
+    itemsList,
     handleTabChange,
     handleSubmit,
   };

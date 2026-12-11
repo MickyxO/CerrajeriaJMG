@@ -1,3 +1,5 @@
+import { MODELOS_COMUNES } from "../../../components/items/catalogConstants";
+
 // Diccionarios para detección contextual inteligente por Regex
 const KNOWN_BRANDS = [
   "Honda", "Nissan", "Ford", "Chevrolet", "Chevy", "Toyota", "Volkswagen", "VW", 
@@ -12,18 +14,53 @@ const KNOWN_COMPONENTS = [
   "cilindro", "perno", "resorte", "bateria", "batería", "pila", "sensor"
 ];
 
-// Extrae marca y componente de un texto de servicio mediante Regex
+// Extrae marca, modelo, año y componente de un texto de servicio mediante Regex
 export function extractVehicleContext(serviceText) {
-  if (!serviceText) return { brand: "", component: "", query: "" };
+  if (!serviceText) return { brand: "", model: "", year: "", component: "", query: "" };
   const text = String(serviceText).toLowerCase();
 
   let matchedBrand = "";
   for (const brand of KNOWN_BRANDS) {
     const regex = new RegExp(`\\b${brand.toLowerCase()}\\b`, "i");
     if (regex.test(text)) {
-      matchedBrand = brand;
+      matchedBrand = brand === "VW" ? "Volkswagen" : brand === "Chevy" ? "Chevrolet" : brand === "GM" ? "General Motors" : brand;
       break;
     }
+  }
+
+  // Detectar modelo conocido (priorizando los de la marca detectada, o buscando en todo el diccionario)
+  let matchedModel = "";
+  const buscarModeloEnLista = (lista) => {
+    for (const mod of lista || []) {
+      const escaped = mod.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (new RegExp(`\\b${escaped}\\b`, "i").test(text)) {
+        return mod;
+      }
+    }
+    return "";
+  };
+
+  if (matchedBrand && MODELOS_COMUNES[matchedBrand]) {
+    matchedModel = buscarModeloEnLista(MODELOS_COMUNES[matchedBrand]);
+  }
+  if (!matchedModel) {
+    for (const [marcaDic, listaModelos] of Object.entries(MODELOS_COMUNES)) {
+      const found = buscarModeloEnLista(listaModelos);
+      if (found) {
+        matchedModel = found;
+        if (!matchedBrand) matchedBrand = marcaDic;
+        break;
+      }
+    }
+  }
+
+  // Detectar año vehicular de 4 dígitos (1950..año actual+2)
+  let matchedYear = "";
+  const anioMax = new Date().getFullYear() + 2;
+  const yearMatches = String(serviceText).match(/\b(19[5-9]\d|20[0-3]\d)\b/g);
+  if (yearMatches) {
+    const valido = yearMatches.map(Number).find((y) => y >= 1950 && y <= anioMax);
+    if (valido) matchedYear = String(valido);
   }
 
   let matchedComponent = "";
@@ -44,7 +81,7 @@ export function extractVehicleContext(serviceText) {
     query = matchedComponent;
   }
 
-  return { brand: matchedBrand, component: matchedComponent, query };
+  return { brand: matchedBrand, model: matchedModel, year: matchedYear, component: matchedComponent, query };
 }
 
 // Lista y diccionario de marcas automotrices para filtrado especializado

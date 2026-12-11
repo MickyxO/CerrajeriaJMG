@@ -22,7 +22,25 @@ const RefaccionesController = require("../../controllers/refacciones/refacciones
  *         required: false
  *         schema:
  *           type: integer
- *         description: "Servicio al que se vincula la refacción (da bonus a sus frecuentes)"
+ *         description: "Servicio al que se vincula la refacción (da bonus a sus frecuentes y kit)"
+ *       - in: query
+ *         name: marca
+ *         required: false
+ *         schema:
+ *           type: string
+ *         description: "Marca vehicular opcional para filtrar/priorizar artículos compatibles"
+ *       - in: query
+ *         name: modelo
+ *         required: false
+ *         schema:
+ *           type: string
+ *         description: "Modelo vehicular opcional para filtrar/priorizar artículos compatibles"
+ *       - in: query
+ *         name: anio
+ *         required: false
+ *         schema:
+ *           type: integer
+ *         description: "Año del vehículo opcional (1950..año actual+2)"
  *       - in: query
  *         name: limit
  *         required: false
@@ -32,7 +50,7 @@ const RefaccionesController = require("../../controllers/refacciones/refacciones
  *           maximum: 100
  *     responses:
  *       200:
- *         description: Lista de refacciones ordenada por relevancia
+ *         description: Lista de refacciones ordenada por código de barras exacto, compatibilidad y relevancia
  *       400:
  *         description: Parámetros inválidos
  */
@@ -44,7 +62,7 @@ router.get("/buscarrefacciones", requireAuth, RefaccionesController.buscar);
  *   get:
  *     tags:
  *       - Refacciones
- *     summary: "Refacciones frecuentes de un servicio (la vinculada primero, luego co-ocurrencia en ventas vigentes de los últimos 365 días)"
+ *     summary: "Refacciones frecuentes de un servicio (componentes del kit primero, luego vinculada legada y co-ocurrencia en ventas vigentes de los últimos 365 días)"
  *     parameters:
  *       - in: path
  *         name: idServicio

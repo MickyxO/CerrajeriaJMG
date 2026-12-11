@@ -6,6 +6,7 @@ import SeccionResidencial from "./itemForm/SeccionResidencial";
 import SeccionServicio from "./itemForm/SeccionServicio";
 import NombreCanonicoCard from "./itemForm/NombreCanonicoCard";
 import CategoriaPreciosSection from "./itemForm/CategoriaPreciosSection";
+import CompatibilidadSection from "./itemForm/CompatibilidadSection";
 import StockSection from "./itemForm/StockSection";
 import FotoSection from "./itemForm/FotoSection";
 import ItemFormFooter from "./itemForm/ItemFormFooter";
@@ -46,7 +47,21 @@ export default function ItemFormModal({
             {/* 3. CATEGORÍA, PRECIOS Y COORDENADA DE GAVETA */}
             <CategoriaPreciosSection form={form} />
 
-            {/* 4. CONTROL DE STOCK (SOLO PARA FÍSICOS) */}
+            {/* 4. COMPATIBILIDAD VEHICULAR (PRODUCTOS FÍSICOS) */}
+            {activeTab !== "SERVICIO" && (
+              <CompatibilidadSection
+                compatibilidades={form.compatibilidades}
+                cargandoCompatibilidad={form.cargandoCompatibilidad}
+                marcasVehiculo={form.marcasVehiculo}
+                cargarModelosDeMarca={form.cargarModelosDeMarca}
+                obtenerModelosSugeridos={form.obtenerModelosSugeridos}
+                onAgregarFila={form.handleAgregarFilaCompatibilidad}
+                onActualizarFila={form.handleActualizarFilaCompatibilidad}
+                onQuitarFila={form.handleQuitarFilaCompatibilidad}
+              />
+            )}
+
+            {/* 5. CONTROL DE STOCK (SOLO PARA FÍSICOS) */}
             {activeTab !== "SERVICIO" && <StockSection form={form} />}
 
             {/* 5. FOTOGRAFÍA */}

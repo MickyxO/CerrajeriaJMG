@@ -1,4 +1,5 @@
 import { Wrench, Search, MapPin, Check, X, Star, Loader2, WifiOff, SearchX } from "lucide-react";
+import { resumirCompatibilidades } from "../../../utils/compatibilidad";
 
 export default function VincularRefaccionModal({
   vincularServicio,
@@ -209,7 +210,9 @@ export default function VincularRefaccionModal({
                     </div>
                   ) : (
                     <div className={`divide-y divide-slate-100 ${cargando ? "opacity-60" : ""}`}>
-                      {listaVisible.map((part) => (
+                      {listaVisible.map((part) => {
+                        const compatResumen = resumirCompatibilidades(part.Compatibilidades, part.CompatibilidadMarca);
+                        return (
                         <button
                           key={part.IdItem}
                           type="button"
@@ -221,10 +224,15 @@ export default function VincularRefaccionModal({
                               {part.Nombre}
                             </strong>
                             <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400 mt-0.5">
-                              {part.CompatibilidadMarca && <span>{part.CompatibilidadMarca}</span>}
-                              {part.CompatibilidadMarca && part.NombreCategoria && <span>·</span>}
+                              {compatResumen && <span>{compatResumen}</span>}
+                              {compatResumen && part.NombreCategoria && <span>·</span>}
                               {part.NombreCategoria && <span>{part.NombreCategoria}</span>}
-                              {part.Vinculada && (
+                              {part.EsKit && (
+                                <span className="rounded bg-amber-100 px-1.5 py-0.2 font-bold text-amber-800">
+                                  Kit
+                                </span>
+                              )}
+                              {!part.EsKit && part.Vinculada && (
                                 <span className="rounded bg-purple-100 px-1.5 py-0.2 font-bold text-purple-700">
                                   Vinculada
                                 </span>
@@ -252,7 +260,8 @@ export default function VincularRefaccionModal({
                             </span>
                           </div>
                         </button>
-                      ))}
+                      );
+                      })}
                     </div>
                   )}
                 </div>

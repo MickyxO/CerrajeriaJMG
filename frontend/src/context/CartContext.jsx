@@ -92,6 +92,7 @@ function cartReducer(state, action) {
 				esServicio = false,
 				nota = "",
 				refaccionDeKey = null,
+				codigoUbicacion = "",
 			} = action.payload;
 			const nextQty = Math.max(1, Number(cantidad) || 1);
 			const nextPrice = normalizePrice(precio);
@@ -122,6 +123,7 @@ function cartReducer(state, action) {
 						esServicio: Boolean(esServicio),
 						nota: String(nota || ""),
 						refaccionDeKey: refaccionDeKey || null,
+						codigoUbicacion: String(codigoUbicacion || ""),
 					},
 				],
 			};
@@ -213,6 +215,7 @@ function CartStore({ children, storageKey }) {
 				esServicio: Boolean(item.EsServicio),
 				nota: item.nota || "",
 				refaccionDeKey: item.refaccionDeKey || null,
+				codigoUbicacion: item.CodigoUbicacion || item.codigoUbicacion || "",
 			},
 		});
 	}, []);

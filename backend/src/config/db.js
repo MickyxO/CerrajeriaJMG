@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { SENTENCIAS_ESQUEMA_BUSQUEDA } = require('../utils/busquedaRefacciones');
+const { SENTENCIAS_ESQUEMA_CATALOGO } = require('../utils/esquemaCatalogo');
 
 if (!process.env.DATABASE_URL) {
   const envCandidates = [
@@ -107,6 +108,8 @@ async function ensureDatabaseSchema(client) {
     // Búsqueda tolerante de refacciones (pg_trgm + unaccent + índice GIN). Si faltan permisos para crear
     // las extensiones, el servicio de refacciones usa una estrategia de respaldo sin extensiones.
     ...SENTENCIAS_ESQUEMA_BUSQUEDA,
+    // Kits de refacciones (item_componentes), compatibilidad vehicular (item_compatibilidad) y código de barras.
+    ...SENTENCIAS_ESQUEMA_CATALOGO,
   ];
 
   for (const sentencia of sentencias) {
@@ -129,5 +132,7 @@ pool.schemaReady = pool.connect()
   .catch((err) => {
     console.error('❌ Error conectando a PostgreSQL local:', err.message);
   });
+
+pool.ensureDatabaseSchema = ensureDatabaseSchema;
 
 module.exports = pool;

@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import { extractAutomotiveMetadata } from "../utils/automotriz";
+import { evaluarCompatibilidadVehiculo, tieneFiltroVehiculo } from "../../../utils/compatibilidad";
 
-export function useNavegacionCatalogo({ setActiveFastKeySubmenu, catalogo }) {
+export function useNavegacionCatalogo({ setActiveFastKeySubmenu, catalogo, vehiculoVenta = null }) {
   // Macro-Pestañas: RESIDENCIAL | AUTOMOTRIZ | ACCESORIOS | SERVICIOS
   const [macroTab, setMacroTab] = useState("RESIDENCIAL");
   // Subcategoría activa: null = muestra cuadros grandes de subcategorías; 'TODOS' o número = muestra productos
@@ -152,6 +153,62 @@ export function useNavegacionCatalogo({ setActiveFastKeySubmenu, catalogo }) {
   // Artículos filtrados para la vista de productos
   const articulosParaMostrar = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const hayVehiculo = tieneFiltroVehiculo(vehiculoVenta);
+
+    const coincideTexto = (it) => {
+      const codigo = String(it.CodigoUbicacion || "").trim().toLowerCase();
+      const codigoBarras = String(it.CodigoBarras || "").trim().toLowerCase();
+
+      // Si está activo el modo exclusivo por coordenada
+      if (searchByCoordinateOnly) {
+        if (!codigo) return false;
+        return codigo === q || codigo.startsWith(q) || codigo.includes(q);
+      }
+
+      const nombre = String(it.Nombre || "").toLowerCase();
+      const marca = String(it.CompatibilidadMarca || "").toLowerCase();
+      const cat = String(it.NombreCategoria || "").toLowerCase();
+      const id = String(it.IdItem || "");
+
+      return (
+        (codigoBarras && (codigoBarras === q || codigoBarras.includes(q))) ||
+        codigo === q ||
+        codigo.includes(q) ||
+        nombre.includes(q) ||
+        marca.includes(q) ||
+        cat.includes(q) ||
+        id === q
+      );
+    };
+
+    const aplicarVehiculoYOrden = (lista) => {
+      let resultado = lista;
+      if (hayVehiculo) {
+        resultado = lista
+          .map((it) => {
+            const estado = evaluarCompatibilidadVehiculo(it, vehiculoVenta);
+            if (estado === "incompatible") return null;
+            return { ...it, _compatibleVehiculo: estado === "compatible" };
+          })
+          .filter(Boolean);
+      }
+
+      if (!q && !hayVehiculo) return resultado;
+
+      return resultado.slice().sort((a, b) => {
+        if (q) {
+          const aExact = String(a.CodigoBarras || "").trim().toLowerCase() === q ? 1 : 0;
+          const bExact = String(b.CodigoBarras || "").trim().toLowerCase() === q ? 1 : 0;
+          if (aExact !== bExact) return bExact - aExact;
+        }
+        if (hayVehiculo) {
+          const aComp = a._compatibleVehiculo ? 1 : 0;
+          const bComp = b._compatibleVehiculo ? 1 : 0;
+          if (aComp !== bComp) return bComp - aComp;
+        }
+        return 0;
+      });
+    };
 
     // Caso A: Si hay una subcategoría seleccionada (o 'TODOS' dentro de la macro-pestaña)
     // El buscador se acopla estrictamente a los artículos de esta categoría
@@ -205,61 +262,18 @@ export function useNavegacionCatalogo({ setActiveFastKeySubmenu, catalogo }) {
 
       // Si además hay texto en el Omnibox de búsqueda, filtrar dentro de esta categoría
       if (q) {
-        items = items.filter((it) => {
-          const codigo = String(it.CodigoUbicacion || "").trim().toLowerCase();
-
-          // Si está activo el modo exclusivo por coordenada
-          if (searchByCoordinateOnly) {
-            if (!codigo) return false;
-            return codigo === q || codigo.startsWith(q) || codigo.includes(q);
-          }
-
-          const nombre = String(it.Nombre || "").toLowerCase();
-          const marca = String(it.CompatibilidadMarca || "").toLowerCase();
-          const cat = String(it.NombreCategoria || "").toLowerCase();
-          const id = String(it.IdItem || "");
-
-          return (
-            codigo === q ||
-            codigo.includes(q) ||
-            nombre.includes(q) ||
-            marca.includes(q) ||
-            cat.includes(q) ||
-            id === q
-          );
-        });
+        items = items.filter(coincideTexto);
       }
 
-      return items;
+      return aplicarVehiculoYOrden(items);
     }
 
     // Caso B: No hay subcategoría seleccionada (subCategoriaId === null)
-    // Si hay búsqueda activa por Omnibox, buscamos a nivel global en todo el catálogo
-    if (q) {
+    // Si hay búsqueda activa por Omnibox o filtro de vehículo, buscamos a nivel global en todo el catálogo
+    if (q || hayVehiculo) {
       const allItems = catalogo.articulos || [];
-      return allItems.filter((it) => {
-        const codigo = String(it.CodigoUbicacion || "").trim().toLowerCase();
-
-        // Si está activo el modo exclusivo por coordenada
-        if (searchByCoordinateOnly) {
-          if (!codigo) return false;
-          return codigo === q || codigo.startsWith(q) || codigo.includes(q);
-        }
-
-        const nombre = String(it.Nombre || "").toLowerCase();
-        const marca = String(it.CompatibilidadMarca || "").toLowerCase();
-        const cat = String(it.NombreCategoria || "").toLowerCase();
-        const id = String(it.IdItem || "");
-
-        return (
-          codigo === q ||
-          codigo.includes(q) ||
-          nombre.includes(q) ||
-          marca.includes(q) ||
-          cat.includes(q) ||
-          id === q
-        );
-      });
+      const filtrados = q ? allItems.filter(coincideTexto) : allItems;
+      return aplicarVehiculoYOrden(filtrados);
     }
 
     // Caso C: Ni subcategoría ni búsqueda activa -> mostramos cuadros grandes de categorías
@@ -276,6 +290,7 @@ export function useNavegacionCatalogo({ setActiveFastKeySubmenu, catalogo }) {
     autoMechanismFilter,
     autoOnlyInStock,
     autoModelSearch,
+    vehiculoVenta,
   ]);
 
   // Nombre de la subcategoría activa para el encabezado

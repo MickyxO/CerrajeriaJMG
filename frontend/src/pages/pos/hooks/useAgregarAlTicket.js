@@ -26,50 +26,83 @@ export function useAgregarAlTicket({ catalogo, setChargeError, addItem, setEditi
   };
 
   // Agregar producto o servicio al ticket.
-  // Si el servicio tiene una refacción vinculada en el catálogo, se agrega automáticamente al ticket
-  // vinculada al servicio con precio $0 y la cantidad configurada para marcar su salida de stock.
+  // Si el servicio tiene un kit de refacciones (item.Componentes) o una refacción vinculada legada,
+  // se agregan automáticamente sus componentes al ticket a $0 agrupados bajo el servicio.
   const handleAddItemWithLinkedPart = useCallback(
     (item, cantidad = 1, customKey = null) => {
       if (!item) return;
       const isService = isServiceFlag(item.EsServicio);
-      const refId = item.IdItemRefaccion || item.id_item_refaccion;
 
-      if (isService && refId) {
+      // Resolver lista de componentes del kit (con respaldo a columna legada id_item_refaccion)
+      let componentes = [];
+      if (isService) {
+        if (Array.isArray(item.Componentes) && item.Componentes.length > 0) {
+          componentes = item.Componentes;
+        } else if (item.IdItemRefaccion || item.id_item_refaccion) {
+          const refId = Number(item.IdItemRefaccion || item.id_item_refaccion);
+          componentes = [
+            {
+              IdItem: refId,
+              Nombre: item.NombreRefaccionVinculada || "Refacción Vinculada",
+              Cantidad: Number(item.CantidadRefaccion || item.cantidad_refaccion || 1) || 1,
+              StockActual: item.StockRefaccionVinculada ?? 0,
+              CodigoUbicacion: item.UbicacionRefaccionVinculada || null,
+            },
+          ];
+        }
+      }
+
+      if (isService && componentes.length > 0) {
         const parentKey = customKey || `SERVICE:${item.IdItem}_${Date.now()}`;
         // 1. Agregar el servicio principal al carrito
         addItem(item, cantidad, parentKey);
 
-        // 2. Buscar o armar el ítem de la refacción física
-        const cantRefConfigurada = Number(item.CantidadRefaccion || item.cantidad_refaccion || 1) || 1;
-        const refQty = cantRefConfigurada * cantidad;
-        const matchedPart = catalogo.articulos.find((a) => Number(a.IdItem) === Number(refId));
+        // 2. Agregar cada componente del kit con precio $0 agrupado bajo el servicio
+        for (const comp of componentes) {
+          const compId = Number(comp.IdItem ?? comp.IdItemHijo);
+          if (!compId) continue;
+          const cantConfig = Math.max(1, Number(comp.Cantidad) || 1);
+          const compQty = cantConfig * cantidad;
+          const matchedPart = catalogo.articulos.find((a) => Number(a.IdItem) === compId);
 
-        const partPayload = matchedPart
-          ? {
-              ...matchedPart,
-              PrecioVenta: 0.0,
-              nota: `Refacción vinculada a: ${item.Nombre}`,
-              refaccionDeKey: parentKey,
-            }
-          : {
-              IdItem: refId,
-              Nombre: item.NombreRefaccionVinculada || "Refacción Vinculada",
-              PrecioVenta: 0.0,
-              EsServicio: false,
-              StockActual: item.StockRefaccionVinculada ?? 0,
-              CodigoUbicacion: item.UbicacionRefaccionVinculada || null,
-              nota: `Refacción vinculada a: ${item.Nombre}`,
-              refaccionDeKey: parentKey,
-            };
+          const notaComponente =
+            componentes.length > 1
+              ? `Kit de: ${item.Nombre}`
+              : `Refacción vinculada a: ${item.Nombre}`;
 
-        // 3. Agregar la refacción vinculada con costo $0 para descontar de inventario
-        addItem(partPayload, refQty, `REFACCION:${parentKey}:${refId}`);
-        setAddedFeedback({ name: item.Nombre, code: "Servicio + Refacción Vinculada" });
+          const partPayload = matchedPart
+            ? {
+                ...matchedPart,
+                PrecioVenta: 0.0,
+                nota: notaComponente,
+                refaccionDeKey: parentKey,
+              }
+            : {
+                IdItem: compId,
+                Nombre: comp.Nombre || "Refacción del kit",
+                PrecioVenta: 0.0,
+                EsServicio: false,
+                StockActual: comp.StockActual ?? 0,
+                CodigoUbicacion: comp.CodigoUbicacion || null,
+                nota: notaComponente,
+                refaccionDeKey: parentKey,
+              };
+
+          addItem(partPayload, compQty, `REFACCION:${parentKey}:${compId}`);
+        }
+
+        setAddedFeedback({
+          name: item.Nombre,
+          code:
+            componentes.length > 1
+              ? `Kit (${componentes.length} refacciones)`
+              : "Servicio + Refacción Vinculada",
+        });
         setTimeout(() => setAddedFeedback(null), 1800);
         return;
       }
 
-      // Flujo normal para artículos físicos o servicios sin refacción predeterminada
+      // Flujo normal para artículos físicos o servicios sin kit/refacción predeterminada
       addItem(item, cantidad, customKey);
       setAddedFeedback({ name: item.Nombre, code: item.CodigoUbicacion || item.CompatibilidadMarca || "" });
       setTimeout(() => setAddedFeedback(null), 1800);

@@ -156,9 +156,16 @@ export default function TicketLinea({
                   className="flex items-center justify-between rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 shadow-2xs"
                 >
                   <div className="min-w-0 flex-1">
-                    <strong className="block truncate text-xs font-bold text-slate-800">
-                      {partLine.nombre}
-                    </strong>
+                    <div className="flex items-center gap-1.5">
+                      <strong className="block truncate text-xs font-bold text-slate-800">
+                        {partLine.nombre}
+                      </strong>
+                      {partLine.codigoUbicacion && (
+                        <span className="rounded bg-amber-100 px-1 py-0.2 text-[9px] font-black text-amber-800 shrink-0">
+                          {partLine.codigoUbicacion}
+                        </span>
+                      )}
+                    </div>
                     <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-semibold">
                       <span className="text-emerald-700 font-bold">$0.00 (Incluido)</span>
                       <span>•</span>

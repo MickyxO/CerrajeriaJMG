@@ -51,6 +51,7 @@ export default function CatalogoPanel({
   setAddedFeedback,
   handleSelectSubcategoria,
   handleAddQuickService,
+  vehiculoState,
 }) {
   return (
     <section className={`${mobileView === "catalogo" ? "flex" : "hidden"} lg:flex flex-col min-w-0 max-w-full gap-3 rounded-3xl border border-slate-200/90 bg-white p-4 shadow-xs`}>
@@ -70,6 +71,7 @@ export default function CatalogoPanel({
         setSearchQuery={setSearchQuery}
         setActiveFastKeySubmenu={setActiveFastKeySubmenu}
         setSearchByCoordinateOnly={setSearchByCoordinateOnly}
+        vehiculoState={vehiculoState}
       />
 
       {/* C. CONTENIDO: ¿BÚSQUEDA, SUBCATEGORÍAS EN CUADROS GRANDES, O PRODUCTOS? */}
@@ -107,12 +109,13 @@ export default function CatalogoPanel({
           handleAddItemWithLinkedPart={handleAddItemWithLinkedPart}
           setPreviewImage={setPreviewImage}
         />
-      ) : searchQuery ? (
-        /* CASO 1: BÚSQUEDA GLOBAL DESDE LA VISTA PRINCIPAL (subCategoriaId === null) */
+      ) : searchQuery || vehiculoState?.hayVehiculo ? (
+        /* CASO 1: BÚSQUEDA GLOBAL O FILTRO DE VEHÍCULO DESDE LA VISTA PRINCIPAL (subCategoriaId === null) */
         <ResultadosBusquedaGlobal
           articulosParaMostrar={articulosParaMostrar}
           setSearchQuery={setSearchQuery}
           searchQuery={searchQuery}
+          vehiculoState={vehiculoState}
           handleAddItemWithLinkedPart={handleAddItemWithLinkedPart}
           setPreviewImage={setPreviewImage}
         />

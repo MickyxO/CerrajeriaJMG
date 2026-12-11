@@ -45,7 +45,8 @@ class ItemsService {
             row.codigo_ubicacion,
             row.alerta_stock,
             row.id_item_refaccion || null,
-            row.cantidad_refaccion || 1
+            row.cantidad_refaccion || 1,
+            row.codigo_barras || null
         );
         if (row.nombre_refaccion_vinculada !== undefined) {
             item.NombreRefaccionVinculada = row.nombre_refaccion_vinculada;
@@ -204,6 +205,120 @@ class ItemsService {
         }
     }
 
+    _mapPosCatalogoRow(row) {
+        return {
+            IdItem: row.id_item,
+            Nombre: row.nombre,
+            Descripcion: row.descripcion,
+            IdCategoria: row.id_categoria,
+            NombreCategoria: row.nombre_categoria,
+            ClasificacionCategoria: row.clasificacion_categoria,
+            ImagenCategoria: row.imagen_categoria || null,
+            PrecioVenta: row.precio_venta,
+            EsServicio: row.es_servicio,
+            StockActual: row.stock_actual,
+            StockMinimo: row.stock_minimo,
+            CompatibilidadMarca: row.compatibilidad_marca,
+            TipoChip: row.tipo_chip,
+            Frecuencia: row.frecuencia,
+            ImagenUrl: row.imagen_url,
+            CodigoUbicacion: row.codigo_ubicacion,
+            CodigoBarras: row.codigo_barras || null,
+            AlertaStock: row.alerta_stock,
+            IdItemRefaccion: row.id_item_refaccion,
+            CantidadRefaccion: row.cantidad_refaccion || 1,
+            NombreRefaccionVinculada: row.nombre_refaccion_vinculada || null,
+            StockRefaccionVinculada: row.stock_refaccion_vinculada != null ? Number(row.stock_refaccion_vinculada) : null,
+            UbicacionRefaccionVinculada: row.ubicacion_refaccion_vinculada || null,
+            Componentes: Array.isArray(row.componentes) ? row.componentes : [],
+            Compatibilidades: Array.isArray(row.compatibilidades) ? row.compatibilidades : [],
+        };
+    }
+
+    _sqlSelectPosCatalogo() {
+        return `
+            SELECT
+                i.id_item,
+                i.nombre,
+                i.descripcion,
+                i.id_categoria,
+                i.precio_venta,
+                i.es_servicio,
+                i.stock_actual,
+                i.stock_minimo,
+                i.compatibilidad_marca,
+                i.tipo_chip,
+                i.frecuencia,
+                i.imagen_url,
+                i.codigo_ubicacion,
+                i.codigo_barras,
+                i.alerta_stock,
+                i.id_item_refaccion,
+                i.cantidad_refaccion,
+                r.nombre AS nombre_refaccion_vinculada,
+                r.stock_actual AS stock_refaccion_vinculada,
+                r.codigo_ubicacion AS ubicacion_refaccion_vinculada,
+                c.nombre AS nombre_categoria,
+                c.clasificacion AS clasificacion_categoria,
+                c.imagen_url AS imagen_categoria,
+                COALESCE(kit.componentes, '[]'::json) AS componentes,
+                COALESCE(cmp.compatibilidades, '[]'::json) AS compatibilidades
+            FROM items i
+            INNER JOIN categorias c ON c.id_categoria = i.id_categoria
+            LEFT JOIN items r ON i.id_item_refaccion = r.id_item
+            LEFT JOIN (
+                SELECT
+                    ic.id_item_padre,
+                    json_agg(
+                        json_build_object(
+                            'IdItem', h.id_item,
+                            'Nombre', h.nombre,
+                            'Cantidad', ic.cantidad,
+                            'StockActual', h.stock_actual,
+                            'CodigoUbicacion', h.codigo_ubicacion,
+                            'Orden', ic.orden
+                        ) ORDER BY ic.orden ASC, ic.id_item_componente ASC
+                    ) AS componentes
+                FROM item_componentes ic
+                INNER JOIN items h ON h.id_item = ic.id_item_hijo AND h.activo = TRUE
+                GROUP BY ic.id_item_padre
+            ) kit ON kit.id_item_padre = i.id_item
+            LEFT JOIN (
+                SELECT
+                    comp.id_item,
+                    json_agg(
+                        json_build_object(
+                            'Id', comp.id,
+                            'Marca', comp.marca,
+                            'Modelo', comp.modelo,
+                            'AnioDesde', comp.anio_desde,
+                            'AnioHasta', comp.anio_hasta
+                        ) ORDER BY comp.marca ASC, comp.modelo ASC NULLS FIRST, comp.anio_desde ASC NULLS FIRST, comp.id ASC
+                    ) AS compatibilidades
+                FROM item_compatibilidad comp
+                GROUP BY comp.id_item
+            ) cmp ON cmp.id_item = i.id_item
+        `;
+    }
+
+    async getItemPorCodigo(codigoRaw) {
+        const codigo = String(codigoRaw ?? "").trim();
+        if (!codigo) {
+            const err = new Error("El código de barras es obligatorio.");
+            err.status = 400;
+            throw err;
+        }
+        await ensureSchemaColumns();
+        const query = `
+            ${this._sqlSelectPosCatalogo()}
+            WHERE i.activo = TRUE AND i.codigo_barras = $1
+            LIMIT 1
+        `;
+        const { rows } = await pool.query(query, [codigo]);
+        if (!rows || rows.length === 0) return null;
+        return this._mapPosCatalogoRow(rows[0]);
+    }
+
     async getPosCatalogo({
         q = "",
         idCategoria = null,
@@ -244,33 +359,38 @@ class ItemsService {
                 if (qAsId) {
                     baseWhere.push(`(
                         i.id_item = $${idx}
+                        OR COALESCE(i.codigo_barras, '') = $${idx + 2}
                         OR i.nombre ILIKE $${idx + 1}
                         OR COALESCE(i.codigo_ubicacion, '') ILIKE $${idx + 1}
+                        OR COALESCE(i.codigo_barras, '') ILIKE $${idx + 1}
                         OR COALESCE(i.compatibilidad_marca, '') ILIKE $${idx + 1}
                         OR COALESCE(i.tipo_chip, '') ILIKE $${idx + 1}
                         OR COALESCE(i.frecuencia, '') ILIKE $${idx + 1}
                     )`);
-                    baseParams.push(qAsId, `%${qClean}%`);
-                    idx += 2;
+                    baseParams.push(qAsId, `%${qClean}%`, qClean);
+                    idx += 3;
                 } else {
                     const tokens = qClean.split(/\s+/).filter(Boolean);
                     if (tokens.length <= 1) {
                         baseWhere.push(`(
-                            i.nombre ILIKE $${idx}
+                            COALESCE(i.codigo_barras, '') = $${idx + 1}
+                            OR i.nombre ILIKE $${idx}
                             OR COALESCE(i.codigo_ubicacion, '') ILIKE $${idx}
+                            OR COALESCE(i.codigo_barras, '') ILIKE $${idx}
                             OR COALESCE(i.compatibilidad_marca, '') ILIKE $${idx}
                             OR COALESCE(i.tipo_chip, '') ILIKE $${idx}
                             OR COALESCE(i.frecuencia, '') ILIKE $${idx}
                             OR c.nombre ILIKE $${idx}
                         )`);
-                        baseParams.push(`%${qClean}%`);
-                        idx += 1;
+                        baseParams.push(`%${qClean}%`, qClean);
+                        idx += 2;
                     } else {
                         // Multi-token: Cada palabra debe coincidir en algún atributo del item
                         for (const token of tokens) {
                             baseWhere.push(`(
                                 i.nombre ILIKE $${idx}
                                 OR COALESCE(i.codigo_ubicacion, '') ILIKE $${idx}
+                                OR COALESCE(i.codigo_barras, '') ILIKE $${idx}
                                 OR COALESCE(i.compatibilidad_marca, '') ILIKE $${idx}
                                 OR COALESCE(i.tipo_chip, '') ILIKE $${idx}
                                 OR COALESCE(i.frecuencia, '') ILIKE $${idx}
@@ -319,6 +439,12 @@ class ItemsService {
                 }
             }
 
+            let orderBySql = "ORDER BY i.id_categoria ASC, i.es_servicio ASC, i.nombre ASC";
+            if (qClean) {
+                articleParams.push(qClean);
+                orderBySql = `ORDER BY (COALESCE(i.codigo_barras, '') = $${articleParams.length}) DESC, i.id_categoria ASC, i.es_servicio ASC, i.nombre ASC`;
+            }
+
             let limitSql = "";
             if (normalizedLimit) {
                 articleParams.push(normalizedLimit);
@@ -326,34 +452,9 @@ class ItemsService {
             }
 
             const articulosQuery = `
-                SELECT
-                    i.id_item,
-                    i.nombre,
-                    i.descripcion,
-                    i.id_categoria,
-                    i.precio_venta,
-                    i.es_servicio,
-                    i.stock_actual,
-                    i.stock_minimo,
-                    i.compatibilidad_marca,
-                    i.tipo_chip,
-                    i.frecuencia,
-                    i.imagen_url,
-                    i.codigo_ubicacion,
-                    i.alerta_stock,
-                    i.id_item_refaccion,
-                    i.cantidad_refaccion,
-                    r.nombre AS nombre_refaccion_vinculada,
-                    r.stock_actual AS stock_refaccion_vinculada,
-                    r.codigo_ubicacion AS ubicacion_refaccion_vinculada,
-                    c.nombre AS nombre_categoria,
-                    c.clasificacion AS clasificacion_categoria,
-                    c.imagen_url AS imagen_categoria
-                FROM items i
-                INNER JOIN categorias c ON c.id_categoria = i.id_categoria
-                LEFT JOIN items r ON i.id_item_refaccion = r.id_item
+                ${this._sqlSelectPosCatalogo()}
                 ${articleWhereSql}
-                ORDER BY i.id_categoria ASC, i.es_servicio ASC, i.nombre ASC
+                ${orderBySql}
                 ${limitSql}
             `;
 
@@ -368,30 +469,7 @@ class ItemsService {
                 TotalServicios: Number(row.total_servicios) || 0,
             }));
 
-            const articulos = articulosRes.rows.map((row) => ({
-                IdItem: row.id_item,
-                Nombre: row.nombre,
-                Descripcion: row.descripcion,
-                IdCategoria: row.id_categoria,
-                NombreCategoria: row.nombre_categoria,
-                ClasificacionCategoria: row.clasificacion_categoria,
-                ImagenCategoria: row.imagen_categoria || null,
-                PrecioVenta: row.precio_venta,
-                EsServicio: row.es_servicio,
-                StockActual: row.stock_actual,
-                StockMinimo: row.stock_minimo,
-                CompatibilidadMarca: row.compatibilidad_marca,
-                TipoChip: row.tipo_chip,
-                Frecuencia: row.frecuencia,
-                ImagenUrl: row.imagen_url,
-                CodigoUbicacion: row.codigo_ubicacion,
-                AlertaStock: row.alerta_stock,
-                IdItemRefaccion: row.id_item_refaccion,
-                CantidadRefaccion: row.cantidad_refaccion || 1,
-                NombreRefaccionVinculada: row.nombre_refaccion_vinculada || null,
-                StockRefaccionVinculada: row.stock_refaccion_vinculada != null ? Number(row.stock_refaccion_vinculada) : null,
-                UbicacionRefaccionVinculada: row.ubicacion_refaccion_vinculada || null,
-            }));
+            const articulos = articulosRes.rows.map((row) => this._mapPosCatalogoRow(row));
 
             return { categorias, articulos };
         } catch (err) {
@@ -465,8 +543,8 @@ class ItemsService {
                 INSERT INTO items (
                     nombre, descripcion, id_categoria, precio_venta, costo_referencia,
                     es_servicio, stock_actual, stock_minimo, compatibilidad_marca, tipo_chip, frecuencia,
-                    imagen_url, codigo_ubicacion, alerta_stock, id_item_refaccion, cantidad_refaccion
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+                    imagen_url, codigo_ubicacion, alerta_stock, id_item_refaccion, cantidad_refaccion, codigo_barras
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
                 RETURNING id_item
             `;
             
@@ -486,13 +564,23 @@ class ItemsService {
                 sanitized.CodigoUbicacion,
                 sanitized.AlertaStock,
                 sanitized.IdItemRefaccion || null,
-                sanitized.CantidadRefaccion || 1
+                sanitized.CantidadRefaccion || 1,
+                sanitized.CodigoBarras || null
             ];
 
             const { rows } = await pool.query(query, values);
             return rows[0].id_item;
 
         } catch (err) {
+            if (err?.code === "23505") {
+                const dupErr = new Error(
+                    sanitized.CodigoBarras
+                        ? `Ya existe otro artículo con el código de barras "${sanitized.CodigoBarras}".`
+                        : "Ya existe otro artículo con ese código de barras."
+                );
+                dupErr.status = 409;
+                throw dupErr;
+            }
             console.error("Error creando item: ", err.message);
             throw err;
         }
@@ -539,7 +627,8 @@ class ItemsService {
             'AlertaStock': 'alerta_stock',
             'Activo': 'activo',
             'IdItemRefaccion': 'id_item_refaccion',
-            'CantidadRefaccion': 'cantidad_refaccion'
+            'CantidadRefaccion': 'cantidad_refaccion',
+            'CodigoBarras': 'codigo_barras'
         };
 
         const columnas = [];
@@ -570,6 +659,15 @@ class ItemsService {
             return this._mapRowToModel(rows[0]);
 
         } catch (err) {
+            if (err?.code === "23505") {
+                const dupErr = new Error(
+                    sanitized.CodigoBarras
+                        ? `Ya existe otro artículo con el código de barras "${sanitized.CodigoBarras}".`
+                        : "Ya existe otro artículo con ese código de barras."
+                );
+                dupErr.status = 409;
+                throw dupErr;
+            }
             console.error("Error actualizando item: ", err.message);
             throw err;
         }

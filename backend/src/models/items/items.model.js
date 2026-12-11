@@ -17,7 +17,8 @@ class Items {
         CodigoUbicacion = null,
         AlertaStock = false,
         IdItemRefaccion = null,
-        CantidadRefaccion = 1
+        CantidadRefaccion = 1,
+        CodigoBarras = null
     ) {
         this.IdItem = IdItem;
         this.Nombre = Nombre;
@@ -37,6 +38,7 @@ class Items {
         this.AlertaStock = AlertaStock;
         this.IdItemRefaccion = IdItemRefaccion;
         this.CantidadRefaccion = CantidadRefaccion;
+        this.CodigoBarras = CodigoBarras;
     }
 }
 

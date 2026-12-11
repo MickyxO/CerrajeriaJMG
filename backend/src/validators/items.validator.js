@@ -15,6 +15,12 @@ function normalizeLocation(value) {
     return clean.length > 0 ? clean : null;
 }
 
+function normalizeBarcode(value) {
+    if (value === null || value === undefined) return null;
+    const clean = String(value).trim();
+    return clean.length > 0 ? clean : null;
+}
+
 function parseNumber(value, fieldName, { min = 0, required = false, allowFloat = true } = {}) {
     if (value === undefined || value === null || value === "") {
         if (required) throw new Error(`${fieldName} es obligatorio.`);
@@ -126,6 +132,11 @@ function validateCreateItem(datos) {
         errors.push("El código de ubicación no puede exceder los 30 caracteres.");
     }
 
+    const codigoBarras = normalizeBarcode(datos.CodigoBarras ?? datos.codigo_barras);
+    if (codigoBarras && codigoBarras.length > 100) {
+        errors.push("El código de barras no puede exceder los 100 caracteres.");
+    }
+
     const descripcion = datos.Descripcion ? String(datos.Descripcion).trim() : null;
     const imagenUrl = datos.ImagenUrl ? String(datos.ImagenUrl).trim() : null;
 
@@ -170,6 +181,7 @@ function validateCreateItem(datos) {
         AlertaStock: alertaStock,
         IdItemRefaccion: idItemRefaccion,
         CantidadRefaccion: cantidadRefaccion,
+        CodigoBarras: codigoBarras,
     };
 }
 
@@ -291,6 +303,16 @@ function validateUpdateItem(datos) {
         }
     }
 
+    const rawCodigoBarras = datos.CodigoBarras !== undefined ? datos.CodigoBarras : datos.codigo_barras;
+    if (rawCodigoBarras !== undefined) {
+        const codigo = normalizeBarcode(rawCodigoBarras);
+        if (codigo && codigo.length > 100) {
+            errors.push("El código de barras no puede exceder los 100 caracteres.");
+        } else {
+            sanitized.CodigoBarras = codigo;
+        }
+    }
+
     if (datos.Descripcion !== undefined) {
         sanitized.Descripcion = datos.Descripcion ? String(datos.Descripcion).trim() : null;
     }
@@ -333,6 +355,7 @@ function validateUpdateItem(datos) {
 module.exports = {
     normalizeText,
     normalizeLocation,
+    normalizeBarcode,
     validateCreateItem,
     validateUpdateItem,
 };

@@ -1,9 +1,12 @@
-import { Package, Search, X, Check, Star, Loader2, WifiOff, SearchX } from "lucide-react";
+import { Package, Search, X, Check, Star, Loader2, WifiOff, SearchX, Car, Barcode } from "lucide-react";
 import { formatMoney } from "../../../utils/formato";
+import { resumirCompatibilidades } from "../../../utils/compatibilidad";
+import SelectorVehiculo from "./SelectorVehiculo";
 
 function TarjetaRefaccion({ item, onSelect, mostrarVeces }) {
   const isLowStock = item.StockActual > 0 && item.StockActual <= 2;
   const isZeroStock = item.StockActual <= 0;
+  const compatResumen = resumirCompatibilidades(item.Compatibilidades, item.CompatibilidadMarca);
 
   return (
     <div className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-3 shadow-xs transition-all hover:border-indigo-400 hover:shadow-md">
@@ -26,15 +29,35 @@ function TarjetaRefaccion({ item, onSelect, mostrarVeces }) {
             {isZeroStock ? `Stock: ${item.StockActual} (Agotado)` : `Stock: ${item.StockActual}`}
           </span>
 
-          {item.CompatibilidadMarca && (
-            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-slate-600 font-medium">{item.CompatibilidadMarca}</span>
+          {item.CoincidenciaCodigoBarras && (
+            <span className="inline-flex items-center gap-0.5 rounded-md bg-blue-100 px-1.5 py-0.5 font-bold text-blue-800">
+              <Barcode className="h-3 w-3" />
+              Código exacto
+            </span>
+          )}
+
+          {item.CompatibleVehiculo && (
+            <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-100 px-1.5 py-0.5 font-bold text-emerald-800">
+              <Car className="h-3 w-3" />
+              Compatible
+            </span>
+          )}
+
+          {compatResumen && (
+            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-slate-600 font-medium">{compatResumen}</span>
           )}
 
           {item.CodigoUbicacion && (
             <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-slate-500">{item.CodigoUbicacion}</span>
           )}
 
-          {item.Vinculada && (
+          {item.EsKit && (
+            <span className="rounded-md bg-amber-100 px-1.5 py-0.5 font-bold text-amber-800">
+              Kit del servicio{item.CantidadKit > 1 ? ` (x${item.CantidadKit})` : ""}
+            </span>
+          )}
+
+          {!item.EsKit && item.Vinculada && (
             <span className="rounded-md bg-indigo-100 px-1.5 py-0.5 font-bold text-indigo-700">Vinculada al servicio</span>
           )}
           {mostrarVeces && !item.Vinculada && item.VecesJuntos > 0 && (
@@ -56,9 +79,16 @@ function TarjetaRefaccion({ item, onSelect, mostrarVeces }) {
   );
 }
 
-export default function ModalVincularRefaccion({ vincularModal, setVincularModal, busqueda, handleSelectRefaccionToLink, cerrarVincularModal }) {
+export default function ModalVincularRefaccion({
+  vincularModal,
+  setVincularModal,
+  busqueda,
+  handleSelectRefaccionToLink,
+  cerrarVincularModal,
+  vehiculoState,
+}) {
   const { resultados, frecuentes, cargando, cargandoFrecuentes, sinConexion, hayTexto } = busqueda;
-  const { detectedBrand, detectedComponent, suggestedQuery, searchQuery } = vincularModal;
+  const { detectedBrand, detectedModel, detectedYear, detectedComponent, suggestedQuery, searchQuery } = vincularModal;
 
   const setTexto = (valor) => setVincularModal((prev) => ({ ...prev, searchQuery: valor }));
   const palabrasActivas = searchQuery.trim() ? searchQuery.trim().toLowerCase().split(/\s+/) : [];
@@ -76,13 +106,20 @@ export default function ModalVincularRefaccion({ vincularModal, setVincularModal
     }
   };
 
+  const etiquetaVehiculoDetectado = [detectedBrand, detectedModel, detectedYear].filter(Boolean).join(" ");
+  const vehiculoSugeridoYaAplicado =
+    Boolean(detectedBrand) &&
+    vehiculoState?.vehiculo?.marca?.toLowerCase() === detectedBrand.toLowerCase() &&
+    (!detectedModel || vehiculoState?.vehiculo?.modelo?.toLowerCase() === detectedModel.toLowerCase()) &&
+    (!detectedYear || String(vehiculoState?.vehiculo?.anio || "") === String(detectedYear));
+
   const listaVisible = hayTexto ? resultados : frecuentes;
   const mostrandoFrecuentes = !hayTexto && frecuentes.length > 0;
   const mostrandoCarga = hayTexto ? cargando && resultados.length === 0 : cargandoFrecuentes && frecuentes.length === 0;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+      <div className="flex max-h-[88vh] w-full max-w-2xl flex-col rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
         {/* Header */}
         <div className="flex items-start justify-between border-b border-slate-100 pb-4">
           <div className="flex items-center gap-3">
@@ -106,10 +143,35 @@ export default function ModalVincularRefaccion({ vincularModal, setVincularModal
           </button>
         </div>
 
-        {/* Sugerencias detectadas del servicio (no filtran hasta activarlas) */}
-        {(detectedBrand || detectedComponent) && (
+        {/* Sugerencias detectadas del servicio (pueden prellenar el selector de vehículo o el texto) */}
+        {(etiquetaVehiculoDetectado || detectedComponent) && (
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/80 px-3 py-2 text-xs font-semibold text-indigo-900">
             <span>Sugerencias del servicio:</span>
+            {etiquetaVehiculoDetectado && vehiculoState && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (vehiculoSugeridoYaAplicado) {
+                    vehiculoState.limpiarVehiculo();
+                  } else {
+                    vehiculoState.aplicarSugerencia({
+                      marca: detectedBrand,
+                      modelo: detectedModel,
+                      anio: detectedYear,
+                    });
+                  }
+                }}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-black transition-colors cursor-pointer ${
+                  vehiculoSugeridoYaAplicado
+                    ? "bg-blue-600 text-white hover:bg-blue-700"
+                    : "bg-blue-100 text-blue-900 hover:bg-blue-200"
+                }`}
+                title="Prellenar el selector de vehículo de esta venta"
+              >
+                <Car className="h-3 w-3" />
+                {vehiculoSugeridoYaAplicado ? etiquetaVehiculoDetectado : `Vehículo: ${etiquetaVehiculoDetectado}`}
+              </button>
+            )}
             {detectedBrand && (
               <button
                 type="button"
@@ -141,6 +203,22 @@ export default function ModalVincularRefaccion({ vincularModal, setVincularModal
           </div>
         )}
 
+        {/* Selector de vehículo opcional (recordado durante la venta actual) */}
+        {vehiculoState && (
+          <div className="mt-3">
+            <SelectorVehiculo
+              compacto
+              vehiculo={vehiculoState.vehiculo}
+              marcas={vehiculoState.marcas}
+              modelosSugeridos={vehiculoState.modelosSugeridos}
+              onChangeMarca={vehiculoState.setMarca}
+              onChangeModelo={vehiculoState.setModelo}
+              onChangeAnio={vehiculoState.setAnio}
+              onLimpiar={vehiculoState.limpiarVehiculo}
+            />
+          </div>
+        )}
+
         {/* Buscador dentro del Modal */}
         <div className="relative mt-3">
           <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
@@ -150,7 +228,7 @@ export default function ModalVincularRefaccion({ vincularModal, setVincularModal
             type="text"
             autoFocus
             className="w-full rounded-2xl border border-slate-300 bg-slate-50 py-2.5 pr-10 !pl-10 text-sm font-semibold text-slate-800 placeholder-slate-400 shadow-xs focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-100 focus:outline-none"
-            placeholder={suggestedQuery ? `Buscar refacción (ej. ${suggestedQuery})...` : "Buscar refacción por nombre, marca (ej. Honda) o código..."}
+            placeholder={suggestedQuery ? `Buscar refacción (ej. ${suggestedQuery})...` : "Buscar refacción por nombre, marca, código de barras o coordenada..."}
             value={searchQuery}
             onChange={(e) => setTexto(e.target.value)}
           />
@@ -177,7 +255,7 @@ export default function ModalVincularRefaccion({ vincularModal, setVincularModal
           {mostrandoFrecuentes && (
             <div className="mb-2 flex items-center gap-1.5 text-xs font-extrabold text-slate-700">
               <Star className="h-3.5 w-3.5 text-amber-500" />
-              Frecuentes para este servicio
+              Kit y frecuentes para este servicio
             </div>
           )}
 
@@ -192,11 +270,11 @@ export default function ModalVincularRefaccion({ vincularModal, setVincularModal
             <div className="flex h-44 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 text-center text-slate-400">
               {hayTexto ? <SearchX className="h-8 w-8 text-slate-300" /> : <Search className="h-8 w-8 text-slate-300" />}
               <p className="mt-1.5 text-xs font-semibold">
-                {hayTexto ? `No se encontraron refacciones con "${searchQuery}".` : "Escribe para buscar una refacción."}
+                {hayTexto ? "No se encontraron refacciones con esos criterios." : "Escribe o selecciona un vehículo para buscar una refacción."}
               </p>
               <p className="text-[11px] text-slate-400">
                 {hayTexto
-                  ? "Prueba con menos palabras o con solo la marca o la pieza."
+                  ? "Prueba con menos palabras o limpia el filtro de vehículo."
                   : "Se ignoran acentos y mayúsculas, y basta con que coincida una palabra."}
               </p>
             </div>

@@ -480,4 +480,191 @@ router.delete("/deleteitemimagen/:id", requireAuth, ItemsController.deleteImagen
  */
 router.delete("/deleteitem/:id", requireAuth, ItemsController.delete);
 
+/**
+ * @swagger
+ * /itemporcodigo/{codigo}:
+ *   get:
+ *     tags:
+ *       - Items
+ *     summary: Obtener un artículo activo por su código de barras exacto (en formato de catálogo POS)
+ *     parameters:
+ *       - in: path
+ *         name: codigo
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Código de barras del artículo
+ *     responses:
+ *       200:
+ *         description: Artículo encontrado en formato POS
+ *       400:
+ *         description: Código inválido
+ *       404:
+ *         description: Código de barras no encontrado
+ */
+router.get("/itemporcodigo/:codigo", requireAuth, ItemsController.getPorCodigo);
+
+/**
+ * @swagger
+ * /itemcomponentes/{id}:
+ *   get:
+ *     tags:
+ *       - Items
+ *     summary: Obtener los componentes (kit de refacciones) de un artículo o servicio
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         description: ID del artículo padre
+ *     responses:
+ *       200:
+ *         description: Lista ordenada de componentes del kit
+ *       400:
+ *         description: ID inválido
+ */
+router.get("/itemcomponentes/:id", requireAuth, ItemsController.getComponentes);
+
+/**
+ * @swagger
+ * /itemcomponentes/{id}:
+ *   put:
+ *     tags:
+ *       - Items
+ *     summary: Reemplazar la lista completa de componentes (kit) de un servicio en una transacción
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         description: ID del artículo padre
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               componentes:
+ *                 type: array
+ *                 items:
+ *                   type: object
+ *                   properties:
+ *                     idItemHijo:
+ *                       type: integer
+ *                     cantidad:
+ *                       type: integer
+ *                     orden:
+ *                       type: integer
+ *     responses:
+ *       200:
+ *         description: Componentes actualizados correctamente
+ *       400:
+ *         description: Error de validación
+ *       404:
+ *         description: Artículo padre no encontrado
+ */
+router.put("/itemcomponentes/:id", requireAuth, ItemsController.putComponentes);
+
+/**
+ * @swagger
+ * /itemcompatibilidad/{id}:
+ *   get:
+ *     tags:
+ *       - Items
+ *     summary: Obtener la compatibilidad vehicular registrada de un artículo
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Lista de compatibilidades vehiculares
+ *       400:
+ *         description: ID inválido
+ */
+router.get("/itemcompatibilidad/:id", requireAuth, ItemsController.getCompatibilidad);
+
+/**
+ * @swagger
+ * /itemcompatibilidad/{id}:
+ *   put:
+ *     tags:
+ *       - Items
+ *     summary: Reemplazar la lista de compatibilidad vehicular de un artículo en una transacción
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               compatibilidades:
+ *                 type: array
+ *                 items:
+ *                   type: object
+ *                   properties:
+ *                     marca:
+ *                       type: string
+ *                     modelo:
+ *                       type: string
+ *                       nullable: true
+ *                     anioDesde:
+ *                       type: integer
+ *                       nullable: true
+ *                     anioHasta:
+ *                       type: integer
+ *                       nullable: true
+ *     responses:
+ *       200:
+ *         description: Compatibilidades actualizadas correctamente
+ *       400:
+ *         description: Error de validación
+ *       404:
+ *         description: Artículo no encontrado
+ */
+router.put("/itemcompatibilidad/:id", requireAuth, ItemsController.putCompatibilidad);
+
+/**
+ * @swagger
+ * /vehiculos/marcas:
+ *   get:
+ *     tags:
+ *       - Items
+ *     summary: Listar marcas vehiculares distintas registradas en compatibilidad
+ *     responses:
+ *       200:
+ *         description: Lista de marcas distintas ordenadas alfabéticamente
+ */
+router.get("/vehiculos/marcas", requireAuth, ItemsController.getMarcasVehiculos);
+
+/**
+ * @swagger
+ * /vehiculos/modelos:
+ *   get:
+ *     tags:
+ *       - Items
+ *     summary: Listar modelos vehiculares distintos registrados (opcionalmente filtrados por marca)
+ *     parameters:
+ *       - in: query
+ *         name: marca
+ *         required: false
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Lista de modelos distintos ordenados alfabéticamente
+ */
+router.get("/vehiculos/modelos", requireAuth, ItemsController.getModelosVehiculos);
+
 module.exports = router;

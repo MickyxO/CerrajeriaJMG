@@ -1,5 +1,7 @@
 // Búsqueda local tolerante (respaldo cuando el servidor no responde): ignora acentos y mayúsculas,
-// coincide por CUALQUIER palabra y ordena por número de coincidencias.
+// prioriza coincidencia exacta de código de barras, aplica filtro opcional de vehículo y ordena por relevancia.
+
+import { evaluarCompatibilidadVehiculo, tieneFiltroVehiculo } from "./compatibilidad";
 
 export function normalizarBusqueda(texto) {
   return String(texto || "")
@@ -10,30 +12,61 @@ export function normalizarBusqueda(texto) {
     .trim();
 }
 
-export function buscarRefaccionesLocal(articulos, consulta, limite = 30) {
+export function buscarRefaccionesLocal(articulos, consulta, limite = 30, vehiculo = null) {
   const consultaLimpia = String(consulta || "").trim();
-  if (!consultaLimpia) return (articulos || []).slice(0, limite);
+  const hayVehiculo = tieneFiltroVehiculo(vehiculo);
 
-  const tokens = [...new Set(normalizarBusqueda(consultaLimpia).split(" ").filter(Boolean))];
-  if (tokens.length === 0) return [];
+  if (!consultaLimpia && !hayVehiculo) return (articulos || []).slice(0, limite);
+
+  const tokens = consultaLimpia
+    ? [...new Set(normalizarBusqueda(consultaLimpia).split(" ").filter(Boolean))]
+    : [];
+  if (consultaLimpia && tokens.length === 0 && !hayVehiculo) return [];
+
+  const codigoBuscado = consultaLimpia.toLowerCase();
 
   return (articulos || [])
     .map((it) => {
-      const texto = normalizarBusqueda(
-        `${it.Nombre || ""} ${it.Descripcion || ""} ${it.CompatibilidadMarca || ""} ${it.CodigoUbicacion || ""} ${it.NombreCategoria || ""} ${it.IdItem || ""}`
-      );
-      const palabras = texto.split(" ").filter(Boolean);
+      const estadoVeh = hayVehiculo ? evaluarCompatibilidadVehiculo(it, vehiculo) : "sin_datos";
+      if (estadoVeh === "incompatible") return null;
+
+      const codigoBarras = String(it.CodigoBarras || "").trim().toLowerCase();
+      const esCodigoExacto = Boolean(codigoBuscado) && codigoBarras !== "" && codigoBarras === codigoBuscado;
+
       let puntos = 0;
-      for (const t of tokens) {
-        if (!texto.includes(t)) continue;
-        puntos += 1;
-        if (palabras.some((p) => p.startsWith(t))) puntos += 0.5;
-        if (palabras.includes(t)) puntos += 0.5;
+      if (tokens.length > 0) {
+        const texto = normalizarBusqueda(
+          `${it.Nombre || ""} ${it.Descripcion || ""} ${it.CompatibilidadMarca || ""} ${it.CodigoUbicacion || ""} ${it.CodigoBarras || ""} ${it.NombreCategoria || ""} ${it.IdItem || ""}`
+        );
+        const palabras = texto.split(" ").filter(Boolean);
+        for (const t of tokens) {
+          if (!texto.includes(t)) continue;
+          puntos += 1;
+          if (palabras.some((p) => p.startsWith(t))) puntos += 0.5;
+          if (palabras.includes(t)) puntos += 0.5;
+        }
       }
-      return { it, puntos };
+
+      if (esCodigoExacto) puntos += 100;
+      if (estadoVeh === "compatible") puntos += 4;
+
+      if (consultaLimpia && puntos <= 0 && !esCodigoExacto) return null;
+
+      return {
+        it: { ...it, CompatibleVehiculo: estadoVeh === "compatible", CoincidenciaCodigoBarras: esCodigoExacto },
+        esCodigoExacto: esCodigoExacto ? 1 : 0,
+        esCompatible: estadoVeh === "compatible" ? 1 : 0,
+        puntos,
+      };
     })
-    .filter((x) => x.puntos > 0)
-    .sort((a, b) => b.puntos - a.puntos || String(a.it.Nombre).localeCompare(String(b.it.Nombre)))
+    .filter(Boolean)
+    .sort(
+      (a, b) =>
+        b.esCodigoExacto - a.esCodigoExacto ||
+        b.esCompatible - a.esCompatible ||
+        b.puntos - a.puntos ||
+        String(a.it.Nombre).localeCompare(String(b.it.Nombre))
+    )
     .slice(0, limite)
     .map((x) => x.it);
 }

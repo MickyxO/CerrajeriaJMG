@@ -93,4 +93,47 @@ export const itemsService = {
   eliminarImagen(id) {
     return apiRequest(`/deleteitemimagen/${id}`, { method: "DELETE" });
   },
+
+  /** Backend: GET /itemporcodigo/:codigo */
+  getItemPorCodigo(codigo) {
+    return apiRequest(`/itemporcodigo/${encodeURIComponent(String(codigo || "").trim())}`);
+  },
+
+  /** Backend: GET /itemcomponentes/:id */
+  getComponentes(id) {
+    return apiRequest(`/itemcomponentes/${encodeURIComponent(id)}`);
+  },
+
+  /** Backend: PUT /itemcomponentes/:id */
+  guardarComponentes(id, componentes) {
+    return apiRequest(`/itemcomponentes/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: { componentes },
+    });
+  },
+
+  /** Backend: GET /itemcompatibilidad/:id */
+  getCompatibilidad(id) {
+    return apiRequest(`/itemcompatibilidad/${encodeURIComponent(id)}`);
+  },
+
+  /** Backend: PUT /itemcompatibilidad/:id */
+  guardarCompatibilidad(id, compatibilidades) {
+    return apiRequest(`/itemcompatibilidad/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: { compatibilidades },
+    });
+  },
+
+  /** Backend: GET /vehiculos/marcas */
+  getMarcasVehiculos() {
+    return apiRequest("/vehiculos/marcas");
+  },
+
+  /** Backend: GET /vehiculos/modelos?marca=... */
+  getModelosVehiculos(marca) {
+    return apiRequest("/vehiculos/modelos", {
+      params: { marca: marca || undefined },
+    });
+  },
 };

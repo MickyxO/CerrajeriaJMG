@@ -1,4 +1,4 @@
-import { MapPin } from "lucide-react";
+import { MapPin, Barcode } from "lucide-react";
 import Select from "../../common/Select";
 
 export default function CategoriaPreciosSection({ form }) {
@@ -9,6 +9,8 @@ export default function CategoriaPreciosSection({ form }) {
     categoriasFiltradas,
     codigoUbicacion,
     setCodigoUbicacion,
+    codigoBarras,
+    setCodigoBarras,
     ubicacionesExistentes,
     activo,
     setActivo,
@@ -74,6 +76,27 @@ export default function CategoriaPreciosSection({ form }) {
             </div>
           </div>
         )}
+      </div>
+
+      {/* Código de barras (Enter del lector USB no envía el formulario) */}
+      <div className="flex flex-col gap-1">
+        <label className="inline-flex items-center gap-1.5 font-bold text-slate-700">
+          <Barcode className="h-3.5 w-3.5 text-slate-600 shrink-0" />
+          <span>Código de barras</span>
+          <span className="text-[10px] text-slate-400 font-normal">(Opcional · compatible con lector USB)</span>
+        </label>
+        <input
+          type="text"
+          placeholder="Escanea con el lector o escribe el código de barras..."
+          value={codigoBarras}
+          onChange={(e) => setCodigoBarras(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+            }
+          }}
+          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+        />
       </div>
 
       {/* Precios */}

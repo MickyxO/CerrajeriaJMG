@@ -1,4 +1,6 @@
 const ItemsService = require("../../services/items/items.service");
+const ItemComponentesService = require("../../services/items/itemComponentes.service");
+const ItemCompatibilidadService = require("../../services/items/itemCompatibilidad.service");
 const path = require("path");
 const fs = require("fs");
 const { ITEMS_UPLOAD_DIR, CATEGORIES_UPLOAD_DIR } = require("../../middlewares/upload");
@@ -151,7 +153,7 @@ class ItemsController {
             const insertId = await ItemsService.createItem(req.body);
             res.status(201).json({ message: "Item creado exitosamente", insertId });
         } catch (err) {
-            res.status(400).json({ error: err.message });
+            res.status(err.status || 400).json({ error: err.message });
         }
     }
 
@@ -174,7 +176,73 @@ class ItemsController {
             const result = await ItemsService.updateItem(id, req.body);
             res.status(200).json({ message: "Item actualizado exitosamente", result });
         } catch (err) {
-            res.status(400).json({ error: err.message });
+            res.status(err.status || 400).json({ error: err.message });
+        }
+    }
+
+    async getPorCodigo(req, res) {
+        try {
+            const item = await ItemsService.getItemPorCodigo(req.params.codigo);
+            if (!item) {
+                return res.status(404).json({ error: "Código de barras no encontrado." });
+            }
+            return res.status(200).json(item);
+        } catch (err) {
+            return res.status(err.status || 500).json({ error: err.message });
+        }
+    }
+
+    async getComponentes(req, res) {
+        try {
+            const lista = await ItemComponentesService.getComponentes(req.params.id);
+            return res.status(200).json(lista);
+        } catch (err) {
+            return res.status(err.status || 500).json({ error: err.message });
+        }
+    }
+
+    async putComponentes(req, res) {
+        try {
+            const lista = await ItemComponentesService.reemplazarComponentes(req.params.id, req.body);
+            return res.status(200).json(lista);
+        } catch (err) {
+            return res.status(err.status || 500).json({ error: err.message });
+        }
+    }
+
+    async getCompatibilidad(req, res) {
+        try {
+            const lista = await ItemCompatibilidadService.getCompatibilidad(req.params.id);
+            return res.status(200).json(lista);
+        } catch (err) {
+            return res.status(err.status || 500).json({ error: err.message });
+        }
+    }
+
+    async putCompatibilidad(req, res) {
+        try {
+            const lista = await ItemCompatibilidadService.reemplazarCompatibilidad(req.params.id, req.body);
+            return res.status(200).json(lista);
+        } catch (err) {
+            return res.status(err.status || 500).json({ error: err.message });
+        }
+    }
+
+    async getMarcasVehiculos(req, res) {
+        try {
+            const marcas = await ItemCompatibilidadService.getMarcas();
+            return res.status(200).json(marcas);
+        } catch (err) {
+            return res.status(err.status || 500).json({ error: err.message });
+        }
+    }
+
+    async getModelosVehiculos(req, res) {
+        try {
+            const modelos = await ItemCompatibilidadService.getModelos(req.query?.marca);
+            return res.status(200).json(modelos);
+        } catch (err) {
+            return res.status(err.status || 500).json({ error: err.message });
         }
     }
 

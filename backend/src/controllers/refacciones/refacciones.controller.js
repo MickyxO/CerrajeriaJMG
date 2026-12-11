@@ -8,8 +8,8 @@ function responderError(res, err) {
 class RefaccionesController {
   async buscar(req, res) {
     try {
-      const { q, idServicio, limit } = req.query;
-      const resultado = await RefaccionesService.buscar({ q, idServicio, limit });
+      const { q, idServicio, limit, marca, modelo, anio } = req.query;
+      const resultado = await RefaccionesService.buscar({ q, idServicio, limit, marca, modelo, anio });
       return res.status(200).json(resultado);
     } catch (err) {
       return responderError(res, err);
