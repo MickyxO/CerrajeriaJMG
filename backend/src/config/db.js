@@ -112,7 +112,9 @@ async function ensureDatabaseSchema(client) {
   }
 }
 
-pool.connect()
+// Promesa que se resuelve cuando el esquema ya se verificó (o falló la conexión): el arranque
+// del servidor la espera antes de correr tareas que consultan columnas nuevas.
+pool.schemaReady = pool.connect()
   .then(async (client) => {
     console.log(`✅ ¡ÉXITO! Conexión local establecida con PostgreSQL (${databaseUrl.hostname}:${databaseUrl.port || 5432}/${databaseUrl.pathname.replace(/^\//, '')})`);
     await ensureDatabaseSchema(client);

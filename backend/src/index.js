@@ -17,6 +17,7 @@ const usuariosRoutes = require("./routes/usuarios/usuarios.routes");
 const inventarioRoutes = require("./routes/inventario/inventario.routes");
 const reportesRoutes = require("./routes/reportes/reportes.routes");
 const CajaService = require("./services/caja/caja.service");
+const pool = require("./config/db");
 
 const app = express();
 
@@ -111,7 +112,8 @@ if (process.env.NODE_ENV !== "test") {
       }
     };
 
-    runAutoCloseCheck("startup");
+    // Esperar a que ensureDatabaseSchema termine para no consultar columnas que aún no existen.
+    Promise.resolve(pool.schemaReady).finally(() => runAutoCloseCheck("startup"));
     const everyMs = Math.max(30_000, Number(process.env.CAJA_AUTOCLOSE_CHECK_MS) || 60_000);
     setInterval(() => runAutoCloseCheck("interval"), everyMs);
   });
