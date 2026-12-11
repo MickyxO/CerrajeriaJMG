@@ -12,7 +12,9 @@ class Venta {
         Estado = 'COMPLETADA',
         FechaAnulacion = null,
         MotivoAnulacion = null,
-        IdUsuarioAnulacion = null
+        IdUsuarioAnulacion = null,
+        Ajuste = 0,
+        MotivoAjuste = null
     ) {
         this.IdVenta = IdVenta;
         this.FechaVenta = FechaVenta;
@@ -27,6 +29,8 @@ class Venta {
         this.FechaAnulacion = FechaAnulacion;
         this.MotivoAnulacion = MotivoAnulacion;
         this.IdUsuarioAnulacion = IdUsuarioAnulacion;
+        this.Ajuste = Ajuste;
+        this.MotivoAjuste = MotivoAjuste;
     }
 }
 

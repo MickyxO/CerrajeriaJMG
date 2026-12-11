@@ -238,7 +238,7 @@ class ReportesService {
         COALESCE(NULLIF(dv.nombre_item_snapshot, ''), i.nombre) AS "Nombre",
         COALESCE(c.nombre, 'Sin categoría') AS "Categoria",
         SUM(dv.cantidad) AS "Unidades",
-        SUM(dv.subtotal) AS "Ingresos",
+        SUM(COALESCE(dv.subtotal_neto, dv.subtotal)) AS "Ingresos",
         COALESCE(i.stock_actual, 0) AS "StockActual",
         COALESCE(i.stock_minimo, 1) AS "StockMinimo",
         COALESCE(i.costo_referencia, 0)::numeric AS "CostoReferencia"
@@ -303,7 +303,7 @@ class ReportesService {
              AND v.fecha_venta >= ($1::timestamptz AT TIME ZONE 'UTC')
              AND ${sqlVentaVigente("v")}
              AND COALESCE(v.total, 0) <> 0
-            THEN dv.subtotal
+            THEN COALESCE(dv.subtotal_neto, dv.subtotal)
             ELSE 0
           END
         ), 0) AS "Ingresos"
@@ -348,7 +348,7 @@ class ReportesService {
     const resumenQuery = `
       SELECT
         COALESCE(SUM(dv.cantidad), 0) AS "Unidades",
-        COALESCE(SUM(dv.subtotal), 0) AS "Ingresos",
+        COALESCE(SUM(COALESCE(dv.subtotal_neto, dv.subtotal)), 0) AS "Ingresos",
         COALESCE(COUNT(DISTINCT v.id_venta), 0) AS "Tickets"
       FROM detalle_ventas dv
       JOIN ventas v ON v.id_venta = dv.id_venta
@@ -362,7 +362,7 @@ class ReportesService {
       SELECT
         DATE(timezone($3, v.fecha_venta AT TIME ZONE 'UTC')) AS "Fecha",
         COALESCE(SUM(dv.cantidad), 0) AS "Unidades",
-        COALESCE(SUM(dv.subtotal), 0) AS "Ingresos"
+        COALESCE(SUM(COALESCE(dv.subtotal_neto, dv.subtotal)), 0) AS "Ingresos"
       FROM detalle_ventas dv
       JOIN ventas v ON v.id_venta = dv.id_venta
       WHERE dv.id_item = $1

@@ -1,6 +1,7 @@
 const pool = require("../../config/db");
 const { Venta, DetalleVenta } = require("../../models/venta/venta.model"); 
 const CajaService = require("../caja/caja.service");
+const { calcularAjusteVenta, round2 } = require("../../utils/ajusteVenta");
 
 const BUSINESS_TZ = process.env.DB_TIMEZONE || process.env.APP_TIMEZONE || 'America/Mexico_City';
 
@@ -39,7 +40,9 @@ class VentaService {
             row.estado ?? 'COMPLETADA',
             row.fecha_anulacion ?? null,
             row.motivo_anulacion ?? null,
-            row.id_usuario_anulacion ?? null
+            row.id_usuario_anulacion ?? null,
+            row.ajuste ?? 0,
+            row.motivo_ajuste ?? null
         );
     }
 
@@ -47,30 +50,63 @@ class VentaService {
     // 1. CREAR VENTA (Con Cálculo de IVA y Seguridad de Montos)
     // =========================================================================
     async crearVenta(datosVenta, carrito) {
-        // datosVenta: { idUsuario, metodoPago, nombreCliente, notas, requiereFactura (BOOLEAN) }
+        // datosVenta: { idUsuario, metodoPago, nombreCliente, notas, requiereFactura, subtotal?, motivoAjuste?, claveIdempotencia? }
         // carrito: Array [{ id: 1, cantidad: 1, precio: 1600 }]
-        
+        // Devuelve { idVenta, duplicada } (duplicada = true si la clave de idempotencia ya existía).
+
+        // ---------------------------------------------------------
+        // VALIDACIÓN DE MONTOS (antes de abrir transacción)
+        // El subtotal editable se conserva como AJUSTE explícito: ajuste = subtotal recibido − Σ líneas.
+        // ---------------------------------------------------------
+        const importesLineas = carrito.map((el) => round2(Number(el.cantidad) * Number(el.precio)));
+        if (importesLineas.some((n) => !Number.isFinite(n))) {
+            throw this._errorHttp(400, "El carrito contiene cantidades o precios inválidos.");
+        }
+        const totalRecibido = Number(datosVenta.total);
+        if (!Number.isFinite(totalRecibido)) {
+            throw this._errorHttp(400, "El total de la venta es inválido.");
+        }
+        if (datosVenta.subtotal !== undefined && datosVenta.subtotal !== null && datosVenta.subtotal !== "" &&
+            !Number.isFinite(Number(datosVenta.subtotal))) {
+            throw this._errorHttp(400, "El subtotal de la venta es inválido.");
+        }
+
+        const sumaLineasCalc = round2(importesLineas.reduce((a, b) => a + b, 0));
+        const subtotalFinal = (datosVenta.subtotal !== undefined && datosVenta.subtotal !== null && datosVenta.subtotal !== "")
+            ? round2(datosVenta.subtotal)
+            : sumaLineasCalc;
+        if (subtotalFinal < 0) {
+            throw this._errorHttp(400, "El subtotal final de la venta no puede ser negativo.");
+        }
+
+        // IVA: 16% sobre el subtotal solo si requiere factura (misma regla que el POS).
+        const montoIVA = datosVenta.requiereFactura ? round2(subtotalFinal * 0.16) : 0;
+        if (datosVenta.montoIva !== undefined && datosVenta.montoIva !== null && datosVenta.montoIva !== "" &&
+            Math.abs(Number(datosVenta.montoIva) - montoIVA) > 0.01) {
+            throw this._errorHttp(400, `El IVA recibido (${round2(datosVenta.montoIva)}) no coincide con el calculado (${montoIVA}).`);
+        }
+        if (Math.abs(totalRecibido - round2(subtotalFinal + montoIVA)) > 0.01) {
+            throw this._errorHttp(
+                400,
+                `El total (${round2(totalRecibido)}) no coincide con subtotal + IVA (${round2(subtotalFinal + montoIVA)}).`
+            );
+        }
+        const totalVenta = round2(totalRecibido);
+        const motivoAjuste = (datosVenta.motivoAjuste ?? "").toString().trim() || null;
+        const claveIdempotencia = (datosVenta.claveIdempotencia ?? "").toString().trim() || null;
+
         const client = await pool.connect();
 
         try {
-            await client.query('BEGIN'); 
-
-            const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
-
-            let sumaSubtotal = 0;
-
-            // Cálculo del Subtotal y del IVA
-            let montoIVA = 0;
-            if (datosVenta.subtotal !== undefined && datosVenta.subtotal !== null && Number.isFinite(Number(datosVenta.subtotal))) {
-                sumaSubtotal = round2(datosVenta.subtotal);
-                montoIVA = datosVenta.requiereFactura ? round2(sumaSubtotal * 0.16) : 0;
-            } else if (datosVenta.requiereFactura === true) {
-                sumaSubtotal = round2(datosVenta.total / 1.16);
-                montoIVA = round2(datosVenta.total - sumaSubtotal);
-            } else {
-                sumaSubtotal = round2(datosVenta.total);
-                montoIVA = 0;
+            // ---------------------------------------------------------
+            // IDEMPOTENCIA: si la clave ya generó una venta, se devuelve esa sin tocar nada.
+            // ---------------------------------------------------------
+            if (claveIdempotencia) {
+                const previa = await this._buscarVentaPorClave(client, claveIdempotencia);
+                if (previa) return { idVenta: previa, duplicada: true };
             }
+
+            await client.query('BEGIN'); 
 
             // ---------------------------------------------------------
             // PASO A: ASEGURAR CAJA ABIERTA (Solo si es Efectivo)
@@ -94,21 +130,42 @@ class VentaService {
             }
 
             // ---------------------------------------------------------
-            // PASO B: INSERTAR CABECERA DE VENTA (Con Subtotal, IVA y Estado)
+            // PASO A.2: SNAPSHOT DE ITEMS Y REPARTO DEL AJUSTE ENTRE LÍNEAS
+            // ---------------------------------------------------------
+            const infoItems = [];
+            for (const elemento of carrito) {
+                const resItem = await client.query(
+                    "SELECT nombre, es_servicio FROM items WHERE id_item = $1",
+                    [elemento.id]
+                );
+                if (resItem.rows.length === 0) throw this._errorHttp(400, `Item ID ${elemento.id} no encontrado.`);
+                infoItems.push(resItem.rows[0]);
+            }
+
+            const { ajuste, subtotalesNetos } = calcularAjusteVenta(
+                importesLineas.map((importe, i) => ({ importe, esServicio: Boolean(infoItems[i].es_servicio) })),
+                subtotalFinal
+            );
+
+            // ---------------------------------------------------------
+            // PASO B: INSERTAR CABECERA DE VENTA (Con Subtotal, IVA, Ajuste y Estado)
             // ---------------------------------------------------------
             const insertVentaQuery = `
-                INSERT INTO ventas (fecha_venta, id_usuario, nombre_cliente, subtotal, monto_iva, total, metodo_pago, notas, estado)
-                VALUES (timezone('UTC', now()), $1, $2, $3, $4, $5, $6, $7, 'COMPLETADA')
+                INSERT INTO ventas (fecha_venta, id_usuario, nombre_cliente, subtotal, monto_iva, total, metodo_pago, notas, estado, ajuste, motivo_ajuste, clave_idempotencia)
+                VALUES (timezone('UTC', now()), $1, $2, $3, $4, $5, $6, $7, 'COMPLETADA', $8, $9, $10)
                 RETURNING id_venta, fecha_venta, estado
             `;
             const resVenta = await client.query(insertVentaQuery, [
                 datosVenta.idUsuario,
                 datosVenta.nombreCliente || 'Mostrador',
-                sumaSubtotal,    // $ Valor neto
+                subtotalFinal,   // $ Valor neto
                 montoIVA,        // $ Impuesto
-                round2(datosVenta.total),      // $ Total a pagar
+                totalVenta,      // $ Total a pagar
                 datosVenta.metodoPago,
-                notasOriginal || null
+                notasOriginal || null,
+                ajuste,
+                ajuste !== 0 ? motivoAjuste : null,
+                claveIdempotencia
             ]);
             
             const idVenta = resVenta.rows[0].id_venta;
@@ -116,24 +173,17 @@ class VentaService {
             if (idCajaActual) {
                 await client.query(
                     "UPDATE caja SET monto_actual = monto_actual + $1 WHERE id_caja = $2",
-                    [round2(datosVenta.total), idCajaActual] 
+                    [totalVenta, idCajaActual] 
                 );
             }
 
             // ---------------------------------------------------------
             // PASO D: PROCESAR EL CARRITO (Items y Servicios)
             // ---------------------------------------------------------
-            for (const elemento of carrito) {
-                const subtotalItem = round2(elemento.cantidad * elemento.precio);
-
-                // Snapshot del item
-                const resItem = await client.query(
-                    "SELECT nombre, es_servicio FROM items WHERE id_item = $1",
-                    [elemento.id]
-                );
-                if (resItem.rows.length === 0) throw new Error(`Item ID ${elemento.id} no encontrado.`);
-                
-                const { nombre: nombreItemSnapshot, es_servicio: esServicio } = resItem.rows[0];
+            for (let i = 0; i < carrito.length; i++) {
+                const elemento = carrito[i];
+                const subtotalItem = importesLineas[i];
+                const { nombre: nombreItemSnapshot, es_servicio: esServicio } = infoItems[i];
 
                 const notaItem = String(elemento.nota || elemento.descripcion || "").trim();
                 const nombreFinalSnapshot = notaItem
@@ -144,9 +194,9 @@ class VentaService {
                 
                 // Insertar Detalle
                 await client.query(
-                    `INSERT INTO detalle_ventas (id_venta, id_item, cantidad, precio_unitario, subtotal, nombre_item_snapshot)
-                     VALUES ($1, $2, $3, $4, $5, $6)`,
-                    [idVenta, elemento.id, elemento.cantidad, elemento.precio, subtotalItem, nombreFinalSnapshot]
+                    `INSERT INTO detalle_ventas (id_venta, id_item, cantidad, precio_unitario, subtotal, nombre_item_snapshot, subtotal_neto)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+                    [idVenta, elemento.id, elemento.cantidad, elemento.precio, subtotalItem, nombreFinalSnapshot, subtotalesNetos[i]]
                 );
 
                 // Descontar Inventario
@@ -175,15 +225,30 @@ class VentaService {
             }
 
             await client.query('COMMIT');
-            return idVenta;
+            return { idVenta, duplicada: false };
 
         } catch (err) {
             await client.query('ROLLBACK');
+
+            // Carrera de idempotencia: otro intento con la misma clave ganó el índice único.
+            if (err?.code === '23505' && claveIdempotencia) {
+                const previa = await this._buscarVentaPorClave(client, claveIdempotencia);
+                if (previa) return { idVenta: previa, duplicada: true };
+            }
+
             console.error("Error creando venta: ", err.message);
             throw err;
         } finally {
             client.release();
         }
+    }
+
+    async _buscarVentaPorClave(client, clave) {
+        const res = await client.query(
+            "SELECT id_venta FROM ventas WHERE clave_idempotencia = $1 LIMIT 1",
+            [clave]
+        );
+        return res.rows.length > 0 ? res.rows[0].id_venta : null;
     }
 
     // =========================================================================
@@ -262,6 +327,7 @@ class VentaService {
                     dv.cantidad,
                     dv.precio_unitario,
                     dv.subtotal,
+                    dv.subtotal_neto,
                     COALESCE(dv.nombre_item_snapshot, i.nombre) as nombre_producto
                 FROM detalle_ventas dv
                 LEFT JOIN items i ON dv.id_item = i.id_item

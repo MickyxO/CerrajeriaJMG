@@ -89,6 +89,13 @@ async function ensureDatabaseSchema(client) {
     "ALTER TABLE ventas ADD COLUMN IF NOT EXISTS motivo_anulacion TEXT",
     // TRUE cuando la anulación se hizo con devolución en la caja de hoy (venta de un corte ya cerrado).
     "ALTER TABLE ventas ADD COLUMN IF NOT EXISTS anulada_con_devolucion BOOLEAN NOT NULL DEFAULT FALSE",
+    // Subtotal editable como ajuste explícito (ajuste = subtotal − Σ líneas; subtotal_neto = importe + parte del ajuste).
+    "ALTER TABLE ventas ADD COLUMN IF NOT EXISTS ajuste NUMERIC(12,2) NOT NULL DEFAULT 0",
+    "ALTER TABLE ventas ADD COLUMN IF NOT EXISTS motivo_ajuste TEXT",
+    "ALTER TABLE detalle_ventas ADD COLUMN IF NOT EXISTS subtotal_neto NUMERIC(12,2)",
+    // Idempotencia de /postventa: reintentos con la misma clave no duplican la venta.
+    "ALTER TABLE ventas ADD COLUMN IF NOT EXISTS clave_idempotencia TEXT",
+    "CREATE UNIQUE INDEX IF NOT EXISTS ux_ventas_clave_idempotencia ON ventas (clave_idempotencia) WHERE clave_idempotencia IS NOT NULL",
     "ALTER TABLE movimientos_caja ADD COLUMN IF NOT EXISTS id_venta INT",
     "ALTER TABLE movimientos_caja ALTER COLUMN id_caja DROP NOT NULL",
     // Las devoluciones de ventas usan tipo_movimiento = 'DEVOLUCION'. Si una instalación tuviera el CHECK

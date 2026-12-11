@@ -44,6 +44,8 @@ function normalizeVentaDetalle(row) {
     NombreCliente: row?.NombreCliente ?? row?.nombre_cliente ?? "Mostrador",
     Subtotal: row?.Subtotal ?? row?.subtotal ?? 0,
     MontoIva: row?.MontoIva ?? row?.monto_iva ?? 0,
+    Ajuste: Number(row?.Ajuste ?? row?.ajuste ?? 0),
+    MotivoAjuste: row?.MotivoAjuste ?? row?.motivo_ajuste ?? "",
     Total: row?.Total ?? row?.total ?? 0,
     MetodoPago: row?.MetodoPago ?? row?.metodo_pago ?? "Efectivo",
     Notas: row?.Notas ?? row?.notas ?? "",
@@ -342,10 +344,25 @@ export default function VentaDetallePage() {
               </div>
 
               <div className="border-t border-slate-200 pt-3 space-y-1.5">
-                <div className="flex justify-between text-slate-600">
-                  <span>Subtotal:</span>
-                  <span className="font-bold">{formatMoney(venta.Subtotal)}</span>
-                </div>
+                {Number(venta.Ajuste) !== 0 ? (
+                  <>
+                    <div className="flex justify-between text-slate-600">
+                      <span>Subtotal de líneas:</span>
+                      <span className="font-bold">{formatMoney(Number(venta.Subtotal) - Number(venta.Ajuste))}</span>
+                    </div>
+                    <div className="flex justify-between text-slate-600">
+                      <span>Ajuste{venta.MotivoAjuste ? ` (${venta.MotivoAjuste})` : ""}:</span>
+                      <span className="font-bold">
+                        {Number(venta.Ajuste) > 0 ? "+" : "-"}{formatMoney(Math.abs(Number(venta.Ajuste)))}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex justify-between text-slate-600">
+                    <span>Subtotal:</span>
+                    <span className="font-bold">{formatMoney(venta.Subtotal)}</span>
+                  </div>
+                )}
                 {Number(venta.MontoIva) > 0 && (
                   <div className="flex justify-between text-slate-600">
                     <span>IVA:</span>
@@ -453,7 +470,17 @@ export default function VentaDetallePage() {
           <div style={{ borderTop: "1px dashed #000", margin: "4px 0" }} />
 
           <div style={{ fontSize: "10px", textAlign: "right", lineHeight: "1.4" }}>
-            <div>Subtotal: {formatMoney(venta.Subtotal ?? venta.subtotal ?? 0)}</div>
+            {Number(venta.Ajuste) !== 0 ? (
+              <>
+                <div>Subtotal de líneas: {formatMoney(Number(venta.Subtotal ?? 0) - Number(venta.Ajuste))}</div>
+                <div>
+                  Ajuste{venta.MotivoAjuste ? ` (${venta.MotivoAjuste})` : ""}:{" "}
+                  {Number(venta.Ajuste) > 0 ? "+" : "-"}{formatMoney(Math.abs(Number(venta.Ajuste)))}
+                </div>
+              </>
+            ) : (
+              <div>Subtotal: {formatMoney(venta.Subtotal ?? venta.subtotal ?? 0)}</div>
+            )}
             {Number(venta.MontoIva ?? venta.monto_iva ?? 0) > 0 && (
               <div>IVA (16%): +{formatMoney(venta.MontoIva ?? venta.monto_iva)}</div>
             )}

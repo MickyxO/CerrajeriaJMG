@@ -343,14 +343,16 @@ export default function UsuariosPage() {
             <span>{isLoading ? "Cargando..." : "Recargar"}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => void startNew()}
-            className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-black text-xs sm:text-sm transition-all shadow-md shadow-indigo-200 flex items-center gap-1.5"
-          >
-            <span>+</span>
-            <span>Nuevo Usuario</span>
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => void startNew()}
+              className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-black text-xs sm:text-sm transition-all shadow-md shadow-indigo-200 flex items-center gap-1.5"
+            >
+              <span>+</span>
+              <span>Nuevo Usuario</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -661,16 +663,18 @@ export default function UsuariosPage() {
 
             {/* Botones de Acción */}
             <div className="pt-2 flex flex-col sm:flex-row items-center gap-2">
-              <button
-                type="button"
-                onClick={() => void save()}
-                disabled={isSaving || !canEditSelectedUser}
-                className="w-full sm:flex-1 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-black text-sm transition-all shadow-md shadow-indigo-100 disabled:opacity-50"
-              >
-                {isSaving ? "Guardando..." : isEditing ? "Guardar Cambios" : "Crear Usuario"}
-              </button>
+              {(isEditing || isAdmin) && (
+                <button
+                  type="button"
+                  onClick={() => void save()}
+                  disabled={isSaving || !canEditSelectedUser}
+                  className="w-full sm:flex-1 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-black text-sm transition-all shadow-md shadow-indigo-100 disabled:opacity-50"
+                >
+                  {isSaving ? "Guardando..." : isEditing ? "Guardar Cambios" : "Crear Usuario"}
+                </button>
+              )}
 
-              {isEditing && (
+              {isEditing && isAdmin && (
                 <button
                   type="button"
                   onClick={() => void deactivateSelected()}

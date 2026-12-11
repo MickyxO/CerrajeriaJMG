@@ -69,6 +69,8 @@ function normalizeVenta(row) {
     NombreCliente: row?.NombreCliente ?? row?.nombre_cliente ?? "",
     Subtotal: row?.Subtotal ?? row?.subtotal ?? null,
     MontoIva: row?.MontoIva ?? row?.monto_iva ?? null,
+    Ajuste: Number(row?.Ajuste ?? row?.ajuste ?? 0),
+    MotivoAjuste: row?.MotivoAjuste ?? row?.motivo_ajuste ?? "",
     Total: row?.Total ?? row?.total ?? 0,
     MetodoPago: row?.MetodoPago ?? row?.metodo_pago ?? "Efectivo",
     Notas: row?.Notas ?? row?.notas ?? "",
@@ -811,10 +813,23 @@ export default function VentasPage() {
 
                     {/* Totales */}
                     <div className="space-y-1 pt-1">
-                      <div className="flex justify-between">
-                        <span>Subtotal:</span>
-                        <span>{formatMoney(ticketDetalle.Subtotal ?? ticketDetalle.subtotal ?? 0)}</span>
-                      </div>
+                      {Number(ticketDetalle.Ajuste) !== 0 && !Number.isNaN(Number(ticketDetalle.Ajuste)) ? (
+                        <>
+                          <div className="flex justify-between">
+                            <span>Subtotal de líneas:</span>
+                            <span>{formatMoney(Number(ticketDetalle.Subtotal ?? 0) - Number(ticketDetalle.Ajuste))}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span>Ajuste{ticketDetalle.MotivoAjuste ? ` (${ticketDetalle.MotivoAjuste})` : ""}:</span>
+                            <span>{Number(ticketDetalle.Ajuste) > 0 ? "+" : "-"}{formatMoney(Math.abs(Number(ticketDetalle.Ajuste)))}</span>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="flex justify-between">
+                          <span>Subtotal:</span>
+                          <span>{formatMoney(ticketDetalle.Subtotal ?? ticketDetalle.subtotal ?? 0)}</span>
+                        </div>
+                      )}
                       {Number(ticketDetalle.MontoIva ?? ticketDetalle.monto_iva ?? 0) > 0 && (
                         <div className="flex justify-between">
                           <span>IVA:</span>
@@ -1014,7 +1029,17 @@ export default function VentasPage() {
           <div style={{ borderTop: "1px dashed #000", margin: "4px 0" }} />
 
           <div style={{ fontSize: "10px", textAlign: "right", lineHeight: "1.4" }}>
-            <div>Subtotal: {formatMoney(ticketDetalle.Subtotal ?? ticketDetalle.subtotal ?? 0)}</div>
+            {Number(ticketDetalle.Ajuste) !== 0 && !Number.isNaN(Number(ticketDetalle.Ajuste)) ? (
+              <>
+                <div>Subtotal de líneas: {formatMoney(Number(ticketDetalle.Subtotal ?? 0) - Number(ticketDetalle.Ajuste))}</div>
+                <div>
+                  Ajuste{ticketDetalle.MotivoAjuste ? ` (${ticketDetalle.MotivoAjuste})` : ""}:{" "}
+                  {Number(ticketDetalle.Ajuste) > 0 ? "+" : "-"}{formatMoney(Math.abs(Number(ticketDetalle.Ajuste)))}
+                </div>
+              </>
+            ) : (
+              <div>Subtotal: {formatMoney(ticketDetalle.Subtotal ?? ticketDetalle.subtotal ?? 0)}</div>
+            )}
             {Number(ticketDetalle.MontoIva ?? ticketDetalle.monto_iva ?? 0) > 0 && (
               <div>IVA (16%): +{formatMoney(ticketDetalle.MontoIva ?? ticketDetalle.monto_iva)}</div>
             )}

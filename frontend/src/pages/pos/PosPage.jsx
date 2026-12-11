@@ -25,6 +25,31 @@ function resolveImagenUrl(value, variant) {
   return resolveImageUrl(value, { apiBaseUrl: API_URL, variant });
 }
 
+// Clave única por intento de cobro (idempotencia de /postventa).
+function generarClaveIdempotencia() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `venta-${Date.now()}-${Math.random().toString(36).slice(2, 12)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+// Normaliza texto para comparar nombres (minúsculas, sin acentos ni espacios sobrantes).
+function normalizarNombre(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// Nombres (normalizados) que identifican al servicio genérico del "servicio rápido" del POS.
+const NOMBRES_SERVICIO_GENERAL = new Set(["servicio general", "servicio rapido"]);
+
+function esItemServicioGeneral(it) {
+  return Boolean(it) && isServiceFlag(it.EsServicio) && NOMBRES_SERVICIO_GENERAL.has(normalizarNombre(it.Nombre));
+}
+
 function isServiceFlag(value) {
   if (value === true || value === false) return value;
   if (typeof value === "number") return value === 1;
@@ -559,6 +584,10 @@ export default function PosPage() {
 
   // Subtotal editable manualmente
   const [subtotalEditado, setSubtotalEditado] = useState(null);
+  // Motivo opcional del ajuste (diferencia entre el subtotal editado y la suma de líneas)
+  const [motivoAjuste, setMotivoAjuste] = useState("");
+  // Clave de idempotencia del intento de cobro en curso: se reutiliza en reintentos del mismo carrito.
+  const intentoCobroRef = useRef({ firma: null, clave: null });
 
   // Formulario de cobro
   const [metodoPago, setMetodoPago] = useState("Efectivo");
@@ -574,6 +603,7 @@ export default function PosPage() {
   useEffect(() => {
     if (lines.length === 0) {
       setSubtotalEditado(null);
+      setMotivoAjuste("");
     }
   }, [lines.length]);
 
@@ -1058,14 +1088,22 @@ export default function PosPage() {
   };
 
   // Manejo de Servicio General rápido
+  // Se busca en el catálogo cargado un servicio llamado "Servicio General" / "Servicio rápido"
+  // (sin importar mayúsculas ni acentos). No se usa un ID fijo ni se crea nada en la BD.
+  const servicioGeneralItem = useMemo(
+    () => catalogo.articulos.find(esItemServicioGeneral) || null,
+    [catalogo.articulos]
+  );
+
   const handleAddQuickService = () => {
-    const servItem = catalogo.articulos.find((it) => it.IdItem === 681) || {
-      IdItem: 681,
-      Nombre: "Servicio General",
-      PrecioVenta: 0.0,
-      EsServicio: true,
-      AlertaStock: false,
-    };
+    const servItem = servicioGeneralItem;
+    if (!servItem) {
+      setChargeError(
+        'No se encontró el servicio "Servicio General" en el catálogo. Créalo en Artículos (marcado como servicio) para usar el servicio rápido.'
+      );
+      return;
+    }
+    setChargeError("");
     const serviceKey = `SERVICE:${Date.now()}`;
     addItem(servItem, 1, serviceKey);
     setEditingPriceKey(serviceKey);
@@ -1333,6 +1371,9 @@ export default function PosPage() {
     const finalSubtotal = subtotalEfectivo;
     const finalIva = montoIva;
     const totalVenta = totalPagar;
+    const sumaLineas = round2(effectiveLines.reduce((acc, l) => acc + round2(l.cantidad * l.precio), 0));
+    const finalAjuste = round2(finalSubtotal - sumaLineas);
+    const finalMotivoAjuste = finalAjuste !== 0 ? motivoAjuste.trim() : "";
 
     setIsCharging(true);
     try {
@@ -1344,6 +1385,19 @@ export default function PosPage() {
         nota: l.nota || "",
       }));
 
+      // Clave de idempotencia: se reutiliza mientras el carrito y los montos no cambien (reintentos).
+      const firmaCobro = JSON.stringify([
+        carritoPayload.map((l) => [l.id, l.cantidad, l.precio, l.nota]),
+        finalSubtotal,
+        totalVenta,
+        metodoPago,
+        Boolean(requiereFactura),
+      ]);
+      if (intentoCobroRef.current.firma !== firmaCobro) {
+        intentoCobroRef.current = { firma: firmaCobro, clave: generarClaveIdempotencia() };
+      }
+      const claveIdempotencia = intentoCobroRef.current.clave;
+
       const resVenta = await ventasService.crearVenta({
         datosVenta: {
           idUsuario: user.IdUsuario,
@@ -1354,9 +1408,14 @@ export default function PosPage() {
           montoIva: finalIva,
           total: totalVenta,
           requiereFactura: Boolean(requiereFactura),
+          motivoAjuste: finalMotivoAjuste,
+          claveIdempotencia,
         },
         carrito: carritoPayload,
       });
+
+      // Cobro exitoso: el siguiente cobro usará una clave nueva.
+      intentoCobroRef.current = { firma: null, clave: null };
 
       const idVenta =
         typeof resVenta === "object" && resVenta !== null
@@ -1426,6 +1485,7 @@ export default function PosPage() {
 
       clear();
       setSubtotalEditado(null);
+      setMotivoAjuste("");
       setNombreCliente("");
       setNotas("");
       setRequiereFactura(false);
@@ -1434,6 +1494,9 @@ export default function PosPage() {
       setSuccessModal({
         idVenta,
         subtotal: finalSubtotal,
+        sumaLineas,
+        ajuste: finalAjuste,
+        motivoAjuste: finalMotivoAjuste,
         iva: finalIva,
         requiereFactura: Boolean(requiereFactura),
         total: totalVenta,
@@ -2693,7 +2756,7 @@ export default function PosPage() {
 
                   {/* Cuadrícula de Servicios Registrados en la Base de Datos */}
                   {(() => {
-                    const serviciosRegistrados = articulosEnMacroActiva.filter((it) => it.IdItem !== 681);
+                    const serviciosRegistrados = articulosEnMacroActiva.filter((it) => !esItemServicioGeneral(it));
 
                     return (
                       <div className="flex flex-col gap-2">
@@ -2765,7 +2828,7 @@ export default function PosPage() {
             <div className="flex max-h-[360px] flex-col gap-2.5 overflow-y-auto pr-1">
               {lines.filter((l) => !l.refaccionDeKey).map((line) => {
                 const isEditingThisPrice = editingPriceKey === line.key;
-                const isServiceLine = line.esServicio || line.id === 681 || line.key?.startsWith("SERVICE:");
+                const isServiceLine = line.esServicio || line.key?.startsWith("SERVICE:");
                 const linkedParts = lines.filter((l) => l.refaccionDeKey === line.key);
 
                 return (
@@ -3022,6 +3085,27 @@ export default function PosPage() {
               </div>
             </div>
 
+            {/* Ajuste explícito (subtotal editado vs. suma de líneas) */}
+            {subtotalEditado !== null && subtotalEditado !== "" && round2(subtotalEfectivo - subtotalCalculado) !== 0 && (
+              <div className="flex flex-col gap-1.5 text-xs text-slate-600">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-slate-600">Ajuste (vs. {formatMoney(subtotalCalculado)}):</span>
+                  <span className={`font-black ${subtotalEfectivo - subtotalCalculado < 0 ? "text-rose-600" : "text-emerald-600"}`}>
+                    {subtotalEfectivo - subtotalCalculado > 0 ? "+" : "-"}
+                    {formatMoney(Math.abs(round2(subtotalEfectivo - subtotalCalculado)))}
+                  </span>
+                </div>
+                <input
+                  type="text"
+                  value={motivoAjuste}
+                  onChange={(e) => setMotivoAjuste(e.target.value)}
+                  maxLength={120}
+                  placeholder="Motivo del ajuste (opcional)"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1 text-[11px] text-slate-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-400 focus:outline-none"
+                />
+              </div>
+            )}
+
             {/* IVA si está activo */}
             {requiereFactura && (
               <div className="flex items-center justify-between text-xs text-slate-600">
@@ -3267,10 +3351,25 @@ export default function PosPage() {
                 <span>Método:</span>
                 <strong className="text-slate-800">{successModal.metodoPago}</strong>
               </div>
-              <div className="flex items-center justify-between text-xs text-slate-600">
-                <span>Subtotal:</span>
-                <strong className="text-slate-800">{formatMoney(successModal.subtotal ?? successModal.total)}</strong>
-              </div>
+              {successModal.ajuste ? (
+                <>
+                  <div className="flex items-center justify-between text-xs text-slate-600">
+                    <span>Subtotal de líneas:</span>
+                    <strong className="text-slate-800">{formatMoney(successModal.sumaLineas)}</strong>
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-slate-600">
+                    <span>Ajuste{successModal.motivoAjuste ? ` (${successModal.motivoAjuste})` : ""}:</span>
+                    <strong className="text-slate-800">
+                      {successModal.ajuste > 0 ? "+" : "-"}{formatMoney(Math.abs(successModal.ajuste))}
+                    </strong>
+                  </div>
+                </>
+              ) : (
+                <div className="flex items-center justify-between text-xs text-slate-600">
+                  <span>Subtotal:</span>
+                  <strong className="text-slate-800">{formatMoney(successModal.subtotal ?? successModal.total)}</strong>
+                </div>
+              )}
               {successModal.requiereFactura && (
                 <div className="flex items-center justify-between text-xs text-slate-600">
                   <span>IVA (16%):</span>
@@ -3391,7 +3490,17 @@ export default function PosPage() {
           <div style={{ borderTop: "1px dashed #000", margin: "4px 0" }} />
 
           <div style={{ fontSize: "10px", textAlign: "right", lineHeight: "1.4" }}>
-            <div>Subtotal: {formatMoney(successModal.subtotal ?? successModal.total)}</div>
+            {successModal.ajuste ? (
+              <>
+                <div>Subtotal de líneas: {formatMoney(successModal.sumaLineas)}</div>
+                <div>
+                  Ajuste{successModal.motivoAjuste ? ` (${successModal.motivoAjuste})` : ""}:{" "}
+                  {successModal.ajuste > 0 ? "+" : "-"}{formatMoney(Math.abs(successModal.ajuste))}
+                </div>
+              </>
+            ) : (
+              <div>Subtotal: {formatMoney(successModal.subtotal ?? successModal.total)}</div>
+            )}
             {successModal.requiereFactura && (
               <div>IVA (16%): +{formatMoney(successModal.iva || round2(successModal.total - (successModal.subtotal ?? successModal.total)))}</div>
             )}

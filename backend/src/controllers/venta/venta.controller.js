@@ -103,6 +103,8 @@ class VentaController {
 				notas: body.notas,
 				subtotal: body.subtotal,
 				montoIva: body.montoIva,
+				motivoAjuste: body.motivoAjuste,
+				claveIdempotencia: body.claveIdempotencia,
 				requiereFactura
 			};
 
@@ -120,11 +122,15 @@ class VentaController {
 				return res.status(400).json({ error: "Faltan campos obligatorios: idUsuario, total, metodoPago." });
 			}
 
-			const idVenta = await VentaService.crearVenta(datosVenta, carrito);
+			const { idVenta, duplicada } = await VentaService.crearVenta(datosVenta, carrito);
+			if (duplicada) {
+				return res.status(200).json({ message: "La venta ya estaba registrada (reintento).", idVenta, duplicada: true });
+			}
 			return res.status(201).json({ message: "Venta creada exitosamente", idVenta });
 		} catch (err) {
 			// 400 para reglas de negocio/validación; 500 para fallos internos de base de datos / transacciones
 			const isClientError =
+				err.status === 400 ||
 				err.message?.includes("obligatorio") ||
 				err.message?.includes("no encontrado") ||
 				err.message?.includes("Caja cerrada");
