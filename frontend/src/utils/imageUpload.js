@@ -117,3 +117,32 @@ export async function optimizeImageForUpload(
     optimizedSize: optimizedFile.size,
   };
 }
+
+const TIPOS_ACEPTADOS_SERVIDOR = /^image\/(jpeg|jpg|pjpeg|png|x-png|webp)$/;
+
+/**
+ * Prepara una imagen para subirla al servidor:
+ * - Reduce fotos grandes (cámaras de celular) para que suban rápido y no pasen de 10 MB.
+ * - Convierte formatos que el servidor no acepta (HEIC, AVIF, GIF...) cuando el navegador puede leerlos.
+ * Si el formato no se puede leer ni convertir, lanza un error con un mensaje legible.
+ */
+export async function prepararImagenParaSubir(file) {
+  const type = String(file?.type || "").toLowerCase();
+  const aceptado = TIPOS_ACEPTADOS_SERVIDOR.test(type);
+  try {
+    const result = await optimizeImageForUpload(file, {
+      // Si el formato no es aceptado, forzamos la conversión aunque no ahorre tamaño.
+      minSavingsBytes: aceptado ? 24 * 1024 : Number.NEGATIVE_INFINITY,
+    });
+    if (result.changed) return result.file;
+  } catch (err) {
+    if (aceptado) return file;
+    console.warn("No se pudo convertir la imagen:", err);
+  }
+  if (!aceptado) {
+    throw new Error(
+      "Este formato de imagen no se puede usar (por ejemplo HEIC de iPhone). Usa una foto JPG o PNG, o toma una captura de pantalla de la imagen."
+    );
+  }
+  return file;
+}

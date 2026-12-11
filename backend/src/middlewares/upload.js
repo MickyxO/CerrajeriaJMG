@@ -60,9 +60,12 @@ const itemStorage = makeDiskStorage(ITEMS_UPLOAD_DIR);
 const categoryStorage = makeDiskStorage(CATEGORIES_UPLOAD_DIR);
 
 const fileFilter = (req, file, cb) => {
-  const allowed = ["image/jpeg", "image/png", "image/webp"];
-  if (!allowed.includes(file.mimetype)) {
-    return cb(new Error("Formato no permitido. Usa JPG, PNG o WEBP."), false);
+  // image/pjpeg, image/jpg e image/x-png los envían algunos navegadores/Windows antiguos para JPG/PNG.
+  const allowed = ["image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/x-png", "image/webp"];
+  if (!allowed.includes(String(file.mimetype || "").toLowerCase())) {
+    const err = new Error("Formato no permitido. Usa JPG, PNG o WEBP.");
+    err.status = 400;
+    return cb(err, false);
   }
   cb(null, true);
 };

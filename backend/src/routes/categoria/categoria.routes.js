@@ -137,6 +137,39 @@ router.put("/putcategoriaimagen/:id", requireAuth, uploadCategoryImage.single("i
 	CategoriaController.uploadImagen
 );
 
+/**
+ * @swagger
+ * /putcategoriaimagenurl/{id}:
+ *   put:
+ *     tags:
+ *       - Categoria
+ *     summary: Descargar una imagen desde una URL y asignarla a una categoría
+ *     description: El servidor descarga la imagen (JPG, PNG o WEBP, máx. 10 MB) y la guarda localmente.
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               url:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Imagen actualizada correctamente
+ *       400:
+ *         description: URL inválida o el recurso no es una imagen permitida
+ *       404:
+ *         description: Categoría no encontrada
+ */
+router.put("/putcategoriaimagenurl/:id", requireAuth, CategoriaController.uploadImagenDesdeUrl);
+
 router.delete("/deletecategoriaimagen/:id", requireAuth, CategoriaController.deleteImagen);
 
 /**

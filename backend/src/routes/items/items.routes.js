@@ -381,6 +381,40 @@ router.put("/putitemimagen/:id", requireAuth, uploadItemImage.single("imagen"),
 	ItemsController.uploadImagen
 );
 
+/**
+ * @swagger
+ * /putitemimagenurl/{id}:
+ *   put:
+ *     tags:
+ *       - Items
+ *     summary: Descargar una imagen desde una URL y asignarla a un item
+ *     description: El servidor descarga la imagen (JPG, PNG o WEBP, máx. 10 MB) y la guarda localmente, para que siga visible sin internet.
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               url:
+ *                 type: string
+ *                 example: "https://ejemplo.com/llave.jpg"
+ *     responses:
+ *       200:
+ *         description: Imagen actualizada correctamente
+ *       400:
+ *         description: URL inválida o el recurso no es una imagen permitida
+ *       404:
+ *         description: Item no encontrado
+ */
+router.put("/putitemimagenurl/:id", requireAuth, ItemsController.uploadImagenDesdeUrl);
+
 
 
 /**

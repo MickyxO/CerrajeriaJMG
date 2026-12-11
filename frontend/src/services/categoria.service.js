@@ -1,4 +1,5 @@
 import { apiRequest } from "./api";
+import { prepararImagenParaSubir } from "../utils/imageUpload";
 
 export const categoriaService = {
   /** Backend: GET /getcategorias */
@@ -29,9 +30,9 @@ export const categoriaService = {
   },
 
   /** Backend: PUT /putcategoriaimagen/:id */
-  subirImagen(id, file) {
+  async subirImagen(id, file) {
     const formData = new FormData();
-    formData.append("imagen", file);
+    formData.append("imagen", await prepararImagenParaSubir(file));
     return apiRequest(`/putcategoriaimagen/${id}`, {
       method: "PUT",
       body: formData,

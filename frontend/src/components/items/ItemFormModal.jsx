@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { itemsService } from "../../services/items.service";
 import { inventarioService } from "../../services/inventario.service";
 import CreatableCombobox from "./CreatableCombobox";
@@ -38,6 +38,9 @@ export default function ItemFormModal({
 }) {
   // Pestañas / Modos: AUTOMOTRIZ | RESIDENCIAL | SERVICIO
   const [activeTab, setActiveTab] = useState("AUTOMOTRIZ");
+
+  // Si el producto ya se creó pero falló la imagen, el reintento debe actualizar (no crear de nuevo).
+  const createdItemIdRef = useRef(null);
 
   // Modo edición manual del nombre canónico
   const [isManualNameEdit, setIsManualNameEdit] = useState(false);
@@ -233,6 +236,7 @@ export default function ItemFormModal({
   // Inicializar o resetear formulario al abrir modal
   useEffect(() => {
     if (!isOpen) return;
+    createdItemIdRef.current = null;
 
     if (initialItem) {
       // Modo Edición
@@ -433,7 +437,7 @@ export default function ItemFormModal({
       }
 
       let savedItem = null;
-      const itemId = initialItem?.IdItem || initialItem?.id_item;
+      const itemId = initialItem?.IdItem || initialItem?.id_item || createdItemIdRef.current;
 
       if (itemId) {
         savedItem = await itemsService.actualizarItem(itemId, payload);
@@ -442,6 +446,7 @@ export default function ItemFormModal({
       }
 
       const targetId = savedItem?.IdItem ?? savedItem?.insertId ?? savedItem?.id_item ?? itemId;
+      if (!itemId && targetId) createdItemIdRef.current = targetId;
 
       // Gestión de imagen física o remota
       if (targetId && eliminarFoto && !uploadFile && !remoteImageUrl.trim()) {
@@ -452,10 +457,17 @@ export default function ItemFormModal({
         }
       }
 
-      if (targetId && uploadFile) {
-        await itemsService.subirImagen(targetId, uploadFile);
-      } else if (targetId && remoteImageUrl.trim()) {
-        await itemsService.subirImagenDesdeUrl(targetId, remoteImageUrl.trim());
+      try {
+        if (targetId && uploadFile) {
+          await itemsService.subirImagen(targetId, uploadFile);
+        } else if (targetId && remoteImageUrl.trim()) {
+          await itemsService.subirImagenDesdeUrl(targetId, remoteImageUrl.trim());
+        }
+      } catch (imgErr) {
+        // El producto ya quedó guardado: refrescamos la lista y dejamos el modal abierto para reintentar la imagen.
+        if (onSaveSuccess) await onSaveSuccess();
+        setFormError(`El producto se guardó, pero la imagen no: ${imgErr?.message || "error desconocido"}`);
+        return;
       }
 
       if (onSaveSuccess) await onSaveSuccess();

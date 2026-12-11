@@ -2,6 +2,7 @@ const CategoriaService = require("../../services/categoria/categoria.service");
 const path = require("path");
 const fs = require("fs");
 const { CATEGORIES_UPLOAD_DIR } = require("../../middlewares/upload");
+const { descargarImagen } = require("../../services/imagenes/descargarImagen");
 
 async function safeUnlink(absPath) {
     try {
@@ -95,6 +96,25 @@ class CategoriaController {
             return res.status(200).json({ message: "Imagen de categoría actualizada correctamente", result });
         } catch (err) {
             return res.status(400).json({ error: err.message });
+        }
+    }
+
+    async uploadImagenDesdeUrl(req, res) {
+        try {
+            const id = Number(req.params.id);
+            if (!Number.isInteger(id) || id <= 0) {
+                return res.status(400).json({ error: "ID inválido." });
+            }
+            const categoria = await CategoriaService.getCategoriaById(id);
+            if (!categoria) {
+                return res.status(404).json({ error: "Categoría no encontrada." });
+            }
+
+            const filename = await descargarImagen(req.body?.url, CATEGORIES_UPLOAD_DIR);
+            const result = await CategoriaService.setImagenUrl(id, `/uploads/categorias/${filename}`);
+            return res.status(200).json({ message: "Imagen de categoría actualizada correctamente", result });
+        } catch (err) {
+            return res.status(err.status || 500).json({ error: err.message });
         }
     }
 

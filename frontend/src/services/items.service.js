@@ -1,4 +1,5 @@
 import { apiRequest } from "./api";
+import { prepararImagenParaSubir } from "../utils/imageUpload";
 
 export const itemsService = {
   /** Backend: GET /getitems */
@@ -77,9 +78,9 @@ export const itemsService = {
   },
 
   /** Backend: PUT /putitemimagen/:id (multipart/form-data) */
-  subirImagen(id, file) {
+  async subirImagen(id, file) {
     const form = new FormData();
-    form.append("imagen", file);
+    form.append("imagen", await prepararImagenParaSubir(file));
     return apiRequest(`/putitemimagen/${id}`, { method: "PUT", body: form });
   },
 

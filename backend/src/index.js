@@ -7,6 +7,7 @@ const swaggerUi = require("swagger-ui-express");
 
 const SwaggerSpeci = require("./swagger/swaggerspecification");
 const { BASE_UPLOAD_DIR } = require("./middlewares/upload");
+const { notFoundHandler, errorHandler } = require("./middlewares/errorHandler");
 
 const categoriaRoutes = require("./routes/categoria/categoria.routes");
 const itemsRoutes = require("./routes/items/items.routes");
@@ -76,6 +77,10 @@ app.use((req, res, next) => {
   }
   return next();
 });
+
+// 404 y errores siempre en JSON (p. ej. errores de multer al subir imágenes)
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 const PORT = process.env.PORT || 3000;
 

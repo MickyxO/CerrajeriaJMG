@@ -2,6 +2,7 @@ const ItemsService = require("../../services/items/items.service");
 const path = require("path");
 const fs = require("fs");
 const { ITEMS_UPLOAD_DIR } = require("../../middlewares/upload");
+const { descargarImagen } = require("../../services/imagenes/descargarImagen");
 
 function parseBool(value) {
     if (value === true || value === false) return value;
@@ -208,6 +209,28 @@ class ItemsController {
             res.status(200).json({ message: "Imagen actualizada correctamente", result });
         } catch (err) {
             res.status(400).json({ error: err.message });
+        }
+    }
+
+    async uploadImagenDesdeUrl(req, res) {
+        try {
+            const id = Number(req.params.id);
+            if (!Number.isInteger(id) || id <= 0) {
+                return res.status(400).json({ error: "ID inválido." });
+            }
+            const oldItem = await ItemsService.getItemById(id, { incluyeInactivos: true });
+            if (!oldItem) {
+                return res.status(404).json({ error: "Item no encontrado." });
+            }
+
+            const filename = await descargarImagen(req.body?.url, ITEMS_UPLOAD_DIR);
+            if (oldItem.ImagenUrl) {
+                await removeLocalImageFile(oldItem.ImagenUrl);
+            }
+            const result = await ItemsService.setImagenUrl(id, `/uploads/items/${filename}`);
+            return res.status(200).json({ message: "Imagen actualizada correctamente", result });
+        } catch (err) {
+            return res.status(err.status || 500).json({ error: err.message });
         }
     }
 
