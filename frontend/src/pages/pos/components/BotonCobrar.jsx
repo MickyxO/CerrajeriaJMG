@@ -1,0 +1,21 @@
+import { formatMoney } from "../utils/formato";
+
+export default function BotonCobrar({ handleCobrar, isCharging, lines, totalPagar }) {
+  return (
+    <button
+      type="button"
+      onClick={handleCobrar}
+      disabled={isCharging || lines.length === 0 || totalPagar <= 0}
+      className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-700 via-indigo-600 to-blue-800 text-base font-black uppercase tracking-wider text-white shadow-lg shadow-blue-600/30 transition-all hover:brightness-110 active:scale-98 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+    >
+      {isCharging ? (
+        <div className="flex items-center gap-2">
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+          <span>Procesando...</span>
+        </div>
+      ) : (
+        <span>COBRAR {formatMoney(totalPagar)}</span>
+      )}
+    </button>
+  );
+}
