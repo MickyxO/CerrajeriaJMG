@@ -79,14 +79,29 @@ if (sessionTimeZone && typeof pool.on === 'function') {
 }
 
 async function ensureDatabaseSchema(client) {
-  try {
-    await client.query(`
-      ALTER TABLE items ADD COLUMN IF NOT EXISTS id_item_refaccion INT REFERENCES items(id_item) ON DELETE SET NULL;
-      ALTER TABLE items ADD COLUMN IF NOT EXISTS cantidad_refaccion INT DEFAULT 1;
-      ALTER TABLE categorias ADD COLUMN IF NOT EXISTS imagen_url TEXT;
-    `);
-  } catch (err) {
-    console.warn('⚠️ Nota sobre verificación de esquema inicial:', err.message);
+  // Cada sentencia se ejecuta por separado: si una falla no se revierten las demás.
+  const sentencias = [
+    "ALTER TABLE items ADD COLUMN IF NOT EXISTS id_item_refaccion INT REFERENCES items(id_item) ON DELETE SET NULL",
+    "ALTER TABLE items ADD COLUMN IF NOT EXISTS cantidad_refaccion INT DEFAULT 1",
+    "ALTER TABLE categorias ADD COLUMN IF NOT EXISTS imagen_url TEXT",
+    "ALTER TABLE ventas ADD COLUMN IF NOT EXISTS fecha_anulacion TIMESTAMP",
+    "ALTER TABLE ventas ADD COLUMN IF NOT EXISTS id_usuario_anulacion INT",
+    "ALTER TABLE ventas ADD COLUMN IF NOT EXISTS motivo_anulacion TEXT",
+    // TRUE cuando la anulación se hizo con devolución en la caja de hoy (venta de un corte ya cerrado).
+    "ALTER TABLE ventas ADD COLUMN IF NOT EXISTS anulada_con_devolucion BOOLEAN NOT NULL DEFAULT FALSE",
+    "ALTER TABLE movimientos_caja ADD COLUMN IF NOT EXISTS id_venta INT",
+    "ALTER TABLE movimientos_caja ALTER COLUMN id_caja DROP NOT NULL",
+    // Las devoluciones de ventas usan tipo_movimiento = 'DEVOLUCION'. Si una instalación tuviera el CHECK
+    // por defecto sobre tipo_movimiento, se retira para admitir el valor nuevo (no hace nada si no existe).
+    "ALTER TABLE movimientos_caja DROP CONSTRAINT IF EXISTS movimientos_caja_tipo_movimiento_check",
+  ];
+
+  for (const sentencia of sentencias) {
+    try {
+      await client.query(sentencia);
+    } catch (err) {
+      console.warn(`⚠️ Falló la verificación de esquema (${sentencia}):`, err.message);
+    }
   }
 }
 

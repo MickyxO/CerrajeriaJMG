@@ -4,6 +4,7 @@ import { cajaService } from "../../services/caja.service";
 import { ventasService } from "../../services/ventas.service";
 import { useAuth } from "../../hooks/useAuth";
 import Select from "../../components/common/Select";
+import { motivoAnulacionValido, textoAnulacion } from "../../utils/anulacion";
 
 const money = new Intl.NumberFormat("es-MX", {
   style: "currency",
@@ -398,7 +399,7 @@ export default function CajaPage() {
     setIsAccionando(true);
     setAccionError(null);
     try {
-      await ventasService.anularVenta(ventaAccion.id, { idUsuario: userId, motivo: motivoAccion.trim() || undefined });
+      await ventasService.anularVenta(ventaAccion.id, { idUsuario: userId, motivo: motivoAccion.trim() });
       await refresh();
       setVentaAccion(null);
       setMotivoAccion("");
@@ -1081,6 +1082,7 @@ export default function CajaPage() {
                   const isVenta =
                     m?.origen === "VENTA" ||
                     (!m?.origen && isEntrada && !String(m?.concepto || "").toLowerCase().includes("préstamo"));
+                  const isDevolucionVenta = m?.tipo === "DEVOLUCION";
                   const isPrestamoEntrada = isEntrada && !isVenta;
                   const isDevolucionCambio =
                     !isEntrada && String(m?.concepto || "").toLowerCase().includes("devolución préstamo");
@@ -1095,6 +1097,8 @@ export default function CajaPage() {
                           className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-black ${
                             isVenta
                               ? "border border-emerald-200 bg-emerald-100/90 text-emerald-900"
+                              : isDevolucionVenta
+                              ? "border border-blue-200 bg-blue-100 text-blue-900"
                               : isPrestamoEntrada
                               ? "border border-indigo-200 bg-indigo-100 text-indigo-900"
                               : isDevolucionCambio
@@ -1103,11 +1107,13 @@ export default function CajaPage() {
                           }`}
                         >
                           <span>
-                            {isVenta ? "↓" : isPrestamoEntrada ? "🪙" : isDevolucionCambio ? "🤝" : "↑"}
+                            {isVenta ? "↓" : isDevolucionVenta ? "↩" : isPrestamoEntrada ? "🪙" : isDevolucionCambio ? "🤝" : "↑"}
                           </span>
                           <span>
                             {isVenta
                               ? "VENTA"
+                              : isDevolucionVenta
+                              ? "DEV. VENTA"
                               : isPrestamoEntrada
                               ? "PRÉSTAMO CAMBIO"
                               : isDevolucionCambio
@@ -1136,6 +1142,8 @@ export default function CajaPage() {
                                   : "text-emerald-700"
                                 : isDevolucionCambio
                                 ? "text-amber-700"
+                                : isDevolucionVenta
+                                ? "text-blue-700"
                                 : "text-rose-700"
                             }`}
                           >
@@ -1171,6 +1179,10 @@ export default function CajaPage() {
                                 Anular
                               </button>
                             </>
+                          ) : isDevolucionVenta ? (
+                            <span className="text-[11px] text-slate-400 italic px-1">
+                              No es gasto
+                            </span>
                           ) : isPrestamoEntrada ? (
                             <span className="text-[11px] text-slate-400 italic px-1">
                               Sin impacto en ventas
@@ -1665,12 +1677,12 @@ export default function CajaPage() {
               ¿Anular Venta #{ventaAccion.id}?
             </h3>
             <p className="mt-1 text-xs text-slate-500">
-              Esto devolverá las piezas al inventario y restará el importe en efectivo de la caja.
+              {textoAnulacion({ diaAnterior: false, esEfectivo: true })}
             </p>
 
             <div className="my-4">
               <label className="flex flex-col gap-1 text-xs font-bold text-slate-700">
-                <span>Motivo de anulación (opcional):</span>
+                <span>Motivo de anulación (obligatorio):</span>
                 <input
                   type="text"
                   className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
@@ -1700,7 +1712,7 @@ export default function CajaPage() {
               <button
                 type="button"
                 onClick={doAnularVenta}
-                disabled={isAccionando}
+                disabled={isAccionando || !motivoAnulacionValido(motivoAccion)}
                 className="rounded-xl bg-rose-600 px-5 py-2 text-xs font-black text-white hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
               >
                 {isAccionando ? "Anulando…" : "Anular Venta"}

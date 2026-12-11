@@ -3,6 +3,15 @@ import { createPortal } from "react-dom";
 import { useNavigate, useParams } from "react-router-dom";
 import { ventasService } from "../../services/ventas.service";
 import { useAuth } from "../../hooks/useAuth";
+import { Ban, AlertTriangle } from "lucide-react";
+import {
+  MENSAJE_SOLO_ADMIN,
+  esUsuarioAdmin,
+  esVentaDiaAnterior,
+  formatoFechaAnulacion,
+  motivoAnulacionValido,
+  textoAnulacion,
+} from "../../utils/anulacion";
 
 function formatDateTime(value) {
   if (!value) return "-";
@@ -40,6 +49,8 @@ function normalizeVentaDetalle(row) {
     Notas: row?.Notas ?? row?.notas ?? "",
     Vendedor: row?.Vendedor ?? row?.vendedor ?? "-",
     Estado: row?.Estado ?? row?.estado ?? "COMPLETADA",
+    FechaAnulacion: row?.FechaAnulacion ?? row?.fecha_anulacion ?? null,
+    MotivoAnulacion: row?.MotivoAnulacion ?? row?.motivo_anulacion ?? null,
     Items: Array.isArray(row?.Items ?? row?.items) ? (row?.Items ?? row?.items) : [],
   };
 }
@@ -98,6 +109,12 @@ export default function VentaDetallePage() {
     );
   }, [venta]);
 
+  const diaAnterior = useMemo(() => esVentaDiaAnterior(venta?.FechaVenta), [venta]);
+  const esEfectivo = String(venta?.MetodoPago ?? "").toLowerCase() === "efectivo";
+  // Si el rol viene en la sesión y no es admin, se avisa de antemano; si no viene, decide el backend (403).
+  const anulacionBloqueada = diaAnterior && Boolean(user?.rol) && !esUsuarioAdmin(user);
+  const fechaAnulacionTxt = formatoFechaAnulacion(venta?.FechaAnulacion);
+
   const handlePrintTicket = useCallback(() => {
     document.body.classList.add("printing-pos-ticket");
     window.print();
@@ -113,7 +130,7 @@ export default function VentaDetallePage() {
     try {
       await ventasService.anularVenta(venta.IdVenta, {
         idUsuario: user?.IdUsuario ?? user?.id_usuario,
-        motivo: motivoAnular.trim() || undefined,
+        motivo: motivoAnular.trim(),
       });
       await loadTicket();
       setShowAnular(false);
@@ -204,13 +221,19 @@ export default function VentaDetallePage() {
             <span>Anular Ticket #{id} con Reversión</span>
           </div>
           <p className="text-xs text-rose-700 font-medium max-w-xl">
-            Esta acción reintegrará automáticamente los productos vendidos al inventario físico y, si fue pagado en efectivo, ajustará el saldo de la caja.
+            {textoAnulacion({ diaAnterior, esEfectivo })}
           </p>
+          {anulacionBloqueada && (
+            <div className="flex items-center gap-2 max-w-xl p-3 bg-amber-50 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>{MENSAJE_SOLO_ADMIN}</span>
+            </div>
+          )}
           <input
             type="text"
             value={motivoAnular}
             onChange={(e) => setMotivoAnular(e.target.value)}
-            placeholder="Motivo de la anulación (ej. Error de cobro, devolución de cliente)..."
+            placeholder="Motivo de la anulación (obligatorio, mínimo 3 caracteres)..."
             className="w-full max-w-xl px-4 py-2.5 bg-white rounded-2xl border border-rose-300 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500"
             disabled={isAnulando}
           />
@@ -231,8 +254,8 @@ export default function VentaDetallePage() {
             <button
               type="button"
               onClick={handleAnular}
-              disabled={isAnulando}
-              className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-2xl text-xs font-black shadow-md shadow-rose-200"
+              disabled={isAnulando || anulacionBloqueada || !motivoAnulacionValido(motivoAnular)}
+              className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-2xl text-xs font-black shadow-md shadow-rose-200 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isAnulando ? "Anulando..." : "Confirmar Anulación Definitiva"}
             </button>
@@ -334,6 +357,21 @@ export default function VentaDetallePage() {
                   <span className="text-indigo-600">{formatMoney(venta.Total)}</span>
                 </div>
               </div>
+
+              {isAnulada && (fechaAnulacionTxt || venta.MotivoAnulacion) && (
+                <div className="pt-3 border-t border-slate-100 space-y-1">
+                  <span className="flex items-center gap-1 text-xs font-black text-rose-600 uppercase">
+                    <Ban className="h-3.5 w-3.5" />
+                    Anulación
+                  </span>
+                  {fechaAnulacionTxt && (
+                    <p className="text-xs text-slate-600 font-medium">Fecha: {fechaAnulacionTxt}</p>
+                  )}
+                  {venta.MotivoAnulacion && (
+                    <p className="text-xs text-slate-600 font-medium">Motivo: {venta.MotivoAnulacion}</p>
+                  )}
+                </div>
+              )}
 
               {venta.Notas && (
                 <div className="pt-3 border-t border-slate-100">

@@ -9,8 +9,17 @@ class VentaService {
     _isAnuladaVentaRow(row) {
         const estado = (row?.estado ?? "").toString().toUpperCase();
         if (estado === "ANULADA") return true;
+        // Anulaciones nuevas: siempre traen fecha_anulacion y conservan el total original.
+        if (row?.fecha_anulacion) return true;
+        // Legado: nota [ANULADA] o total en 0 (las anulaciones antiguas ponían los montos en 0).
         const notas = (row?.notas ?? "").toString();
         return notas.includes("[ANULADA]") || Number(row?.total ?? 0) === 0;
+    }
+
+    _errorHttp(status, mensaje) {
+        const err = new Error(mensaje);
+        err.status = status;
+        return err;
     }
 
     // =========================================================================
@@ -27,7 +36,10 @@ class VentaService {
             row.notas,
             row.subtotal,
             row.monto_iva,
-            row.estado ?? 'COMPLETADA'
+            row.estado ?? 'COMPLETADA',
+            row.fecha_anulacion ?? null,
+            row.motivo_anulacion ?? null,
+            row.id_usuario_anulacion ?? null
         );
     }
 
@@ -194,6 +206,7 @@ class VentaService {
                 SELECT v.id_venta, v.fecha_venta, v.nombre_cliente, 
                        v.subtotal, v.monto_iva, v.total, 
                        v.metodo_pago, v.notas, v.estado,
+                       v.fecha_anulacion, v.motivo_anulacion,
                        u.nombre_completo as vendedor,
                        COALESCE(
                            NULLIF(
@@ -291,6 +304,8 @@ class VentaService {
                     v.metodo_pago,
                     v.notas,
                     v.estado,
+                    v.fecha_anulacion,
+                    v.motivo_anulacion,
                     u.nombre_completo as vendedor,
                     COALESCE(
                         json_agg(
@@ -363,11 +378,24 @@ class VentaService {
     }
 
     // =========================================================================
-    // 6. ANULAR VENTA (Revertir inventario + caja, sin borrar histórico)
+    // 6. ANULAR VENTA
+    //    - Siempre regresa el stock HOY (con kardex).
+    //    - Un corte de caja cerrado no se modifica. Hay dos rutas:
+    //      a) SIN devolución: la venta pertenece al periodo de la caja ABIERTA actual. No se registra
+    //         movimiento de caja; la venta sale de las ventas y el efectivo calculado baja una sola vez.
+    //      b) CON devolución: la venta es de un corte ya cerrado (día anterior, o su caja ya cerró, o no
+    //         hay caja abierta). Solo administrador; se registra hoy un movimiento DEVOLUCION y la venta
+    //         queda con anulada_con_devolucion = TRUE (sigue contando en su día).
+    //    Los montos de la venta NO se ponen en 0; se guarda fecha/usuario/motivo de anulación.
     // =========================================================================
-    async anularVenta(idVenta, { idUsuario, motivo } = {}) {
+    async anularVenta(idVenta, { idUsuario, motivo, esAdmin = false } = {}) {
         const id = Number(idVenta);
-        if (!Number.isFinite(id) || id <= 0) throw new Error("ID de venta inválido.");
+        if (!Number.isFinite(id) || id <= 0) throw this._errorHttp(400, "ID de venta inválido.");
+
+        const motivoTxt = (motivo ?? '').toString().trim();
+        if (motivoTxt.length < 3) {
+            throw this._errorHttp(400, "El motivo de la anulación es obligatorio (mínimo 3 caracteres).");
+        }
 
         const client = await pool.connect();
 
@@ -375,38 +403,43 @@ class VentaService {
             await client.query('BEGIN');
 
             const resVenta = await client.query(
-                "SELECT id_venta, fecha_venta, total, subtotal, monto_iva, metodo_pago, notas, estado FROM ventas WHERE id_venta = $1 FOR UPDATE",
+                "SELECT id_venta, fecha_venta, total, subtotal, monto_iva, metodo_pago, notas, estado, fecha_anulacion FROM ventas WHERE id_venta = $1 FOR UPDATE",
                 [id]
             );
-            if (resVenta.rows.length === 0) throw new Error("Venta no encontrada.");
+            if (resVenta.rows.length === 0) throw this._errorHttp(404, "Venta no encontrada.");
 
             const venta = resVenta.rows[0];
             if (this._isAnuladaVentaRow(venta)) {
-                throw new Error("La venta ya se encuentra anulada.");
+                throw this._errorHttp(400, "La venta ya se encuentra anulada.");
             }
 
-            // Regla práctica: solo anular ventas del día.
-            const resDia = await client.query(
-                "SELECT DATE(timezone($2, $1::timestamp AT TIME ZONE 'UTC')) = timezone($2, now())::date as es_hoy",
-                [venta.fecha_venta, BUSINESS_TZ]
+            // Caja abierta actual y si la venta cae dentro de su periodo (fecha_venta >= hora_apertura,
+            // mismo criterio que calcularEfectivoEnCaja).
+            const resCaja = await client.query(
+                `SELECT c.id_caja, (v.fecha_venta >= c.hora_apertura) AS en_periodo
+                 FROM caja c, ventas v
+                 WHERE v.id_venta = $1 AND c.estado = 'ABIERTA'
+                 ORDER BY c.fecha_apertura DESC, c.hora_apertura DESC
+                 LIMIT 1
+                 FOR UPDATE OF c`,
+                [id]
             );
-            if (!resDia.rows[0]?.es_hoy) {
-                throw new Error("Solo se pueden anular ventas del día.");
+            const cajaAbierta = resCaja.rows[0] ?? null;
+            const sinDevolucion = Boolean(cajaAbierta && cajaAbierta.en_periodo);
+            const conDevolucion = !sinDevolucion;
+
+            if (conDevolucion && !esAdmin) {
+                throw this._errorHttp(403, "Solo un administrador puede anular ventas de días anteriores o de un corte de caja ya cerrado.");
             }
 
             const total = Number(venta.total ?? 0);
             const metodoPago = (venta.metodo_pago ?? '').toString();
+            const esEfectivo = metodoPago === 'Efectivo';
 
-            // Si fue efectivo, se requiere caja abierta para revertir monto_actual.
-            let idCajaActual = null;
-            if (metodoPago === 'Efectivo') {
-                const resCaja = await client.query(
-                    "SELECT id_caja FROM caja WHERE estado = 'ABIERTA' ORDER BY fecha_apertura DESC, hora_apertura DESC LIMIT 1 FOR UPDATE"
-                );
-                if (resCaja.rows.length === 0) {
-                    throw new Error("No hay caja abierta en el sistema. No se puede anular una venta en efectivo.");
-                }
-                idCajaActual = resCaja.rows[0].id_caja;
+            // Devolución: se asienta en la caja de HOY (la abierta). Efectivo exige caja abierta.
+            const idCajaDevolucion = conDevolucion ? (cajaAbierta?.id_caja ?? null) : null;
+            if (conDevolucion && esEfectivo && idCajaDevolucion === null) {
+                throw this._errorHttp(400, "No hay caja abierta en el sistema. No se puede devolver una venta en efectivo de un corte cerrado.");
             }
 
             // 1) Revertir inventario (solo items físicos)
@@ -436,33 +469,34 @@ class VentaService {
                 );
             }
 
-            // 2) Revertir caja si fue efectivo
-            if (idCajaActual && Number.isFinite(total) && total !== 0) {
+            // 2) Devolución en la caja de hoy (solo si la venta es de un corte ya cerrado)
+            if (conDevolucion && Number.isFinite(total) && total !== 0) {
                 await client.query(
-                    "UPDATE caja SET monto_actual = monto_actual - $1 WHERE id_caja = $2",
-                    [total, idCajaActual]
-                );
-
-                await client.query(
-                    `INSERT INTO movimientos_caja (id_caja, monto, concepto, id_usuario, metodo_pago, tipo_movimiento, fecha_hora)
-                     VALUES ($1, $2, $3, $4, 'Efectivo', 'SALIDA', timezone('UTC', now()))`,
-                    [idCajaActual, total, `Anulación Venta #${id}`, idUsuario ?? null]
+                    `INSERT INTO movimientos_caja (id_caja, monto, concepto, id_usuario, metodo_pago, tipo_movimiento, fecha_hora, id_venta)
+                     VALUES ($1, $2, $3, $4, $5, 'DEVOLUCION', timezone('UTC', now()), $6)`,
+                    [idCajaDevolucion, total, `Devolución venta #${id}`, idUsuario ?? null, metodoPago || 'Efectivo', id]
                 );
             }
 
-            // 3) Marcar venta como anulada: estado = 'ANULADA', montos a 0 y agregamos nota.
-            const motivoTxt = (motivo ?? '').toString().trim();
-            const sello = `[ANULADA] ${new Date().toISOString()}${idUsuario ? ` por usuario ${idUsuario}` : ''}${motivoTxt ? ` · Motivo: ${motivoTxt}` : ''}`;
-            const notasNueva = (venta.notas ?? "").toString();
-            const notasFinal = notasNueva ? `${notasNueva}\n${sello}` : sello;
+            // 3) Marcar la venta como anulada (conserva total/subtotal/IVA) y agregar la nota por compatibilidad.
+            const sello = `[ANULADA] ${new Date().toISOString()}${idUsuario ? ` por usuario ${idUsuario}` : ''} · Motivo: ${motivoTxt}`;
+            const notasPrevias = (venta.notas ?? "").toString();
+            const notasFinal = notasPrevias ? `${notasPrevias}\n${sello}` : sello;
 
             await client.query(
-                "UPDATE ventas SET estado = 'ANULADA', total = 0, subtotal = 0, monto_iva = 0, notas = $1 WHERE id_venta = $2",
-                [notasFinal, id]
+                `UPDATE ventas
+                 SET estado = 'ANULADA',
+                     fecha_anulacion = timezone('UTC', now()),
+                     id_usuario_anulacion = $1,
+                     motivo_anulacion = $2,
+                     notas = $3,
+                     anulada_con_devolucion = $5
+                 WHERE id_venta = $4`,
+                [idUsuario ?? null, motivoTxt, notasFinal, id, conDevolucion]
             );
 
             await client.query('COMMIT');
-            return { idVenta: id, yaAnulada: false };
+            return { idVenta: id, yaAnulada: false, devolucionRegistrada: conDevolucion };
         } catch (err) {
             await client.query('ROLLBACK');
             console.error("Error anulando venta: ", err.message);

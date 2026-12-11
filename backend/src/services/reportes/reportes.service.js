@@ -1,5 +1,7 @@
 const pool = require("../../config/db");
 
+const { sqlVentaVigente } = require("../../utils/ventaVigente");
+
 const BUSINESS_TZ = process.env.DB_TIMEZONE || process.env.APP_TIMEZONE || 'America/Mexico_City';
 
 function parseRange(rangeRaw) {
@@ -37,6 +39,9 @@ class ReportesService {
     const rangeObj = parseRange(range);
     const desde = rangeStartDate(rangeObj);
 
+    // Regla de vigencia compartida con caja: ver utils/ventaVigente.js.
+    const vigente = sqlVentaVigente("v");
+
     // 1. Resumen de ventas
     const ventasQuery = `
       SELECT
@@ -46,7 +51,7 @@ class ReportesService {
         COALESCE(COUNT(v.id_venta), 0) AS "TotalTickets"
       FROM ventas v
       WHERE v.fecha_venta >= ($1::timestamptz AT TIME ZONE 'UTC')
-        AND v.estado = 'COMPLETADA'
+        AND ${vigente}
         AND COALESCE(v.total, 0) <> 0
     `;
 
@@ -62,6 +67,16 @@ class ReportesService {
         AND COALESCE(m.monto, 0) > 0
     `;
 
+    // 2.b Devoluciones de ventas de días anteriores registradas en el rango (todas las formas de pago).
+    // No son gasto: restan de las ventas netas.
+    const devolucionesQuery = `
+      SELECT COALESCE(SUM(m.monto), 0) AS "TotalDevoluciones"
+      FROM movimientos_caja m
+      WHERE m.fecha_hora >= ($1::timestamptz AT TIME ZONE 'UTC')
+        AND m.tipo_movimiento = 'DEVOLUCION'
+        AND COALESCE(m.monto, 0) > 0
+    `;
+
     // 3. Desglose por métodos de pago
     const metodosQuery = `
       SELECT
@@ -70,7 +85,7 @@ class ReportesService {
         COUNT(v.id_venta) AS "Tickets"
       FROM ventas v
       WHERE v.fecha_venta >= ($1::timestamptz AT TIME ZONE 'UTC')
-        AND v.estado = 'COMPLETADA'
+        AND ${vigente}
         AND COALESCE(v.total, 0) <> 0
       GROUP BY 1
       ORDER BY "Total" DESC
@@ -83,13 +98,14 @@ class ReportesService {
         COALESCE(v_agg.total_ventas, 0) AS "Ventas",
         COALESCE(v_agg.tickets, 0) AS "Tickets",
         COALESCE(g_agg.total_gastos, 0) AS "Gastos",
-        (COALESCE(v_agg.total_ventas, 0) - COALESCE(g_agg.total_gastos, 0)) AS "Ganancia"
+        COALESCE(d_agg.total_devoluciones, 0) AS "Devoluciones",
+        (COALESCE(v_agg.total_ventas, 0) - COALESCE(d_agg.total_devoluciones, 0) - COALESCE(g_agg.total_gastos, 0)) AS "Ganancia"
       FROM (
         SELECT DISTINCT DATE(timezone($2, fecha AT TIME ZONE 'UTC')) AS fecha
         FROM (
-          SELECT fecha_venta AS fecha FROM ventas WHERE fecha_venta >= ($1::timestamptz AT TIME ZONE 'UTC') AND estado = 'COMPLETADA'
+          SELECT v.fecha_venta AS fecha FROM ventas v WHERE v.fecha_venta >= ($1::timestamptz AT TIME ZONE 'UTC') AND ${vigente}
           UNION
-          SELECT fecha_hora AS fecha FROM movimientos_caja WHERE fecha_hora >= ($1::timestamptz AT TIME ZONE 'UTC') AND COALESCE(tipo_movimiento, 'SALIDA') = 'SALIDA'
+          SELECT fecha_hora AS fecha FROM movimientos_caja WHERE fecha_hora >= ($1::timestamptz AT TIME ZONE 'UTC') AND COALESCE(tipo_movimiento, 'SALIDA') IN ('SALIDA', 'DEVOLUCION')
         ) all_fechas
       ) d
       LEFT JOIN (
@@ -99,7 +115,7 @@ class ReportesService {
           COUNT(v.id_venta) AS tickets
         FROM ventas v
         WHERE v.fecha_venta >= ($1::timestamptz AT TIME ZONE 'UTC')
-          AND v.estado = 'COMPLETADA'
+          AND ${vigente}
           AND COALESCE(v.total, 0) <> 0
         GROUP BY 1
       ) v_agg ON v_agg.fecha = d.fecha
@@ -114,6 +130,16 @@ class ReportesService {
           AND COALESCE(m.monto, 0) > 0
         GROUP BY 1
       ) g_agg ON g_agg.fecha = d.fecha
+      LEFT JOIN (
+        SELECT
+          DATE(timezone($2, m.fecha_hora AT TIME ZONE 'UTC')) AS fecha,
+          SUM(m.monto) AS total_devoluciones
+        FROM movimientos_caja m
+        WHERE m.fecha_hora >= ($1::timestamptz AT TIME ZONE 'UTC')
+          AND m.tipo_movimiento = 'DEVOLUCION'
+          AND COALESCE(m.monto, 0) > 0
+        GROUP BY 1
+      ) d_agg ON d_agg.fecha = d.fecha
       ORDER BY d.fecha ASC
     `;
 
@@ -127,18 +153,19 @@ class ReportesService {
       FROM ventas v
       LEFT JOIN usuarios u ON u.id_usuario = v.id_usuario
       WHERE v.fecha_venta >= ($1::timestamptz AT TIME ZONE 'UTC')
-        AND v.estado = 'COMPLETADA'
+        AND ${vigente}
         AND COALESCE(v.total, 0) <> 0
       GROUP BY v.id_usuario, "NombreVendedor"
       ORDER BY "Total" DESC
     `;
 
-    const [ventasRes, gastosRes, metodosRes, tendenciaRes, vendedoresRes] = await Promise.all([
+    const [ventasRes, gastosRes, metodosRes, tendenciaRes, vendedoresRes, devolucionesRes] = await Promise.all([
       pool.query(ventasQuery, [desde]),
       pool.query(gastosQuery, [desde]),
       pool.query(metodosQuery, [desde]),
       pool.query(tendenciaQuery, [desde, BUSINESS_TZ]),
       pool.query(vendedoresQuery, [desde]),
+      pool.query(devolucionesQuery, [desde]),
     ]);
 
     const vRow = ventasRes.rows[0] || {};
@@ -152,8 +179,11 @@ class ReportesService {
     const totalGastos = Number(gRow.TotalGastos || 0);
     const totalMovimientosGastos = Number(gRow.TotalMovimientosGastos || 0);
 
-    const gananciaNeta = totalVentas - totalGastos;
-    const margenGanancia = totalVentas > 0 ? (gananciaNeta / totalVentas) * 100 : 0;
+    const totalDevoluciones = Number(devolucionesRes.rows[0]?.TotalDevoluciones || 0);
+    const ventasNetas = totalVentas - totalDevoluciones;
+
+    const gananciaNeta = ventasNetas - totalGastos;
+    const margenGanancia = ventasNetas > 0 ? (gananciaNeta / ventasNetas) * 100 : 0;
     const ticketPromedio = totalTickets > 0 ? totalVentas / totalTickets : 0;
 
     return {
@@ -168,6 +198,8 @@ class ReportesService {
         ticketPromedio,
         totalGastos,
         totalMovimientosGastos,
+        totalDevoluciones,
+        ventasNetas,
         gananciaNeta,
         margenGanancia,
       },
@@ -182,6 +214,7 @@ class ReportesService {
         ventas: Number(r.Ventas || 0),
         tickets: Number(r.Tickets || 0),
         gastos: Number(r.Gastos || 0),
+        devoluciones: Number(r.Devoluciones || 0),
         ganancia: Number(r.Ganancia || 0),
       })),
       vendedores: vendedoresRes.rows.map((r) => ({
@@ -215,7 +248,7 @@ class ReportesService {
       LEFT JOIN categorias c ON c.id_categoria = i.id_categoria
       WHERE dv.id_item IS NOT NULL
         AND v.fecha_venta >= ($1::timestamptz AT TIME ZONE 'UTC')
-        AND v.estado = 'COMPLETADA'
+        AND ${sqlVentaVigente("v")}
         AND COALESCE(v.total, 0) <> 0
       GROUP BY dv.id_item, i.nombre, dv.nombre_item_snapshot, c.nombre, i.stock_actual, i.stock_minimo, i.costo_referencia
       ORDER BY "Unidades" DESC, "Ingresos" DESC
@@ -258,7 +291,7 @@ class ReportesService {
           CASE
             WHEN v.id_venta IS NOT NULL
              AND v.fecha_venta >= ($1::timestamptz AT TIME ZONE 'UTC')
-             AND v.estado = 'COMPLETADA'
+             AND ${sqlVentaVigente("v")}
              AND COALESCE(v.total, 0) <> 0
             THEN dv.cantidad
             ELSE 0
@@ -268,7 +301,7 @@ class ReportesService {
           CASE
             WHEN v.id_venta IS NOT NULL
              AND v.fecha_venta >= ($1::timestamptz AT TIME ZONE 'UTC')
-             AND v.estado = 'COMPLETADA'
+             AND ${sqlVentaVigente("v")}
              AND COALESCE(v.total, 0) <> 0
             THEN dv.subtotal
             ELSE 0
@@ -321,7 +354,7 @@ class ReportesService {
       JOIN ventas v ON v.id_venta = dv.id_venta
       WHERE dv.id_item = $1
         AND v.fecha_venta >= ($2::timestamptz AT TIME ZONE 'UTC')
-        AND v.estado = 'COMPLETADA'
+        AND ${sqlVentaVigente("v")}
         AND COALESCE(v.total, 0) <> 0
     `;
 
@@ -334,7 +367,7 @@ class ReportesService {
       JOIN ventas v ON v.id_venta = dv.id_venta
       WHERE dv.id_item = $1
         AND v.fecha_venta >= ($2::timestamptz AT TIME ZONE 'UTC')
-        AND v.estado = 'COMPLETADA'
+        AND ${sqlVentaVigente("v")}
         AND COALESCE(v.total, 0) <> 0
       GROUP BY DATE(timezone($3, v.fecha_venta AT TIME ZONE 'UTC'))
       ORDER BY "Fecha" ASC

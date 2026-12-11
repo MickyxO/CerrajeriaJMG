@@ -4,6 +4,15 @@ import { ventasService } from "../../services/ventas.service";
 import { useAuth } from "../../hooks/useAuth";
 import { useConfirmModal } from "../../hooks/useConfirmModal";
 import Select from "../../components/common/Select";
+import { Ban, AlertTriangle } from "lucide-react";
+import {
+  MENSAJE_SOLO_ADMIN,
+  esUsuarioAdmin,
+  esVentaDiaAnterior,
+  formatoFechaAnulacion,
+  motivoAnulacionValido,
+  textoAnulacion,
+} from "../../utils/anulacion";
 
 function pad2(n) {
   return String(n).padStart(2, "0");
@@ -65,6 +74,8 @@ function normalizeVenta(row) {
     Notas: row?.Notas ?? row?.notas ?? "",
     Vendedor: row?.Vendedor ?? row?.vendedor ?? "Mostrador",
     Estado: row?.Estado ?? row?.estado ?? "COMPLETADA",
+    FechaAnulacion: row?.FechaAnulacion ?? row?.fecha_anulacion ?? null,
+    MotivoAnulacion: row?.MotivoAnulacion ?? row?.motivo_anulacion ?? null,
     Concepto: concepto,
   };
 }
@@ -239,7 +250,7 @@ export default function VentasPage() {
     setShowAnularModal(false);
   }
 
-  // Anular ticket con reversión de inventario y caja
+  // Anular ticket: regresa inventario; si es de un día anterior (solo admin) registra devolución en la caja de hoy
   async function handleAnularTicket() {
     if (!ticketDetalle?.id_venta && !ticketDetalle?.IdVenta) return;
     const id = ticketDetalle?.IdVenta ?? ticketDetalle?.id_venta;
@@ -249,7 +260,7 @@ export default function VentasPage() {
     try {
       await ventasService.anularVenta(id, {
         idUsuario: user?.IdUsuario ?? user?.id_usuario,
-        motivo: motivoAnular.trim() || undefined,
+        motivo: motivoAnular.trim(),
       });
 
       // Recargar ticket actual y lista general
@@ -290,6 +301,17 @@ export default function VentasPage() {
     const items = ticketDetalle?.Items ?? ticketDetalle?.items ?? [];
     return Array.isArray(items) ? items.map(normalizeLinea) : [];
   }, [ticketDetalle]);
+
+  const ticketDiaAnterior = useMemo(
+    () => esVentaDiaAnterior(ticketDetalle?.FechaVenta ?? ticketDetalle?.fecha_venta),
+    [ticketDetalle]
+  );
+  const ticketEsEfectivo =
+    String(ticketDetalle?.MetodoPago ?? ticketDetalle?.metodo_pago ?? "").toLowerCase() === "efectivo";
+  // Si el rol viene en la sesión y no es admin, se avisa de antemano; si no viene, decide el backend (403).
+  const anulacionBloqueada = ticketDiaAnterior && Boolean(user?.rol) && !esUsuarioAdmin(user);
+  const ticketAnulacionFecha = formatoFechaAnulacion(ticketDetalle?.FechaAnulacion ?? ticketDetalle?.fecha_anulacion);
+  const ticketAnulacionMotivo = ticketDetalle?.MotivoAnulacion ?? ticketDetalle?.motivo_anulacion ?? null;
 
   const ticketEsAnulado = useMemo(() => {
     if (!ticketDetalle) return false;
@@ -577,6 +599,16 @@ export default function VentasPage() {
                     </p>
                   </div>
 
+                  {isAnulada && formatoFechaAnulacion(v.FechaAnulacion) && (
+                    <p className="mb-2 flex items-start gap-1 text-[11px] font-semibold text-rose-600">
+                      <Ban className="h-3.5 w-3.5 shrink-0 mt-px" />
+                      <span>
+                        Anulada el {formatoFechaAnulacion(v.FechaAnulacion)}
+                        {v.MotivoAnulacion ? ` · ${v.MotivoAnulacion}` : ""}
+                      </span>
+                    </p>
+                  )}
+
                   {/* Línea 3: Fecha + Método + Chevron */}
                   <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100/80">
                     <span className="text-[11px] text-slate-400 font-medium">
@@ -655,6 +687,15 @@ export default function VentasPage() {
                       >
                         {isAnulada ? "Anulada" : "Completada"}
                       </span>
+                      {isAnulada && formatoFechaAnulacion(v.FechaAnulacion) && (
+                        <div
+                          className="mt-1 text-[10px] font-semibold text-rose-600 max-w-[200px] mx-auto truncate"
+                          title={v.MotivoAnulacion || undefined}
+                        >
+                          {formatoFechaAnulacion(v.FechaAnulacion)}
+                          {v.MotivoAnulacion ? ` · ${v.MotivoAnulacion}` : ""}
+                        </div>
+                      )}
                     </td>
                     <td className="py-3.5 px-4 text-right font-black text-slate-900 text-base">
                       {formatMoney(v.Total)}
@@ -803,6 +844,16 @@ export default function VentasPage() {
                         <span>ESTE TICKET HA SIDO ANULADO</span>
                       </div>
                     )}
+                    {ticketEsAnulado && (ticketAnulacionFecha || ticketAnulacionMotivo) && (
+                      <div className="p-2.5 bg-rose-50 text-rose-800 rounded-xl border border-rose-200 text-[11px] font-sans space-y-0.5">
+                        {ticketAnulacionFecha && (
+                          <div><span className="font-bold">Anulada el:</span> {ticketAnulacionFecha}</div>
+                        )}
+                        {ticketAnulacionMotivo && (
+                          <div><span className="font-bold">Motivo:</span> {ticketAnulacionMotivo}</div>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {/* Formulario de Anulación (desplegable si se solicita) */}
@@ -817,13 +868,19 @@ export default function VentasPage() {
                         <span>¿Anular este ticket de venta?</span>
                       </div>
                       <p className="text-xs text-rose-700 font-medium">
-                        Al anularlo, el sistema **reintegrará las piezas vendidas al inventario** y, si fue cobrado en efectivo, revertirá el saldo en caja.
+                        {textoAnulacion({ diaAnterior: ticketDiaAnterior, esEfectivo: ticketEsEfectivo })}
                       </p>
+                      {anulacionBloqueada && (
+                        <div className="flex items-center gap-1.5 p-2 bg-amber-50 text-amber-800 border border-amber-200 rounded-lg text-xs font-bold">
+                          <AlertTriangle className="h-4 w-4 shrink-0" />
+                          <span>{MENSAJE_SOLO_ADMIN}</span>
+                        </div>
+                      )}
                       <input
                         type="text"
                         value={motivoAnular}
                         onChange={(e) => setMotivoAnular(e.target.value)}
-                        placeholder="Motivo de la anulación (ej. Error de cobro, devolución)..."
+                        placeholder="Motivo de la anulación (obligatorio, mínimo 3 caracteres)..."
                         className="w-full px-3 py-2 bg-white rounded-xl border border-rose-300 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500"
                         disabled={isAnulando}
                       />
@@ -846,8 +903,8 @@ export default function VentasPage() {
                         <button
                           type="button"
                           onClick={handleAnularTicket}
-                          disabled={isAnulando}
-                          className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black shadow-sm cursor-pointer"
+                          disabled={isAnulando || anulacionBloqueada || !motivoAnulacionValido(motivoAnular)}
+                          className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {isAnulando ? "Anulando..." : "Confirmar Anulación"}
                         </button>

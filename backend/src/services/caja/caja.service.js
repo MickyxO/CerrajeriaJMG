@@ -1,6 +1,8 @@
 const pool = require("../../config/db");
 const { Caja, MovimientoCaja } = require("../../models/caja/caja.model.js");
 
+const { sqlVentaVigente } = require("../../utils/ventaVigente");
+
 const BUSINESS_TZ = process.env.DB_TIMEZONE || process.env.APP_TIMEZONE || 'America/Mexico_City';
 
 function toIsoDate(value) {
@@ -50,8 +52,65 @@ class CajaService {
         }
     }
 
+    // ÚNICA fórmula del efectivo en caja (la usan getCajaAbierta, getCajaDelDia, getCajaPorFecha,
+    // el cierre, el historial y el resumen financiero):
+    //   monto_inicial + ventas en Efectivo vigentes del periodo de la caja
+    //   + ENTRADAS en efectivo - SALIDAS en efectivo - DEVOLUCIONES en efectivo.
+    // Periodo de la caja: desde hora_apertura hasta hora_cierre (o sin límite si sigue abierta);
+    // los movimientos se toman por id_caja. Solo lee, nunca escribe.
+    async calcularEfectivoEnCaja(idCaja, db = pool) {
+        const query = `
+            SELECT
+                c.monto_inicial,
+                COALESCE((
+                    SELECT SUM(v.total)
+                    FROM ventas v
+                    WHERE v.fecha_venta >= c.hora_apertura
+                      AND (c.hora_cierre IS NULL OR v.fecha_venta <= c.hora_cierre)
+                      AND v.metodo_pago = 'Efectivo'
+                      AND ${sqlVentaVigente('v')}
+                ), 0) AS ventas_efectivo,
+                COALESCE((
+                    SELECT SUM(m.monto) FROM movimientos_caja m
+                    WHERE m.id_caja = c.id_caja AND m.metodo_pago = 'Efectivo' AND m.tipo_movimiento = 'ENTRADA'
+                ), 0) AS entradas_efectivo,
+                COALESCE((
+                    SELECT SUM(m.monto) FROM movimientos_caja m
+                    WHERE m.id_caja = c.id_caja AND m.metodo_pago = 'Efectivo' AND COALESCE(m.tipo_movimiento, 'SALIDA') = 'SALIDA'
+                ), 0) AS salidas_efectivo,
+                COALESCE((
+                    SELECT SUM(m.monto) FROM movimientos_caja m
+                    WHERE m.id_caja = c.id_caja AND m.metodo_pago = 'Efectivo' AND m.tipo_movimiento = 'DEVOLUCION'
+                ), 0) AS devoluciones_efectivo
+            FROM caja c
+            WHERE c.id_caja = $1
+        `;
+        const { rows } = await db.query(query, [idCaja]);
+        if (!rows || rows.length === 0) return null;
+
+        const r = rows[0];
+        const montoInicial = Number(r.monto_inicial || 0);
+        const ventasEfectivo = Number(r.ventas_efectivo || 0);
+        const entradasEfectivo = Number(r.entradas_efectivo || 0);
+        const salidasEfectivo = Number(r.salidas_efectivo || 0);
+        const devolucionesEfectivo = Number(r.devoluciones_efectivo || 0);
+
+        return {
+            montoInicial,
+            ventasEfectivo,
+            entradasEfectivo,
+            salidasEfectivo,
+            devolucionesEfectivo,
+            efectivoEnCaja: montoInicial + ventasEfectivo + entradasEfectivo - salidasEfectivo - devolucionesEfectivo,
+        };
+    }
+
     async cerrarCajaAutomatica(idCaja, motivo = 'SCHEDULE_2359') {
         try {
+            // El cierre persiste el efectivo calculado (monto_actual y monto_final) en esta operación de escritura.
+            const calculo = await this.calcularEfectivoEnCaja(idCaja);
+            const efectivoCalculado = calculo ? calculo.efectivoEnCaja : null;
+
             const query = `
                 UPDATE caja
                 SET estado = 'CERRADA',
@@ -59,13 +118,14 @@ class CajaService {
                         WHEN $2 = 'STALE_PREVIOUS_DAY' THEN (fecha_apertura + time '20:00:00')
                         ELSE timezone('UTC', now())
                     END,
-                    monto_final = COALESCE(monto_actual, monto_inicial),
+                    monto_actual = COALESCE($3::numeric, monto_actual, monto_inicial),
+                    monto_final = COALESCE($3::numeric, monto_actual, monto_inicial),
                     id_usuario_cierre = NULL
                 WHERE id_caja = $1
                   AND estado = 'ABIERTA'
                 RETURNING id_caja, fecha_apertura, hora_apertura, hora_cierre, monto_inicial, monto_actual, monto_final
             `;
-            const { rows } = await pool.query(query, [idCaja, motivo]);
+            const { rows } = await pool.query(query, [idCaja, motivo, efectivoCalculado]);
             if (rows.length === 0) return null;
             return {
                 ...rows[0],
@@ -140,40 +200,23 @@ class CajaService {
     }
 
     // Caja ABIERTA (cualquier fecha). Útil para cerrar una caja vieja que quedó abierta.
+    // Solo lectura: el efectivo se calcula con calcularEfectivoEnCaja y no se escribe en la BD.
     async getCajaAbierta() {
         try {
             const query = `
-                SELECT c.*,
-                    COALESCE((
-                        SELECT SUM(v.total)
-                        FROM ventas v
-                        WHERE DATE(timezone($1, v.fecha_venta AT TIME ZONE 'UTC')) = c.fecha_apertura
-                          AND v.metodo_pago = 'Efectivo'
-                          AND v.estado = 'COMPLETADA'
-                    ), 0) as ventas_efectivo_dia,
-                    COALESCE((
-                        SELECT SUM(m.monto)
-                        FROM movimientos_caja m
-                        WHERE DATE(timezone($1, m.fecha_hora AT TIME ZONE 'UTC')) = c.fecha_apertura
-                          AND m.metodo_pago = 'Efectivo'
-                          AND COALESCE(m.tipo_movimiento, 'SALIDA') = 'SALIDA'
-                    ), 0) as gastos_efectivo_dia
+                SELECT c.*
                 FROM caja c 
                 WHERE c.estado = 'ABIERTA' 
                 ORDER BY c.fecha_apertura DESC, c.hora_apertura DESC
                 LIMIT 1
             `;
-            const { rows } = await pool.query(query, [BUSINESS_TZ]);
+            const { rows } = await pool.query(query);
             
             if (rows.length === 0) return null;
             
             const r = rows[0];
-            const montoCalculado = Number(r.monto_inicial || 0) + Number(r.ventas_efectivo_dia || 0) - Number(r.gastos_efectivo_dia || 0);
-
-            // Mantener sincronizada la columna monto_actual en la base de datos
-            if (Number(r.monto_actual ?? 0) !== montoCalculado) {
-                pool.query("UPDATE caja SET monto_actual = $1 WHERE id_caja = $2", [montoCalculado, r.id_caja]).catch(() => {});
-            }
+            const calculo = await this.calcularEfectivoEnCaja(r.id_caja);
+            const montoCalculado = calculo ? calculo.efectivoEnCaja : Number(r.monto_inicial || 0);
 
             return new Caja(r.id_caja, r.fecha_apertura, r.hora_apertura, r.monto_inicial, montoCalculado, r.estado, r.id_usuario_apertura);
         } catch (err) {
@@ -251,25 +294,11 @@ class CajaService {
         };
     }
 
-    // Caja ABIERTA de HOY.
+    // Caja ABIERTA de HOY (solo lectura).
     async getCajaDelDia() {
         try {
             const query = `
-                SELECT c.*,
-                    COALESCE((
-                        SELECT SUM(v.total)
-                        FROM ventas v
-                        WHERE DATE(timezone($1, v.fecha_venta AT TIME ZONE 'UTC')) = c.fecha_apertura
-                          AND v.metodo_pago = 'Efectivo'
-                          AND v.estado = 'COMPLETADA'
-                    ), 0) as ventas_efectivo_dia,
-                    COALESCE((
-                        SELECT SUM(m.monto)
-                        FROM movimientos_caja m
-                        WHERE DATE(timezone($1, m.fecha_hora AT TIME ZONE 'UTC')) = c.fecha_apertura
-                          AND m.metodo_pago = 'Efectivo'
-                          AND COALESCE(m.tipo_movimiento, 'SALIDA') = 'SALIDA'
-                    ), 0) as gastos_efectivo_dia
+                SELECT c.*
                 FROM caja c
                 WHERE c.estado = 'ABIERTA'
                   AND c.fecha_apertura = timezone($1, now())::date
@@ -281,11 +310,8 @@ class CajaService {
             if (rows.length === 0) return null;
 
             const r = rows[0];
-            const montoCalculado = Number(r.monto_inicial || 0) + Number(r.ventas_efectivo_dia || 0) - Number(r.gastos_efectivo_dia || 0);
-
-            if (Number(r.monto_actual ?? 0) !== montoCalculado) {
-                pool.query("UPDATE caja SET monto_actual = $1 WHERE id_caja = $2", [montoCalculado, r.id_caja]).catch(() => {});
-            }
+            const calculo = await this.calcularEfectivoEnCaja(r.id_caja);
+            const montoCalculado = calculo ? calculo.efectivoEnCaja : Number(r.monto_inicial || 0);
 
             return new Caja(
                 r.id_caja,
@@ -307,21 +333,7 @@ class CajaService {
             const query = `
                 SELECT c.*,
                     COALESCE(ua.nombre_completo, ua.username) as usuario_apertura_nombre,
-                    COALESCE(uc.nombre_completo, uc.username) as usuario_cierre_nombre,
-                    COALESCE((
-                        SELECT SUM(v.total)
-                        FROM ventas v
-                        WHERE DATE(timezone($2, v.fecha_venta AT TIME ZONE 'UTC')) = c.fecha_apertura
-                          AND v.metodo_pago = 'Efectivo'
-                          AND v.estado = 'COMPLETADA'
-                    ), 0) as ventas_efectivo_dia,
-                    COALESCE((
-                        SELECT SUM(m.monto)
-                        FROM movimientos_caja m
-                        WHERE DATE(timezone($2, m.fecha_hora AT TIME ZONE 'UTC')) = c.fecha_apertura
-                          AND m.metodo_pago = 'Efectivo'
-                          AND COALESCE(m.tipo_movimiento, 'SALIDA') = 'SALIDA'
-                    ), 0) as gastos_efectivo_dia
+                    COALESCE(uc.nombre_completo, uc.username) as usuario_cierre_nombre
                 FROM caja c
                 LEFT JOIN usuarios ua ON c.id_usuario_apertura = ua.id_usuario
                 LEFT JOIN usuarios uc ON c.id_usuario_cierre = uc.id_usuario
@@ -329,13 +341,14 @@ class CajaService {
                 ORDER BY c.hora_apertura DESC
                 LIMIT 1
             `;
-            const { rows } = await pool.query(query, [fecha, BUSINESS_TZ]);
+            const { rows } = await pool.query(query, [fecha]);
             if (rows.length === 0) return null;
             const r = rows[0];
 
             let montoCalculado = Number(r.monto_actual ?? 0);
             if (r.estado === 'ABIERTA') {
-                montoCalculado = Number(r.monto_inicial || 0) + Number(r.ventas_efectivo_dia || 0) - Number(r.gastos_efectivo_dia || 0);
+                const calculo = await this.calcularEfectivoEnCaja(r.id_caja);
+                montoCalculado = calculo ? calculo.efectivoEnCaja : Number(r.monto_inicial || 0);
             }
 
             const montoFinal = r.monto_final !== null && r.monto_final !== undefined ? Number(r.monto_final) : null;
@@ -394,7 +407,7 @@ class CajaService {
                         WHERE v.fecha_venta >= c.hora_apertura 
                           AND (c.hora_cierre IS NULL OR v.fecha_venta <= c.hora_cierre)
                           AND v.metodo_pago = 'Efectivo'
-                          AND v.estado = 'COMPLETADA'
+                          AND ${sqlVentaVigente('v')}
                     ), 0) as ventas_efectivo,
                     COALESCE((
                         SELECT SUM(m.monto)
@@ -408,14 +421,27 @@ class CajaService {
                         FROM ventas v
                         WHERE v.fecha_venta >= c.hora_apertura 
                           AND (c.hora_cierre IS NULL OR v.fecha_venta <= c.hora_cierre)
-                          AND v.estado = 'COMPLETADA'
+                          AND ${sqlVentaVigente('v')}
                     ), 0) as total_ventas,
                     COALESCE((
                         SELECT SUM(m.monto)
                         FROM movimientos_caja m
                         WHERE m.id_caja = c.id_caja
                           AND COALESCE(m.tipo_movimiento, 'SALIDA') = 'SALIDA'
-                    ), 0) as total_gastos
+                    ), 0) as total_gastos,
+                    COALESCE((
+                        SELECT SUM(m.monto)
+                        FROM movimientos_caja m
+                        WHERE m.id_caja = c.id_caja
+                          AND m.metodo_pago = 'Efectivo'
+                          AND m.tipo_movimiento = 'DEVOLUCION'
+                    ), 0) as devoluciones_efectivo,
+                    COALESCE((
+                        SELECT SUM(m.monto)
+                        FROM movimientos_caja m
+                        WHERE m.id_caja = c.id_caja
+                          AND m.tipo_movimiento = 'DEVOLUCION'
+                    ), 0) as total_devoluciones
                 FROM caja c
                 LEFT JOIN usuarios ua ON c.id_usuario_apertura = ua.id_usuario
                 LEFT JOIN usuarios uc ON c.id_usuario_cierre = uc.id_usuario
@@ -430,6 +456,14 @@ class CajaService {
             query += ` ORDER BY c.id_caja DESC LIMIT $1; `;
 
             const { rows } = await pool.query(query, params);
+
+            // La columna monto_actual de una caja abierta puede estar desfasada: se reemplaza por el cálculo vigente.
+            for (const row of rows) {
+                if (row.estado === 'ABIERTA') {
+                    const calculo = await this.calcularEfectivoEnCaja(row.id_caja);
+                    if (calculo) row.monto_actual = calculo.efectivoEnCaja;
+                }
+            }
             return rows;
         } catch (err) {
             console.error("Error obteniendo historial de cortes de caja: ", err.message);
@@ -489,11 +523,13 @@ class CajaService {
                 SET estado = 'CERRADA', 
                     hora_cierre = timezone('UTC', now()), 
                     monto_final = $1,
+                    monto_actual = $4,
                     id_usuario_cierre = $2
                 WHERE id_caja = $3
                 RETURNING *
             `;
-            const { rows } = await pool.query(query, [montoFinalFisico, idUsuario, caja.IdCaja]);
+            // Se persiste aquí el efectivo que el sistema esperaba (para calcular la diferencia del arqueo).
+            const { rows } = await pool.query(query, [montoFinalFisico, idUsuario, caja.IdCaja, caja.MontoActual]);
             return rows[0];
 
         } catch (err) {
@@ -543,7 +579,8 @@ class CajaService {
 
             const caja = resCaja.rows[0];
             const montoInicialActual = Number(caja.monto_inicial ?? 0);
-            const montoActualCaja = Number(caja.monto_actual ?? 0);
+            const calculoCaja = await this.calcularEfectivoEnCaja(caja.id_caja, client);
+            const montoActualCaja = calculoCaja ? calculoCaja.efectivoEnCaja : Number(caja.monto_actual ?? 0);
             const diferencia = nuevoMontoInicial - montoInicialActual;
             const nuevoMontoActual = montoActualCaja + diferencia;
 
@@ -714,12 +751,15 @@ class CajaService {
 
             // Leemos el movimiento actual y lo bloqueamos.
             const resMov = await client.query(
-                "SELECT id_movimiento, id_caja, monto, metodo_pago, concepto FROM movimientos_caja WHERE id_movimiento = $1 FOR UPDATE",
+                "SELECT id_movimiento, id_caja, monto, metodo_pago, concepto, tipo_movimiento FROM movimientos_caja WHERE id_movimiento = $1 FOR UPDATE",
                 [id]
             );
             if (resMov.rows.length === 0) throw new Error("Movimiento no encontrado.");
 
             const mov = resMov.rows[0];
+            if (mov.tipo_movimiento === 'DEVOLUCION') {
+                throw new Error("Las devoluciones de venta no se pueden editar.");
+            }
             if (Number(mov.id_caja) !== Number(idCajaHoy)) {
                 throw new Error("Solo se pueden editar gastos del día (caja actual).");
             }
@@ -803,12 +843,15 @@ class CajaService {
             const idCajaHoy = resCaja.rows[0].id_caja;
 
             const resMov = await client.query(
-                "SELECT id_movimiento, id_caja, monto, metodo_pago, concepto FROM movimientos_caja WHERE id_movimiento = $1 FOR UPDATE",
+                "SELECT id_movimiento, id_caja, monto, metodo_pago, concepto, tipo_movimiento FROM movimientos_caja WHERE id_movimiento = $1 FOR UPDATE",
                 [id]
             );
             if (resMov.rows.length === 0) throw new Error("Movimiento no encontrado.");
 
             const mov = resMov.rows[0];
+            if (mov.tipo_movimiento === 'DEVOLUCION') {
+                throw new Error("Las devoluciones de venta no se pueden anular.");
+            }
             if (Number(mov.id_caja) !== Number(idCajaHoy)) {
                 throw new Error("Solo se pueden anular gastos del día (caja actual).");
             }
@@ -892,7 +935,7 @@ async getMovimientosDelDia(fecha = null) {
                         INNER JOIN usuarios u ON v.id_usuario = u.id_usuario
                         LEFT JOIN detalle_ventas dv ON v.id_venta = dv.id_venta
                         LEFT JOIN items i ON dv.id_item = i.id_item
-                        WHERE ${filtroFechaVentas} AND v.estado = 'COMPLETADA'
+                        WHERE ${filtroFechaVentas} AND ${sqlVentaVigente('v')}
                         GROUP BY v.id_venta, u.nombre_completo
                     )
                     UNION ALL
@@ -944,43 +987,47 @@ async getMovimientosDelDia(fecha = null) {
         // Importante: después de cerrar caja, ya no existe una caja 'ABIERTA'.
         // Para el resumen del día, tomamos la caja correspondiente a la fecha de hoy
         // (sea ABIERTA o CERRADA).
-                const cajaHoyQuery = fecha
-                        ? `
-                                SELECT monto_inicial
-                                FROM caja
-                                WHERE fecha_apertura = $1::date
-                                ORDER BY hora_apertura DESC
-                                LIMIT 1
-                            `
-                        : `
-                                SELECT monto_inicial
-                                FROM caja
-                                WHERE fecha_apertura = timezone($1, now())::date
-                                ORDER BY hora_apertura DESC
-                                LIMIT 1
-                            `;
+        const cajaHoyQuery = fecha
+            ? `
+                SELECT id_caja, monto_inicial
+                FROM caja
+                WHERE fecha_apertura = $1::date
+                ORDER BY hora_apertura DESC
+                LIMIT 1
+              `
+            : `
+                SELECT id_caja, monto_inicial
+                FROM caja
+                WHERE fecha_apertura = timezone($1, now())::date
+                ORDER BY hora_apertura DESC
+                LIMIT 1
+              `;
 
-                const resCajaHoy = fecha ? await pool.query(cajaHoyQuery, [fecha]) : await pool.query(cajaHoyQuery, [BUSINESS_TZ]);
+        const resCajaHoy = fecha ? await pool.query(cajaHoyQuery, [fecha]) : await pool.query(cajaHoyQuery, [BUSINESS_TZ]);
         const monto_inicial = resCajaHoy.rows.length > 0 ? Number(resCajaHoy.rows[0].monto_inicial) : 0;
+        const idCajaDia = resCajaHoy.rows.length > 0 ? resCajaHoy.rows[0].id_caja : null;
 
-        // 1. VENTAS POR METODO (Para gráficas o desglose)
-                const ventasQuery = fecha
-                        ? `
-                                SELECT metodo_pago, SUM(total) as total_ventas
-                                FROM ventas
-                                WHERE DATE(timezone($2, fecha_venta AT TIME ZONE 'UTC')) = $1::date
-                                  AND estado = 'COMPLETADA'
-                                GROUP BY metodo_pago
-                            `
-                        : `
-                                SELECT metodo_pago, SUM(total) as total_ventas
-                                FROM ventas
-                                WHERE DATE(timezone($1, fecha_venta AT TIME ZONE 'UTC')) = timezone($1, now())::date
-                                  AND estado = 'COMPLETADA'
-                                GROUP BY metodo_pago
-                            `;
+        const vigente = sqlVentaVigente('v');
+
+        // 1. VENTAS POR METODO (Para gráficas o desglose). Solo ventas vigentes para su día.
+        const ventasQuery = fecha
+            ? `
+                SELECT v.metodo_pago, SUM(v.total) as total_ventas
+                FROM ventas v
+                WHERE DATE(timezone($2, v.fecha_venta AT TIME ZONE 'UTC')) = $1::date
+                  AND ${vigente}
+                GROUP BY v.metodo_pago
+              `
+            : `
+                SELECT v.metodo_pago, SUM(v.total) as total_ventas
+                FROM ventas v
+                WHERE DATE(timezone($1, v.fecha_venta AT TIME ZONE 'UTC')) = timezone($1, now())::date
+                  AND ${vigente}
+                GROUP BY v.metodo_pago
+              `;
         
-        // 2. GASTOS OPERATIVOS POR METODO (Excluye devoluciones de préstamo para no distorsionar gastos del taller)
+        // 2. GASTOS OPERATIVOS POR METODO (Excluye devoluciones de préstamo para no distorsionar gastos del taller).
+        // Las devoluciones de ventas (tipo DEVOLUCION) no son gasto: se reportan aparte.
         const gastosQuery = fecha
             ? `
                 SELECT metodo_pago, SUM(monto) as total_gastos
@@ -999,19 +1046,19 @@ async getMovimientosDelDia(fecha = null) {
                 GROUP BY metodo_pago
               `;
 
-        // 3. Totales del día (Ventas y Gastos Operativos Reales)
+        // 3. Totales del día (Ventas vigentes y Gastos Operativos Reales)
         const ventasTotalQuery = fecha
             ? `
-                SELECT COALESCE(SUM(total), 0) as total_ventas
-                FROM ventas
-                WHERE DATE(timezone($2, fecha_venta AT TIME ZONE 'UTC')) = $1::date
-                  AND estado = 'COMPLETADA'
+                SELECT COALESCE(SUM(v.total), 0) as total_ventas
+                FROM ventas v
+                WHERE DATE(timezone($2, v.fecha_venta AT TIME ZONE 'UTC')) = $1::date
+                  AND ${vigente}
               `
             : `
-                SELECT COALESCE(SUM(total), 0) as total_ventas
-                FROM ventas
-                WHERE DATE(timezone($1, fecha_venta AT TIME ZONE 'UTC')) = timezone($1, now())::date
-                  AND estado = 'COMPLETADA'
+                SELECT COALESCE(SUM(v.total), 0) as total_ventas
+                FROM ventas v
+                WHERE DATE(timezone($1, v.fecha_venta AT TIME ZONE 'UTC')) = timezone($1, now())::date
+                  AND ${vigente}
               `;
 
         const gastosTotalQuery = fecha
@@ -1030,37 +1077,46 @@ async getMovimientosDelDia(fecha = null) {
                   AND concepto NOT ILIKE '%devolución préstamo%'
               `;
 
-        // 4. Entradas y salidas totales de efectivo en caja (incluye préstamos, devoluciones y gastos en efectivo)
+        // 4. Entradas, salidas y devoluciones de efectivo registradas en el día (informativo; el efectivo en caja
+        // se obtiene de calcularEfectivoEnCaja). Las devoluciones de ventas se suman en todas las formas de pago.
         const movimientosEfectivoQuery = fecha
             ? `
                 SELECT
                     COALESCE(SUM(CASE WHEN tipo_movimiento = 'ENTRADA' AND metodo_pago = 'Efectivo' THEN monto ELSE 0 END), 0) as entradas_efectivo,
-                    COALESCE(SUM(CASE WHEN tipo_movimiento = 'SALIDA' AND metodo_pago = 'Efectivo' THEN monto ELSE 0 END), 0) as salidas_efectivo
+                    COALESCE(SUM(CASE WHEN tipo_movimiento = 'SALIDA' AND metodo_pago = 'Efectivo' THEN monto ELSE 0 END), 0) as salidas_efectivo,
+                    COALESCE(SUM(CASE WHEN tipo_movimiento = 'DEVOLUCION' AND metodo_pago = 'Efectivo' THEN monto ELSE 0 END), 0) as devoluciones_efectivo,
+                    COALESCE(SUM(CASE WHEN tipo_movimiento = 'DEVOLUCION' THEN monto ELSE 0 END), 0) as total_devoluciones
                 FROM movimientos_caja
                 WHERE DATE(timezone($2, fecha_hora AT TIME ZONE 'UTC')) = $1::date
               `
             : `
                 SELECT
                     COALESCE(SUM(CASE WHEN tipo_movimiento = 'ENTRADA' AND metodo_pago = 'Efectivo' THEN monto ELSE 0 END), 0) as entradas_efectivo,
-                    COALESCE(SUM(CASE WHEN tipo_movimiento = 'SALIDA' AND metodo_pago = 'Efectivo' THEN monto ELSE 0 END), 0) as salidas_efectivo
+                    COALESCE(SUM(CASE WHEN tipo_movimiento = 'SALIDA' AND metodo_pago = 'Efectivo' THEN monto ELSE 0 END), 0) as salidas_efectivo,
+                    COALESCE(SUM(CASE WHEN tipo_movimiento = 'DEVOLUCION' AND metodo_pago = 'Efectivo' THEN monto ELSE 0 END), 0) as devoluciones_efectivo,
+                    COALESCE(SUM(CASE WHEN tipo_movimiento = 'DEVOLUCION' THEN monto ELSE 0 END), 0) as total_devoluciones
                 FROM movimientos_caja
                 WHERE DATE(timezone($1, fecha_hora AT TIME ZONE 'UTC')) = timezone($1, now())::date
               `;
 
         // Ejecutamos consultas en paralelo
         const params = fecha ? [fecha, BUSINESS_TZ] : [BUSINESS_TZ];
-        const [resVentas, resGastos, resVentasTotal, resGastosTotal, resMovEfectivo] = await Promise.all([
+        const [resVentas, resGastos, resVentasTotal, resGastosTotal, resMovEfectivo, calculoEfectivo] = await Promise.all([
             pool.query(ventasQuery, params),
             pool.query(gastosQuery, params),
             pool.query(ventasTotalQuery, params),
             pool.query(gastosTotalQuery, params),
-            pool.query(movimientosEfectivoQuery, params)
+            pool.query(movimientosEfectivoQuery, params),
+            idCajaDia !== null ? this.calcularEfectivoEnCaja(idCajaDia) : Promise.resolve(null)
         ]);
 
         const totalVentas = Number(resVentasTotal.rows[0]?.total_ventas ?? 0);
         const totalGastos = Number(resGastosTotal.rows[0]?.total_gastos ?? 0);
-        const gananciaNeta = totalVentas - totalGastos;
-        const balanceNeto = monto_inicial + totalVentas - totalGastos;
+        const totalDevoluciones = Number(resMovEfectivo.rows[0]?.total_devoluciones ?? 0);
+        // Ventas netas = ventas vigentes del día - devoluciones registradas ese día (todas las formas de pago)
+        const ventasNetas = totalVentas - totalDevoluciones;
+        const gananciaNeta = ventasNetas - totalGastos;
+        const balanceNeto = monto_inicial + ventasNetas - totalGastos;
 
         const ventaEfectivoRow = resVentas.rows.find(r => r.metodo_pago === 'Efectivo');
         const gastoEfectivoRow = resGastos.rows.find(r => r.metodo_pago === 'Efectivo');
@@ -1069,19 +1125,24 @@ async getMovimientosDelDia(fecha = null) {
 
         const entradasEfectivo = Number(resMovEfectivo.rows[0]?.entradas_efectivo ?? 0);
         const salidasEfectivo = Number(resMovEfectivo.rows[0]?.salidas_efectivo ?? 0);
+        const devolucionesEfectivo = Number(resMovEfectivo.rows[0]?.devoluciones_efectivo ?? 0);
 
-        const efectivoEnCaja = monto_inicial + ventasEfectivo + entradasEfectivo - salidasEfectivo;
+        // Misma fórmula que getCajaAbierta/cierre. Si no existe caja ese día, no hay efectivo que reportar.
+        const efectivoEnCaja = calculoEfectivo ? calculoEfectivo.efectivoEnCaja : 0;
 
         // Estructuramos la respuesta
         return {
             monto_inicial: monto_inicial,
             total_ventas: totalVentas,
+            total_devoluciones: totalDevoluciones,
+            ventas_netas: ventasNetas,
             total_gastos: totalGastos,
             ganancia_neta: gananciaNeta,
             ventas_efectivo: ventasEfectivo,
             gastos_efectivo: gastosEfectivo,
             entradas_efectivo: entradasEfectivo,
             salidas_efectivo: salidasEfectivo,
+            devoluciones_efectivo: devolucionesEfectivo,
             efectivo_en_caja: efectivoEnCaja,
             ventas_desglose: resVentas.rows, 
             gastos_desglose: resGastos.rows,

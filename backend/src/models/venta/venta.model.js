@@ -9,7 +9,10 @@ class Venta {
         Notas = null,
         Subtotal = null,
         MontoIva = null,
-        Estado = 'COMPLETADA'
+        Estado = 'COMPLETADA',
+        FechaAnulacion = null,
+        MotivoAnulacion = null,
+        IdUsuarioAnulacion = null
     ) {
         this.IdVenta = IdVenta;
         this.FechaVenta = FechaVenta;
@@ -21,6 +24,9 @@ class Venta {
         this.Subtotal = Subtotal;
         this.MontoIva = MontoIva;
         this.Estado = Estado;
+        this.FechaAnulacion = FechaAnulacion;
+        this.MotivoAnulacion = MotivoAnulacion;
+        this.IdUsuarioAnulacion = IdUsuarioAnulacion;
     }
 }
 

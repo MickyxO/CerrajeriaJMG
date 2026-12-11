@@ -175,4 +175,109 @@ describe("Módulo de Caja - Integración, Concurrencia y Arqueo (MASTER_DOC 6.6)
       expect(res.body.error).toBe("No hay caja abierta para cerrar.");
     });
   });
+
+  describe("Fórmula única del efectivo en caja (GET /getcajaestado y /getresumencaja)", () => {
+    const textoSql = (sql) => (typeof sql === "string" ? sql : sql?.text || "");
+
+    // monto_inicial 500 + ventas 1200 + entradas 200 - salidas 150 - devoluciones 300 = 1450
+    function mockCajaConMovimientos() {
+      mockPool.query.mockImplementation(async (sql) => {
+        const sqlText = textoSql(sql);
+
+        // Fórmula única (calcularEfectivoEnCaja)
+        if (sqlText.includes("AS ventas_efectivo") && sqlText.includes("AS devoluciones_efectivo")) {
+          return {
+            rows: [
+              {
+                monto_inicial: 500,
+                ventas_efectivo: 1200,
+                entradas_efectivo: 200,
+                salidas_efectivo: 150,
+                devoluciones_efectivo: 300,
+              },
+            ],
+            rowCount: 1,
+          };
+        }
+
+        // Lectura de la caja abierta / del día / por fecha
+        if (sqlText.includes("FROM caja c") && sqlText.includes("c.estado = 'ABIERTA'")) {
+          return {
+            rows: [
+              {
+                id_caja: 9,
+                fecha_apertura: "2026-10-04",
+                hora_apertura: "2026-10-04T14:30:00.000Z",
+                monto_inicial: 500,
+                monto_actual: 0, // valor almacenado desfasado a propósito
+                estado: "ABIERTA",
+                id_usuario_apertura: 1,
+              },
+            ],
+            rowCount: 1,
+          };
+        }
+
+        // Resumen financiero: caja del día
+        if (sqlText.includes("SELECT id_caja, monto_inicial")) {
+          return { rows: [{ id_caja: 9, monto_inicial: 500 }], rowCount: 1 };
+        }
+
+        if (sqlText.includes("tipo_movimiento = 'DEVOLUCION' THEN monto")) {
+          return {
+            rows: [{ entradas_efectivo: 200, salidas_efectivo: 150, devoluciones_efectivo: 300, total_devoluciones: 400 }],
+            rowCount: 1,
+          };
+        }
+
+        if (sqlText.includes("COALESCE(SUM(v.total), 0) as total_ventas")) {
+          return { rows: [{ total_ventas: 2000 }], rowCount: 1 };
+        }
+
+        if (sqlText.includes("SUM(v.total) as total_ventas") && sqlText.includes("GROUP BY")) {
+          return { rows: [{ metodo_pago: "Efectivo", total_ventas: 1200 }], rowCount: 1 };
+        }
+
+        if (sqlText.includes("COALESCE(SUM(monto), 0) as total_gastos")) {
+          return { rows: [{ total_gastos: 150 }], rowCount: 1 };
+        }
+
+        return { rows: [], rowCount: 0 };
+      });
+    }
+
+    it("getcajaestado: el efectivo suma ENTRADAS, resta SALIDAS y DEVOLUCIONES, y el GET no ejecuta UPDATE", async () => {
+      mockCajaConMovimientos();
+
+      const res = await request(app).get("/getcajaestado").set(AUTH_HEADER);
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.MontoActual).toBe(1450);
+
+      const consultas = mockPool.query.mock.calls.map((c) => textoSql(c[0]));
+      expect(consultas.find((q) => /^\s*UPDATE/i.test(q))).toBeUndefined();
+      // La fórmula usa las ENTRADAS y las DEVOLUCIONES
+      const formula = consultas.find((q) => q.includes("AS devoluciones_efectivo"));
+      expect(formula).toContain("'ENTRADA'");
+      expect(formula).toContain("'DEVOLUCION'");
+    });
+
+    it("getresumencaja: efectivo_en_caja usa la misma fórmula, la devolución no cuenta como gasto y resta de ventas netas", async () => {
+      mockCajaConMovimientos();
+
+      const res = await request(app).get("/getresumencaja").set(AUTH_HEADER);
+
+      expect(res.status).toBe(200);
+      const data = res.body.data ?? res.body;
+      expect(data.efectivo_en_caja).toBe(1450);
+      expect(data.total_gastos).toBe(150);
+      expect(data.total_devoluciones).toBe(400);
+      expect(data.devoluciones_efectivo).toBe(300);
+      expect(data.ventas_netas).toBe(1600);
+      expect(data.ganancia_neta).toBe(1450);
+
+      const consultas = mockPool.query.mock.calls.map((c) => textoSql(c[0]));
+      expect(consultas.find((q) => /^\s*UPDATE/i.test(q))).toBeUndefined();
+    });
+  });
 });

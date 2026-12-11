@@ -218,7 +218,12 @@ router.put("/putventa/:id", requireAuth, VentaController.update);
  *   post:
  *     tags:
  *       - Venta
- *     summary: Anular una venta (revierte inventario + caja si fue efectivo)
+ *     summary: Anular una venta (regresa el stock; las de días anteriores generan una devolución en la caja de hoy y requieren administrador)
+ *     description: >
+ *       El motivo es obligatorio (mínimo 3 caracteres). Si la venta pertenece al periodo de la caja abierta actual, no se
+ *       registra ningún movimiento de caja (la venta simplemente sale de las ventas del día). Si es de un
+ *       día anterior o de un corte de caja ya cerrado, solo un administrador puede anularla y se registra hoy
+ *       un movimiento de caja tipo DEVOLUCION (en efectivo requiere caja abierta). Los montos de la venta no se modifican.
  *     parameters:
  *       - in: path
  *         name: id
@@ -226,16 +231,19 @@ router.put("/putventa/:id", requireAuth, VentaController.update);
  *         schema:
  *           type: integer
  *     requestBody:
- *       required: false
+ *       required: true
  *       content:
  *         application/json:
  *           schema:
  *             type: object
+ *             required:
+ *               - motivo
  *             properties:
  *               idUsuario:
  *                 type: integer
  *               motivo:
  *                 type: string
+ *                 minLength: 3
  *           example:
  *             idUsuario: 1
  *             motivo: "Cantidad incorrecta"
@@ -243,7 +251,9 @@ router.put("/putventa/:id", requireAuth, VentaController.update);
  *       200:
  *         description: Venta anulada
  *       400:
- *         description: Error de validación/reglas de negocio
+ *         description: Motivo faltante o muy corto, venta ya anulada, o sin caja abierta para devolución en efectivo
+ *       403:
+ *         description: Venta de un día anterior o de un corte ya cerrado y el usuario no es administrador
  */
 router.post("/anularventa/:id", requireAuth, VentaController.anular);
 
