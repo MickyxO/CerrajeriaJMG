@@ -1,31 +1,39 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { extractVehicleContext } from "../utils/automotriz";
+import { useBusquedaRefacciones } from "../../../hooks/useBusquedaRefacciones";
+
+const MODAL_CERRADO = {
+  isOpen: false,
+  serviceKey: null,
+  serviceId: null,
+  serviceName: "",
+  serviceNote: "",
+  searchQuery: "",
+  detectedBrand: "",
+  detectedComponent: "",
+  suggestedQuery: "",
+};
 
 export function useVincularRefaccion({ addItem, setAddedFeedback, catalogo }) {
   // Modal para vincular refacción / salida de inventario a un servicio
-  const [vincularModal, setVincularModal] = useState({
-    isOpen: false,
-    serviceKey: null,
-    serviceName: "",
-    serviceNote: "",
-    searchQuery: "",
-    detectedBrand: "",
-    detectedComponent: "",
-  });
+  const [vincularModal, setVincularModal] = useState(MODAL_CERRADO);
 
   // Abrir modal de vincular refacción a una línea de servicio
   const handleOpenVincularRefaccion = (serviceLine) => {
     const combinedText = `${serviceLine.nombre || ""} ${serviceLine.nota || ""}`;
     const detected = extractVehicleContext(combinedText);
 
+    // El texto detectado es solo una sugerencia (chips): no filtra hasta que el usuario la active.
     setVincularModal({
       isOpen: true,
       serviceKey: serviceLine.key,
+      serviceId: serviceLine.id ?? null,
       serviceName: serviceLine.nombre,
       serviceNote: serviceLine.nota || "",
-      searchQuery: detected.query || "",
+      searchQuery: "",
       detectedBrand: detected.brand,
       detectedComponent: detected.component,
+      suggestedQuery: detected.query || "",
     });
   };
 
@@ -49,46 +57,17 @@ export function useVincularRefaccion({ addItem, setAddedFeedback, catalogo }) {
     );
 
     setAddedFeedback({ name: partItem.Nombre, code: "Refacción Vinculada" });
-    setVincularModal({
-      isOpen: false,
-      serviceKey: null,
-      serviceName: "",
-      serviceNote: "",
-      searchQuery: "",
-      detectedBrand: "",
-      detectedComponent: "",
-    });
+    setVincularModal(MODAL_CERRADO);
     setTimeout(() => setAddedFeedback(null), 1800);
   };
 
-  // Artículos físicos filtrados para el modal de vincular refacción
-  const articulosParaVincular = useMemo(() => {
-    if (!vincularModal.isOpen) return [];
-    const q = vincularModal.searchQuery.trim().toLowerCase();
-    const allItems = catalogo.articulos || [];
+  // Búsqueda en servidor (debounce + cancelación) con respaldo local tolerante.
+  const busqueda = useBusquedaRefacciones({
+    activo: vincularModal.isOpen,
+    texto: vincularModal.searchQuery,
+    idServicio: vincularModal.serviceId,
+    articulosLocales: catalogo.articulos,
+  });
 
-    // Solo artículos físicos (no servicios)
-    const soloFisicos = allItems.filter(
-      (it) => !it.EsServicio && it.ClasificacionCategoria !== "Servicio" && it.NombreCategoria !== "Servicios"
-    );
-
-    if (!q) {
-      return soloFisicos.slice(0, 40);
-    }
-
-    // Dividir términos de búsqueda (ej. "chapa honda" busca items que contengan "chapa" Y "honda")
-    const terms = q.split(/\s+/).filter(Boolean);
-
-    return soloFisicos.filter((it) => {
-      const nombre = (it.Nombre || "").toLowerCase();
-      const codigo = (it.CodigoUbicacion || "").toLowerCase();
-      const marca = (it.CompatibilidadMarca || "").toLowerCase();
-      const cat = (it.NombreCategoria || "").toLowerCase();
-      const combo = `${nombre} ${codigo} ${marca} ${cat}`;
-
-      return terms.every((t) => combo.includes(t));
-    });
-  }, [vincularModal.isOpen, vincularModal.searchQuery, catalogo.articulos]);
-
-  return { vincularModal, setVincularModal, handleOpenVincularRefaccion, handleSelectRefaccionToLink, articulosParaVincular };
+  return { vincularModal, setVincularModal, handleOpenVincularRefaccion, handleSelectRefaccionToLink, busqueda, cerrarVincularModal: () => setVincularModal(MODAL_CERRADO) };
 }

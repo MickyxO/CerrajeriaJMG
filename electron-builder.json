@@ -42,7 +42,9 @@
   ],
   "asarUnpack": [
     "backend/**/*",
-    "frontend/dist/**/*"
+    "frontend/dist/**/*",
+    "**/node_modules/sharp/**",
+    "**/node_modules/@img/**"
   ],
   "extraResources": [
     {

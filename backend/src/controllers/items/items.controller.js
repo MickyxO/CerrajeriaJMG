@@ -1,8 +1,9 @@
 const ItemsService = require("../../services/items/items.service");
 const path = require("path");
 const fs = require("fs");
-const { ITEMS_UPLOAD_DIR } = require("../../middlewares/upload");
+const { ITEMS_UPLOAD_DIR, CATEGORIES_UPLOAD_DIR } = require("../../middlewares/upload");
 const { descargarImagen } = require("../../services/imagenes/descargarImagen");
+const { procesarImagen, eliminarMiniatura, regenerarFaltantes } = require("../../services/imagenes/miniaturas");
 
 function parseBool(value) {
     if (value === true || value === false) return value;
@@ -27,6 +28,7 @@ async function removeLocalImageFile(url) {
         const abs = path.resolve(ITEMS_UPLOAD_DIR, filename);
         if (abs.startsWith(ITEMS_UPLOAD_DIR)) {
             try {
+                await eliminarMiniatura(abs);
                 return await safeUnlink(abs);
             } catch (e) {
                 console.warn("[upload] No se pudo borrar archivo de imagen física:", abs, e?.message);
@@ -203,6 +205,7 @@ class ItemsController {
                 await removeLocalImageFile(oldItem.ImagenUrl);
             }
 
+            await procesarImagen(req.file.path);
             const imagenUrl = `/uploads/items/${req.file.filename}`;
             const result = await ItemsService.setImagenUrl(id, imagenUrl);
 
@@ -224,6 +227,7 @@ class ItemsController {
             }
 
             const filename = await descargarImagen(req.body?.url, ITEMS_UPLOAD_DIR);
+            await procesarImagen(path.join(ITEMS_UPLOAD_DIR, filename));
             if (oldItem.ImagenUrl) {
                 await removeLocalImageFile(oldItem.ImagenUrl);
             }
@@ -260,4 +264,19 @@ class ItemsController {
     }
 }
 
-module.exports = new ItemsController();
+/**
+ * Genera las miniaturas que falten de las imágenes ya existentes (items y categorías).
+ * Idempotente: las que ya tienen miniatura se omiten.
+ */
+async function regenerarMiniaturas(req, res) {
+    try {
+        const resultado = await regenerarFaltantes([ITEMS_UPLOAD_DIR, CATEGORIES_UPLOAD_DIR]);
+        return res.status(200).json({ message: "Miniaturas revisadas", ...resultado });
+    } catch (err) {
+        return res.status(500).json({ error: err.message });
+    }
+}
+
+const controller = new ItemsController();
+controller.regenerarMiniaturas = regenerarMiniaturas;
+module.exports = controller;

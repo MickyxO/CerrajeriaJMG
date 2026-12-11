@@ -2,9 +2,13 @@ import { formatMoney } from "../../../utils/formato";
 import { resolveImagenUrl, iconTextFromName } from "../utils/formato";
 import { IMAGE_VARIANTS } from "../../../utils/image";
 import { isServiceFlag } from "../utils/servicios";
+import ImagenMiniatura from "../../../components/common/ImagenMiniatura";
 
 export function renderItemCard(item, addItem, onPreviewImage) {
-  const src = resolveImagenUrl(item?.ImagenUrl, IMAGE_VARIANTS.THUMB);
+  // Sin foto propia se usa la imagen de la categoría (atenuada y con una marca para distinguirla).
+  const usaCategoria = !item?.ImagenUrl && Boolean(item?.ImagenCategoria);
+  const rawImagen = item?.ImagenUrl || item?.ImagenCategoria || null;
+  const src = resolveImagenUrl(rawImagen, IMAGE_VARIANTS.THUMB);
   const isService = isServiceFlag(item?.EsServicio);
   const lowStock =
     !isService &&
@@ -28,7 +32,7 @@ export function renderItemCard(item, addItem, onPreviewImage) {
           if (src && onPreviewImage) {
             e.stopPropagation();
             onPreviewImage({
-              src: resolveImagenUrl(item?.ImagenUrl, IMAGE_VARIANTS.LARGE) || src,
+              src: resolveImagenUrl(rawImagen, IMAGE_VARIANTS.LARGE) || src,
               name: item.Nombre,
               price: item.PrecioVenta,
               stock: item.StockActual,
@@ -54,12 +58,23 @@ export function renderItemCard(item, addItem, onPreviewImage) {
 
         {src ? (
           <>
-            <img
-              src={src}
+            <ImagenMiniatura
+              url={rawImagen}
               alt={item.Nombre || ""}
               loading="lazy"
-              className="h-full w-full object-contain transition-transform group-hover:scale-105"
+              className={`h-full w-full object-contain transition-transform group-hover:scale-105 ${usaCategoria ? "opacity-50 grayscale-[40%]" : ""}`}
+              placeholder={
+                <span className="text-xl font-extrabold text-slate-300">{iconTextFromName(item.Nombre)}</span>
+              }
             />
+            {usaCategoria ? (
+              <span
+                className="absolute bottom-1.5 left-1.5 z-10 rounded-md bg-slate-700/70 px-1.5 py-0.5 text-[9px] font-bold text-white"
+                title="Imagen de la categoría (el artículo no tiene foto propia)"
+              >
+                Categoría
+              </span>
+            ) : null}
             {/* Botón flotante discreto de zoom para máxima descubribilidad */}
             <button
               type="button"
@@ -68,7 +83,7 @@ export function renderItemCard(item, addItem, onPreviewImage) {
                 e.stopPropagation();
                 if (onPreviewImage) {
                   onPreviewImage({
-                    src: resolveImagenUrl(item?.ImagenUrl, IMAGE_VARIANTS.LARGE) || src,
+                    src: resolveImagenUrl(rawImagen, IMAGE_VARIANTS.LARGE) || src,
                     name: item.Nombre,
                     price: item.PrecioVenta,
                     stock: item.StockActual,

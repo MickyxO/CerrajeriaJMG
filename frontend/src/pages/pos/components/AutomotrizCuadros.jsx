@@ -1,12 +1,10 @@
-import { resolveImagenUrl } from "../utils/formato";
-import { IMAGE_VARIANTS } from "../../../utils/image";
+import ImagenMiniatura from "../../../components/common/ImagenMiniatura";
 import { renderCategoriaIcon } from "../utils/categoriaIcon";
 
 export default function AutomotrizCuadros({ categoriasPorMacro, articulosEnMacroActiva, handleSelectSubcategoria }) {
   return (
     <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
       {(categoriasPorMacro.AUTOMOTRIZ || []).map((cat) => {
-        const catImg = resolveImagenUrl(cat?.ImagenUrl, IMAGE_VARIANTS.THUMB);
         const totalArticulos = articulosEnMacroActiva.filter(
           (it) => String(it.IdCategoria) === String(cat.IdCategoria)
         ).length;
@@ -20,11 +18,13 @@ export default function AutomotrizCuadros({ categoriasPorMacro, articulosEnMacro
             className="group flex min-h-[140px] flex-col items-center justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-center shadow-xs transition-all hover:-translate-y-1 hover:border-blue-500 hover:shadow-md active:scale-95 cursor-pointer"
           >
             <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-blue-50 text-2xl transition-transform group-hover:scale-110">
-              {catImg ? (
-                <img src={catImg} alt="" className="h-full w-full object-contain" />
-              ) : (
-                renderCategoriaIcon(cat.NombreCategoria, "text-blue-600")
-              )}
+              <ImagenMiniatura
+                url={cat?.ImagenUrl}
+                alt=""
+                loading="lazy"
+                className="h-full w-full object-contain"
+                placeholder={renderCategoriaIcon(cat.NombreCategoria, "text-blue-600")}
+              />
             </div>
             <strong className="mt-1.5 text-xs font-bold text-slate-800 leading-tight group-hover:text-blue-600">
               {cat.NombreCategoria}

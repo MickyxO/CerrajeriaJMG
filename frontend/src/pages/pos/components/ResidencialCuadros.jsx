@@ -1,5 +1,4 @@
-import { resolveImagenUrl } from "../utils/formato";
-import { IMAGE_VARIANTS } from "../../../utils/image";
+import ImagenMiniatura from "../../../components/common/ImagenMiniatura";
 import { RESIDENCIAL_FAST_KEYS } from "../utils/constantes";
 import { renderCategoriaIcon } from "../utils/categoriaIcon";
 import SubmenuModelosFrecuentes from "./SubmenuModelosFrecuentes";
@@ -21,8 +20,6 @@ export default function ResidencialCuadros({
 }) {
   const chapaCat = (categoriasPorMacro.RESIDENCIAL || []).find((c) => c.NombreCategoria === "Chapas");
   const candadoCat = (categoriasPorMacro.RESIDENCIAL || []).find((c) => c.NombreCategoria === "Candados");
-  const chapaImg = resolveImagenUrl(chapaCat?.ImagenUrl, IMAGE_VARIANTS.THUMB);
-  const candadoImg = resolveImagenUrl(candadoCat?.ImagenUrl, IMAGE_VARIANTS.THUMB);
   const chapaCount = chapaCat ? articulosEnMacroActiva.filter((it) => String(it.IdCategoria) === String(chapaCat.IdCategoria)).length : 0;
   const candadoCount = candadoCat ? articulosEnMacroActiva.filter((it) => String(it.IdCategoria) === String(candadoCat.IdCategoria)).length : 0;
 
@@ -91,11 +88,13 @@ export default function ResidencialCuadros({
           className="group flex min-h-[140px] flex-col items-center justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-center shadow-xs transition-all hover:-translate-y-1 hover:border-amber-400 hover:shadow-md active:scale-95 cursor-pointer"
         >
           <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-amber-50 text-2xl transition-transform group-hover:scale-110">
-            {chapaImg ? (
-              <img src={chapaImg} alt="Chapas" className="h-full w-full object-contain" />
-            ) : (
-              renderCategoriaIcon("Chapas", "text-amber-700")
-            )}
+            <ImagenMiniatura
+              url={chapaCat?.ImagenUrl}
+              alt="Chapas"
+              loading="lazy"
+              className="h-full w-full object-contain"
+              placeholder={renderCategoriaIcon("Chapas", "text-amber-700")}
+            />
           </div>
           <strong className="mt-1.5 text-xs font-bold text-slate-800 leading-tight group-hover:text-amber-700">
             Chapas
@@ -116,11 +115,13 @@ export default function ResidencialCuadros({
           className="group flex min-h-[140px] flex-col items-center justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-center shadow-sm transition-all hover:-translate-y-1 hover:border-amber-400 hover:shadow-md active:scale-95 cursor-pointer"
         >
           <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-amber-50 text-2xl transition-transform group-hover:scale-110">
-            {candadoImg ? (
-              <img src={candadoImg} alt="Candados" className="h-full w-full object-contain" />
-            ) : (
-              renderCategoriaIcon("Candados", "text-amber-700")
-            )}
+            <ImagenMiniatura
+              url={candadoCat?.ImagenUrl}
+              alt="Candados"
+              loading="lazy"
+              className="h-full w-full object-contain"
+              placeholder={renderCategoriaIcon("Candados", "text-amber-700")}
+            />
           </div>
           <strong className="mt-1.5 text-xs font-bold text-slate-800 leading-tight group-hover:text-amber-700">
             Candados

@@ -21,6 +21,7 @@ const cajaRoutes = require("./routes/caja/caja.routes");
 const usuariosRoutes = require("./routes/usuarios/usuarios.routes");
 const inventarioRoutes = require("./routes/inventario/inventario.routes");
 const reportesRoutes = require("./routes/reportes/reportes.routes");
+const refaccionesRoutes = require("./routes/refacciones/refacciones.routes");
 const CajaService = require("./services/caja/caja.service");
 const pool = require("./config/db");
 
@@ -66,6 +67,7 @@ app.use("/", cajaRoutes);
 app.use("/", usuariosRoutes);
 app.use("/", inventarioRoutes);
 app.use("/", reportesRoutes);
+app.use("/", refaccionesRoutes);
 
 // Swagger UI local
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(SwaggerSpeci));

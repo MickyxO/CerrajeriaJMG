@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { itemsService } from "../../../services/items.service";
 import { inventarioService } from "../../../services/inventario.service";
+import { useBusquedaRefacciones } from "../../../hooks/useBusquedaRefacciones";
+import { extractVehicleContext } from "../../pos/utils/automotriz";
 
 export function useVincularRefaccion({ items, setItems, activeTab, loadMovimientos, userId }) {
   // Modal: Vincular Refacción a Servicio (Salida de Stock)
@@ -27,18 +29,21 @@ export function useVincularRefaccion({ items, setItems, activeTab, loadMovimient
     setRefaccionSuccess(null);
   }
 
-  const refaccionesDisponibles = useMemo(() => {
-    const fisicos = items.filter((it) => !it.EsServicio && it.Activo);
-    if (!refaccionBusqueda.trim()) return fisicos.slice(0, 40);
-    const q = refaccionBusqueda.trim().toLowerCase();
-    const tokens = q.split(/\s+/).filter(Boolean);
-    return fisicos
-      .filter((it) => {
-        const target = `${it.Nombre || ""} ${it.CompatibilidadMarca || ""} ${it.CodigoUbicacion || ""} ${it.IdItem || ""}`.toLowerCase();
-        return tokens.every((token) => target.includes(token));
-      })
-      .slice(0, 40);
-  }, [items, refaccionBusqueda]);
+  const servId = vincularServicio ? (vincularServicio.IdItem ?? vincularServicio.id_item) : null;
+
+  // Sugerencias del nombre del servicio (solo chips/placeholder, nunca filtran solas).
+  const sugerenciasRefaccion = useMemo(
+    () => extractVehicleContext(vincularServicio?.Nombre || ""),
+    [vincularServicio?.Nombre]
+  );
+
+  // Búsqueda en servidor (debounce + cancelación) con frecuentes del servicio y respaldo local tolerante.
+  const busquedaRefaccion = useBusquedaRefacciones({
+    activo: Boolean(vincularServicio),
+    texto: refaccionBusqueda,
+    idServicio: servId,
+    articulosLocales: items,
+  });
 
   async function handleGuardarRefaccionVinculada(e) {
     if (e) e.preventDefault();
@@ -191,7 +196,8 @@ export function useVincularRefaccion({ items, setItems, activeTab, loadMovimient
     refaccionError,
     refaccionSuccess,
     openVincularRefaccionModal,
-    refaccionesDisponibles,
+    busquedaRefaccion,
+    sugerenciasRefaccion,
     handleGuardarRefaccionVinculada,
     handleDesvincularRefaccion,
     handleConfirmarSalidaRefaccion,

@@ -63,7 +63,7 @@ class ItemsService {
         try {
             await ensureSchemaColumns();
             const query = `
-                SELECT i.*, c.nombre as nombre_categoria, c.clasificacion as clasificacion_categoria,
+                SELECT i.*, c.nombre as nombre_categoria, c.clasificacion as clasificacion_categoria, c.imagen_url as imagen_categoria,
                        r.nombre as nombre_refaccion_vinculada, r.stock_actual as stock_refaccion_vinculada, r.codigo_ubicacion as ubicacion_refaccion_vinculada
                 FROM items i
                 INNER JOIN categorias c ON i.id_categoria = c.id_categoria
@@ -78,6 +78,7 @@ class ItemsService {
                 const item = this._mapRowToModel(row);
                 item.NombreCategoria = row.nombre_categoria; 
                 item.ClasificacionCategoria = row.clasificacion_categoria;
+                item.ImagenCategoria = row.imagen_categoria || null;
                 return item;
             });
 
@@ -346,7 +347,8 @@ class ItemsService {
                     r.stock_actual AS stock_refaccion_vinculada,
                     r.codigo_ubicacion AS ubicacion_refaccion_vinculada,
                     c.nombre AS nombre_categoria,
-                    c.clasificacion AS clasificacion_categoria
+                    c.clasificacion AS clasificacion_categoria,
+                    c.imagen_url AS imagen_categoria
                 FROM items i
                 INNER JOIN categorias c ON c.id_categoria = i.id_categoria
                 LEFT JOIN items r ON i.id_item_refaccion = r.id_item
@@ -373,6 +375,7 @@ class ItemsService {
                 IdCategoria: row.id_categoria,
                 NombreCategoria: row.nombre_categoria,
                 ClasificacionCategoria: row.clasificacion_categoria,
+                ImagenCategoria: row.imagen_categoria || null,
                 PrecioVenta: row.precio_venta,
                 EsServicio: row.es_servicio,
                 StockActual: row.stock_actual,

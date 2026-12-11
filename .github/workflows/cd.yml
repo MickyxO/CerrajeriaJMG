@@ -27,7 +27,16 @@ jobs:
 
       - name: Install backend dependencies (production only)
         working-directory: backend
-        run: npm install --omit=dev
+        run: npm install --omit=dev --os=win32 --cpu=x64 --include=optional
+
+      - name: Verify sharp win32-x64 binary
+        working-directory: backend
+        shell: powershell
+        run: |
+          if (!(Test-Path "node_modules/@img/sharp-win32-x64")) {
+            throw "Falta el binario @img/sharp-win32-x64 en backend/node_modules"
+          }
+          node -e "const sharp = require('sharp'); console.log('sharp OK:', sharp.versions);"
 
       - name: Install frontend dependencies
         working-directory: frontend

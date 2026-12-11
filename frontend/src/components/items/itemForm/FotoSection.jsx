@@ -1,5 +1,5 @@
-import { API_URL } from "../../../services/api";
-import { resolveImageUrl } from "../../../utils/image";
+import SelectorImagen from "../../common/SelectorImagen";
+import ImagenMiniatura from "../../common/ImagenMiniatura";
 
 export default function FotoSection({ form }) {
   const {
@@ -20,8 +20,8 @@ export default function FotoSection({ form }) {
       {currentImageUrl && !eliminarFoto && (
         <div className="flex items-center justify-between gap-3 p-2.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
           <div className="flex items-center gap-3 min-w-0">
-            <img
-              src={resolveImageUrl(currentImageUrl, { apiBaseUrl: API_URL })}
+            <ImagenMiniatura
+              url={currentImageUrl}
               alt="Foto actual"
               className="h-12 w-12 rounded-xl object-cover border border-slate-200 shrink-0"
             />
@@ -57,34 +57,19 @@ export default function FotoSection({ form }) {
         </div>
       )}
 
-      {uploadFile && (
-        <div className="flex items-center justify-between p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-800 font-bold">
-          <span className="truncate">Foto nueva seleccionada: {uploadFile.name}</span>
-          <button
-            type="button"
-            onClick={() => setUploadFile(null)}
-            className="text-xs text-blue-600 hover:text-blue-900 underline font-black cursor-pointer ml-2"
-          >
-            Quitar
-          </button>
-        </div>
-      )}
+      <SelectorImagen
+        archivo={uploadFile}
+        onChange={(file) => {
+          setUploadFile(file);
+          if (file) {
+            setEliminarFoto(false);
+            setRemoteImageUrl("");
+          }
+        }}
+      />
 
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        <input
-          type="file"
-          accept="image/*"
-          className="text-xs text-slate-500 file:mr-2 file:rounded-xl file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
-          onChange={(e) => {
-            const file = e.target.files?.[0] || null;
-            setUploadFile(file);
-            if (file) {
-              setEliminarFoto(false);
-              setRemoteImageUrl("");
-            }
-          }}
-        />
-        <span className="text-[11px] text-slate-400">o URL:</span>
+        <span className="text-[11px] text-slate-400">o desde una URL:</span>
         <input
           type="url"
           placeholder="https://ejemplo.com/foto.jpg"

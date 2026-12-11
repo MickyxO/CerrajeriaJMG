@@ -3,6 +3,7 @@ const path = require("path");
 const fs = require("fs");
 const { CATEGORIES_UPLOAD_DIR } = require("../../middlewares/upload");
 const { descargarImagen } = require("../../services/imagenes/descargarImagen");
+const { procesarImagen, eliminarMiniatura } = require("../../services/imagenes/miniaturas");
 
 async function safeUnlink(absPath) {
     try {
@@ -11,6 +12,20 @@ async function safeUnlink(absPath) {
     } catch (e) {
         if (e && (e.code === "ENOENT" || e.code === "ENOTDIR")) return false;
         throw e;
+    }
+}
+
+/** Borra del disco la imagen anterior de una categoría y su miniatura. Nunca lanza. */
+async function borrarImagenAnterior(url) {
+    if (!url || !String(url).startsWith("/uploads/categorias/")) return;
+    const filename = String(url).split("/uploads/categorias/")[1] || "";
+    const abs = path.resolve(CATEGORIES_UPLOAD_DIR, filename);
+    if (!abs.startsWith(CATEGORIES_UPLOAD_DIR)) return;
+    try {
+        await eliminarMiniatura(abs);
+        await safeUnlink(abs);
+    } catch (e) {
+        console.warn("[upload] No se pudo borrar la imagen anterior de la categoría:", e?.message);
     }
 }
 
@@ -91,6 +106,9 @@ class CategoriaController {
                 return res.status(400).json({ error: "No se recibió archivo de imagen." });
             }
 
+            const anterior = await CategoriaService.getCategoriaById(id).catch(() => null);
+            await procesarImagen(req.file.path);
+            await borrarImagenAnterior(anterior?.ImagenUrl);
             const imagenUrl = `/uploads/categorias/${req.file.filename}`;
             const result = await CategoriaService.setImagenUrl(id, imagenUrl);
             return res.status(200).json({ message: "Imagen de categoría actualizada correctamente", result });
@@ -111,6 +129,8 @@ class CategoriaController {
             }
 
             const filename = await descargarImagen(req.body?.url, CATEGORIES_UPLOAD_DIR);
+            await procesarImagen(path.join(CATEGORIES_UPLOAD_DIR, filename));
+            await borrarImagenAnterior(categoria.ImagenUrl);
             const result = await CategoriaService.setImagenUrl(id, `/uploads/categorias/${filename}`);
             return res.status(200).json({ message: "Imagen de categoría actualizada correctamente", result });
         } catch (err) {
@@ -140,6 +160,7 @@ class CategoriaController {
                 const abs = path.resolve(CATEGORIES_UPLOAD_DIR, filename);
                 if (abs.startsWith(CATEGORIES_UPLOAD_DIR)) {
                     try {
+                        await eliminarMiniatura(abs);
                         storageDeleted = await safeUnlink(abs);
                     } catch (e) {
                         storageWarning = e?.message || "No se pudo eliminar el archivo local.";

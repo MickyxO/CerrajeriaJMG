@@ -117,7 +117,8 @@ export default function PosPage() {
     setVincularModal,
     handleOpenVincularRefaccion,
     handleSelectRefaccionToLink,
-    articulosParaVincular,
+    busqueda,
+    cerrarVincularModal,
   } = useVincularRefaccion({ addItem, setAddedFeedback, catalogo });
   const {
     showDesperdicioModal,
@@ -372,7 +373,8 @@ export default function PosPage() {
         <ModalVincularRefaccion
           vincularModal={vincularModal}
           setVincularModal={setVincularModal}
-          articulosParaVincular={articulosParaVincular}
+          busqueda={busqueda}
+          cerrarVincularModal={cerrarVincularModal}
           handleSelectRefaccionToLink={handleSelectRefaccionToLink}
         />
       )}

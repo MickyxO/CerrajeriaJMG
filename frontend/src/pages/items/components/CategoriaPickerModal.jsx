@@ -1,5 +1,4 @@
-import { resolveImageUrl } from "../../../utils/image";
-import { API_URL } from "../../../services/api";
+import ImagenMiniatura from "../../../components/common/ImagenMiniatura";
 import { normalizeClasif } from "../utils/clasificacion";
 
 export default function CategoriaPickerModal({ items, categorias, categoriasParaPicker, countPorCategoria, catPickerSearch, setCatPickerSearch, catPickerMacro, setCatPickerMacro, selectedCategoria, setSelectedCategoria, filtroMacro, setFiltroMacro, setShowCatPickerModal }) {
@@ -120,7 +119,35 @@ export default function CategoriaPickerModal({ items, categorias, categoriasPara
               const catName = cat.NombreCategoria ?? cat.nombre;
               const catClasif = normalizeClasif(cat.Clasificacion ?? cat.clasificacion);
               const count = countPorCategoria.get(catIdStr) || 0;
-              const imgUrl = cat.ImagenUrl ?? cat.imagen_url ? resolveImageUrl(cat.ImagenUrl ?? cat.imagen_url, { apiBaseUrl: API_URL }) : null;
+              const imgUrl = cat.ImagenUrl ?? cat.imagen_url ?? null;
+
+              const iconoCategoria = (
+                <div className={`flex h-12 w-12 items-center justify-center rounded-2xl border mb-2.5 transition-transform group-hover:scale-105 ${
+                  isSelected ? "border-blue-200 bg-blue-100 text-blue-700" : "border-slate-200 bg-slate-100 text-slate-500"
+                }`}>
+                  {catClasif === "Automotriz" ? (
+                    <svg className="h-6 w-6 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.5 2.8C1.4 11.2 1 12 1 13v3c0 .6.4 1 1 1h2" />
+                      <circle cx="7" cy="17" r="2" />
+                      <circle cx="17" cy="17" r="2" />
+                    </svg>
+                  ) : catClasif === "Residencial" ? (
+                    <svg className="h-6 w-6 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                      <polyline points="9 22 9 12 15 12 15 22" />
+                    </svg>
+                  ) : catClasif === "Servicios" ? (
+                    <svg className="h-6 w-6 text-purple-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+                    </svg>
+                  ) : (
+                    <svg className="h-6 w-6 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m21 2-2 2m-1.5 1.5L10 13l-4 4-2-2 4-4 7.5-7.5" />
+                      <circle cx="7.5" cy="16.5" r="3.5" />
+                    </svg>
+                  )}
+                </div>
+              );
 
               return (
                 <button
@@ -140,39 +167,13 @@ export default function CategoriaPickerModal({ items, categorias, categoriasPara
                       : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
                   }`}
                 >
-                  {imgUrl ? (
-                    <img
-                      src={imgUrl}
-                      alt={catName}
-                      className="h-12 w-12 rounded-2xl border border-slate-200 object-cover p-0.5 mb-2.5 transition-transform group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className={`flex h-12 w-12 items-center justify-center rounded-2xl border mb-2.5 transition-transform group-hover:scale-105 ${
-                      isSelected ? "border-blue-200 bg-blue-100 text-blue-700" : "border-slate-200 bg-slate-100 text-slate-500"
-                    }`}>
-                      {catClasif === "Automotriz" ? (
-                        <svg className="h-6 w-6 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.5 2.8C1.4 11.2 1 12 1 13v3c0 .6.4 1 1 1h2" />
-                          <circle cx="7" cy="17" r="2" />
-                          <circle cx="17" cy="17" r="2" />
-                        </svg>
-                      ) : catClasif === "Residencial" ? (
-                        <svg className="h-6 w-6 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-                          <polyline points="9 22 9 12 15 12 15 22" />
-                        </svg>
-                      ) : catClasif === "Servicios" ? (
-                        <svg className="h-6 w-6 text-purple-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-                        </svg>
-                      ) : (
-                        <svg className="h-6 w-6 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="m21 2-2 2m-1.5 1.5L10 13l-4 4-2-2 4-4 7.5-7.5" />
-                          <circle cx="7.5" cy="16.5" r="3.5" />
-                        </svg>
-                      )}
-                    </div>
-                  )}
+                  <ImagenMiniatura
+                    url={imgUrl}
+                    alt={catName}
+                    loading="lazy"
+                    className="h-12 w-12 rounded-2xl border border-slate-200 object-cover p-0.5 mb-2.5 transition-transform group-hover:scale-105"
+                    placeholder={iconoCategoria}
+                  />
 
                   <span className="text-xs font-black text-slate-800 line-clamp-1">{catName}</span>
                   <div className="mt-1 flex items-center gap-1.5">

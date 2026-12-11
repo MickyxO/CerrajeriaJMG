@@ -27,3 +27,17 @@ export function resolveImageUrl(raw, { apiBaseUrl } = {}) {
 		return value;
 	}
 }
+
+/**
+ * Deriva la ruta de la miniatura (`<nombre>.thumb.webp`) de una imagen local /uploads/...
+ * Devuelve null si la imagen es externa o ya es una miniatura.
+ */
+export function miniaturaDe(raw) {
+	const value = (raw ?? "").toString().trim().replace(/\\/g, "/");
+	if (!value.startsWith("/uploads/")) return null;
+	const [ruta, query] = value.split("?");
+	if (ruta.toLowerCase().endsWith(".thumb.webp")) return null;
+	const reemplazada = ruta.replace(/\.[^./]+$/, ".thumb.webp");
+	if (reemplazada === ruta) return null;
+	return query ? `${reemplazada}?${query}` : reemplazada;
+}

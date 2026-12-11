@@ -4,5 +4,7 @@ export function emptyCategoriaForm() {
     NombreCategoria: "",
     Clasificacion: "Automotriz",
     ImagenUrl: null,
+    ArchivoImagen: null,
+    EliminarImagen: false,
   };
 }

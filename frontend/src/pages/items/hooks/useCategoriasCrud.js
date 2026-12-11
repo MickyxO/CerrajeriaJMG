@@ -24,6 +24,8 @@ export function useCategoriasCrud({ confirm, loadAll }) {
       NombreCategoria: cat.NombreCategoria ?? cat.nombre ?? "",
       Clasificacion: cat.Clasificacion ?? cat.clasificacion ?? "Automotriz",
       ImagenUrl: cat.ImagenUrl ?? cat.imagen_url ?? null,
+      ArchivoImagen: null,
+      EliminarImagen: false,
     });
     setCatFormError(null);
     setShowCatModal(true);
@@ -45,10 +47,26 @@ export function useCategoriasCrud({ confirm, loadAll }) {
         Clasificacion: catForm.Clasificacion.trim() || "Automotriz",
       };
 
-      if (catForm.IdCategoria) {
-        await categoriaService.actualizarCategoria(catForm.IdCategoria, payload);
+      let idCategoria = catForm.IdCategoria;
+      if (idCategoria) {
+        await categoriaService.actualizarCategoria(idCategoria, payload);
       } else {
-        await categoriaService.crearCategoria(payload);
+        const creada = await categoriaService.crearCategoria(payload);
+        idCategoria = creada?.id ?? null;
+      }
+
+      // Imagen: la categoría ya quedó guardada; si la imagen falla se deja el modal abierto para reintentar.
+      try {
+        if (idCategoria && catForm.ArchivoImagen) {
+          await categoriaService.subirImagen(idCategoria, catForm.ArchivoImagen);
+        } else if (idCategoria && catForm.EliminarImagen && catForm.ImagenUrl) {
+          await categoriaService.eliminarImagen(idCategoria);
+        }
+      } catch (imgErr) {
+        await loadAll();
+        setCatForm((prev) => ({ ...prev, IdCategoria: idCategoria ?? prev.IdCategoria }));
+        setCatFormError(`La categoría se guardó, pero la imagen no: ${imgErr?.message || "error desconocido"}`);
+        return;
       }
 
       await loadAll();

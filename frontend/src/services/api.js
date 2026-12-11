@@ -88,7 +88,7 @@ function getStoredToken() {
 
 export async function apiRequest(
 	path,
-	{ method = "GET", params, body, headers } = {}
+	{ method = "GET", params, body, headers, signal } = {}
 ) {
 	const url = buildUrl(path, params);
 	const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
@@ -102,6 +102,7 @@ export async function apiRequest(
 			...(headers || {}),
 		},
 		body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
+		signal,
 	});
 
 	const data = await parseResponse(response);

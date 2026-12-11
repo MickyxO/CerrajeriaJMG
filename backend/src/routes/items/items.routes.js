@@ -383,6 +383,21 @@ router.put("/putitemimagen/:id", requireAuth, uploadItemImage.single("imagen"),
 
 /**
  * @swagger
+ * /regenerarminiaturas:
+ *   post:
+ *     tags: [Items]
+ *     summary: Generar las miniaturas faltantes de las imágenes ya guardadas (solo administrador)
+ *     description: Recorre las carpetas de uploads (items y categorías) y crea `<nombre>.thumb.webp` donde falte. Es idempotente.
+ *     responses:
+ *       200:
+ *         description: Resumen (revisadas, generadas, existentes, fallidas, sharpDisponible)
+ *       403:
+ *         description: Requiere administrador
+ */
+router.post("/regenerarminiaturas", requireAuth, requireAdmin, ItemsController.regenerarMiniaturas);
+
+/**
+ * @swagger
  * /putitemimagenurl/{id}:
  *   put:
  *     tags:

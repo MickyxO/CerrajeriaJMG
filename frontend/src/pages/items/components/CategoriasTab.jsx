@@ -1,3 +1,4 @@
+import ImagenMiniatura from "../../../components/common/ImagenMiniatura";
 
 export default function CategoriasTab({ categorias, items, openNewCatModal, openEditCatModal, handleDeleteCategoria }) {
   return (
@@ -19,7 +20,16 @@ export default function CategoriasTab({ categorias, items, openNewCatModal, open
           const id = c.IdCategoria ?? c.id_categoria;
           const name = c.NombreCategoria ?? c.nombre;
           const clasif = c.Clasificacion ?? c.clasificacion ?? "General";
+          const imgUrl = c.ImagenUrl ?? c.imagen_url ?? null;
           const countItems = items.filter((it) => String(it.IdCategoria) === String(id)).length;
+          const iconoCategoria = (
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
+              <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+                <line x1="7" y1="7" x2="7.01" y2="7" />
+              </svg>
+            </div>
+          );
 
           return (
             <div
@@ -27,12 +37,13 @@ export default function CategoriasTab({ categorias, items, openNewCatModal, open
               className="flex items-center justify-between rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs"
             >
               <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
-                  <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
-                    <line x1="7" y1="7" x2="7.01" y2="7" />
-                  </svg>
-                </div>
+                <ImagenMiniatura
+                  url={imgUrl}
+                  alt={name}
+                  loading="lazy"
+                  className="h-12 w-12 shrink-0 rounded-2xl border border-slate-200 bg-white object-cover p-0.5"
+                  placeholder={iconoCategoria}
+                />
                 <div>
                   <strong className="text-sm font-black text-slate-900">{name}</strong>
                   <div className="flex items-center gap-2 text-[11px] text-slate-500 font-medium">

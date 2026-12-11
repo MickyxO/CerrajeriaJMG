@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { SENTENCIAS_ESQUEMA_BUSQUEDA } = require('../utils/busquedaRefacciones');
 
 if (!process.env.DATABASE_URL) {
   const envCandidates = [
@@ -103,6 +104,9 @@ async function ensureDatabaseSchema(client) {
     // Las devoluciones de ventas usan tipo_movimiento = 'DEVOLUCION'. Si una instalación tuviera el CHECK
     // por defecto sobre tipo_movimiento, se retira para admitir el valor nuevo (no hace nada si no existe).
     "ALTER TABLE movimientos_caja DROP CONSTRAINT IF EXISTS movimientos_caja_tipo_movimiento_check",
+    // Búsqueda tolerante de refacciones (pg_trgm + unaccent + índice GIN). Si faltan permisos para crear
+    // las extensiones, el servicio de refacciones usa una estrategia de respaldo sin extensiones.
+    ...SENTENCIAS_ESQUEMA_BUSQUEDA,
   ];
 
   for (const sentencia of sentencias) {

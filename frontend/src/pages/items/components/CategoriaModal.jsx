@@ -1,4 +1,6 @@
 import Select from "../../../components/common/Select";
+import SelectorImagen from "../../../components/common/SelectorImagen";
+import ImagenMiniatura from "../../../components/common/ImagenMiniatura";
 
 export default function CategoriaModal({ catForm, setCatForm, catFormError, isSavingCat, setShowCatModal, handleSaveCategoria }) {
   return (
@@ -54,6 +56,45 @@ export default function CategoriaModal({ catForm, setCatForm, catFormError, isSa
                 { value: "Servicios", label: "Servicios" },
                 { value: "Accesorios", label: "Accesorios y Herramientas" },
               ]}
+            />
+          </div>
+
+          <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+            <span className="font-bold text-slate-700">Imagen de la categoría</span>
+            {catForm.ImagenUrl && !catForm.EliminarImagen && !catForm.ArchivoImagen && (
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-2.5">
+                <div className="flex min-w-0 items-center gap-3">
+                  <ImagenMiniatura
+                    url={catForm.ImagenUrl}
+                    alt="Imagen actual"
+                    className="h-12 w-12 shrink-0 rounded-xl border border-slate-200 object-cover"
+                  />
+                  <span className="truncate text-xs font-bold text-slate-800">Imagen actual asignada</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCatForm((prev) => ({ ...prev, EliminarImagen: true }))}
+                  className="shrink-0 cursor-pointer rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                >
+                  Borrar imagen
+                </button>
+              </div>
+            )}
+            {catForm.EliminarImagen && !catForm.ArchivoImagen && (
+              <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs font-bold text-rose-800">
+                <span>La imagen se eliminará al guardar.</span>
+                <button
+                  type="button"
+                  onClick={() => setCatForm((prev) => ({ ...prev, EliminarImagen: false }))}
+                  className="cursor-pointer text-xs font-black text-rose-700 underline hover:text-rose-950"
+                >
+                  Deshacer
+                </button>
+              </div>
+            )}
+            <SelectorImagen
+              archivo={catForm.ArchivoImagen}
+              onChange={(file) => setCatForm((prev) => ({ ...prev, ArchivoImagen: file, EliminarImagen: file ? false : prev.EliminarImagen }))}
             />
           </div>
 

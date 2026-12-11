@@ -1,5 +1,6 @@
 import { Wrench } from "lucide-react";
 import { resolveImageUrl } from "../../../utils/image";
+import ImagenMiniatura from "../../../components/common/ImagenMiniatura";
 import { API_URL } from "../../../services/api";
 import { formatMoney } from "../../../utils/formato";
 
@@ -26,7 +27,23 @@ export default function ItemsTable({ itemsFiltrados, isLoading, catMap, setZoomS
             const isOut = !esServicio && stock === 0;
 
             const catName = catMap.get(String(item.IdCategoria)) || item.NombreCategoria || "-";
-            const imgUrl = item.ImagenUrl ? resolveImageUrl(item.ImagenUrl, { apiBaseUrl: API_URL }) : null;
+            const usaCategoria = !item.ImagenUrl && Boolean(item.ImagenCategoria);
+            const rawImagen = item.ImagenUrl || item.ImagenCategoria || null;
+            const imgUrl = rawImagen ? resolveImageUrl(rawImagen, { apiBaseUrl: API_URL }) : null;
+
+            const placeholderIcono = (
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-slate-100 text-slate-400">
+                {esServicio ? (
+                  <svg className="h-5 w-5 text-purple-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+                  </svg>
+                ) : (
+                  <svg className="h-5 w-5 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="m21 2-2 2m-1.5 1.5L10 13l-4 4-2-2 4-4 7.5-7.5" /><circle cx="7.5" cy="16.5" r="3.5" />
+                  </svg>
+                )}
+              </div>
+            );
 
             return (
               <tr key={item.IdItem} className="hover:bg-slate-50/70 transition-colors">
@@ -34,24 +51,17 @@ export default function ItemsTable({ itemsFiltrados, isLoading, catMap, setZoomS
                 <td className="py-3.5 pl-6 pr-3">
                   <div className="flex items-center gap-3">
                     {imgUrl ? (
-                      <img
-                        src={imgUrl}
+                      <ImagenMiniatura
+                        url={rawImagen}
                         alt={item.Nombre}
+                        loading="lazy"
                         onClick={() => setZoomSrc(imgUrl)}
-                        className="h-11 w-11 shrink-0 rounded-2xl border border-slate-200 object-cover p-0.5 cursor-zoom-in hover:scale-105 transition-transform"
+                        title={usaCategoria ? "Imagen de la categoría (sin foto propia)" : undefined}
+                        className={`h-11 w-11 shrink-0 rounded-2xl border p-0.5 object-cover cursor-zoom-in hover:scale-105 transition-transform ${usaCategoria ? "border-dashed border-slate-300 opacity-50 grayscale-[40%]" : "border-slate-200"}`}
+                        placeholder={placeholderIcono}
                       />
                     ) : (
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-slate-100 text-slate-400">
-                        {esServicio ? (
-                          <svg className="h-5 w-5 text-purple-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-                          </svg>
-                        ) : (
-                          <svg className="h-5 w-5 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="m21 2-2 2m-1.5 1.5L10 13l-4 4-2-2 4-4 7.5-7.5" /><circle cx="7.5" cy="16.5" r="3.5" />
-                          </svg>
-                        )}
-                      </div>
+                      placeholderIcono
                     )}
 
                     <div>
