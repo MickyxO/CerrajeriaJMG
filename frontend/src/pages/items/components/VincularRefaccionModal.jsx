@@ -1,0 +1,215 @@
+import { Wrench, Search, MapPin, Check, X } from "lucide-react";
+
+export default function VincularRefaccionModal({ vincularServicio, setVincularServicio, refaccionSeleccionada, setRefaccionSeleccionada, refaccionBusqueda, setRefaccionBusqueda, refaccionesDisponibles, refaccionCantidad, setRefaccionCantidad, refaccionError, refaccionSuccess, isSavingRefaccion, handleGuardarRefaccionVinculada, handleConfirmarSalidaRefaccion, handleDesvincularRefaccion }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-4 backdrop-blur-xs">
+      <div className="flex flex-col w-full max-w-lg max-h-[90vh] rounded-3xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        {/* Header Pinned */}
+        <div className="flex items-center justify-between border-b border-slate-100 bg-white px-5 sm:px-6 py-3.5 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-purple-50 text-purple-600 shrink-0">
+              <Wrench className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-black text-slate-900 leading-tight truncate">
+                Vincular Refacción a Servicio
+              </h3>
+              <p className="text-[11px] font-bold text-purple-700 truncate">
+                Servicio: {vincularServicio.Nombre}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setVincularServicio(null)}
+            className="rounded-full bg-slate-100 p-1.5 text-slate-500 hover:bg-slate-200 cursor-pointer shrink-0 ml-2"
+            title="Cerrar"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Body Scrolleable */}
+        <form onSubmit={handleGuardarRefaccionVinculada} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 flex flex-col gap-3.5 text-xs">
+            <div className="rounded-2xl border border-purple-200 bg-purple-50/80 p-3 text-purple-950 flex flex-col gap-1 leading-relaxed">
+              <div className="flex items-center gap-1.5 font-black text-purple-900">
+                <Wrench className="h-4 w-4 text-purple-700 shrink-0" />
+                <span>Salida Automática de Refacción en el POS</span>
+              </div>
+              <p className="text-[11px] font-medium text-purple-800">
+                Al vincular una pieza física a este servicio, <strong>cada vez que lo agregues al ticket en mostrador (POS), la refacción se incluirá automáticamente con precio $0</strong> para descontar su existencia del almacén.
+              </p>
+            </div>
+
+            {/* Refacción seleccionada o buscador */}
+            {refaccionSeleccionada ? (
+              <div className="flex items-center justify-between p-3.5 rounded-2xl border border-purple-300 bg-purple-50/70 shadow-2xs">
+                <div className="min-w-0 flex-1">
+                  <span className="text-[10px] font-black uppercase text-purple-700 tracking-wider block">
+                    Pieza / Refacción Vinculada:
+                  </span>
+                  <strong className="text-xs font-black text-slate-900 block truncate mt-0.5">
+                    {refaccionSeleccionada.Nombre}
+                  </strong>
+                  <div className="flex items-center gap-2 mt-1 text-[11px] text-slate-600 font-semibold">
+                    <span>Stock disponible: <strong className="text-slate-900">{refaccionSeleccionada.StockActual ?? 0} pzs</strong></span>
+                    {refaccionSeleccionada.CodigoUbicacion && (
+                      <span className="inline-flex items-center gap-0.5 bg-amber-100/90 text-amber-900 px-1.5 py-0.2 rounded-md border border-amber-200 text-[10px] font-black">
+                        <MapPin className="h-2.5 w-2.5 text-amber-700" />
+                        {refaccionSeleccionada.CodigoUbicacion}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRefaccionSeleccionada(null)}
+                  className="text-xs text-purple-700 hover:text-purple-950 font-black underline cursor-pointer ml-3 shrink-0"
+                >
+                  Cambiar Pieza
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <label className="font-bold text-slate-700">Buscar y Seleccionar Refacción Física:</label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="Buscar forja, carcasa, chip o coordenada (ej. HON66, DD8)..."
+                    value={refaccionBusqueda}
+                    onChange={(e) => setRefaccionBusqueda(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2 text-xs font-bold rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+
+                {/* Lista scrolleable de refacciones */}
+                <div className="max-h-44 overflow-y-auto divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+                  {refaccionesDisponibles.length === 0 ? (
+                    <div className="py-6 text-center text-xs text-slate-400 font-medium">
+                      No se encontraron refacciones con "{refaccionBusqueda}".
+                    </div>
+                  ) : (
+                    refaccionesDisponibles.map((part) => (
+                      <button
+                        key={part.IdItem}
+                        type="button"
+                        onClick={() => setRefaccionSeleccionada(part)}
+                        className="flex w-full items-center justify-between p-2.5 text-left hover:bg-purple-50/50 transition-colors cursor-pointer group"
+                      >
+                        <div className="min-w-0 flex-1 pr-2">
+                          <strong className="text-xs font-bold text-slate-800 block truncate group-hover:text-purple-700">
+                            {part.Nombre}
+                          </strong>
+                          <div className="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5">
+                            {part.CompatibilidadMarca && <span>{part.CompatibilidadMarca} · </span>}
+                            {part.NombreCategoria && <span>{part.NombreCategoria}</span>}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {part.CodigoUbicacion && (
+                            <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-50 px-1.5 py-0.5 text-[9px] font-black text-amber-800 border border-amber-200">
+                              <MapPin className="h-2 w-2 text-amber-600" />
+                              {part.CodigoUbicacion}
+                            </span>
+                          )}
+                          <span className={`text-[11px] font-black ${
+                            Number(part.StockActual) <= 0 ? "text-rose-600" : "text-slate-700"
+                          }`}>
+                            {part.StockActual ?? 0} pzs
+                          </span>
+                        </div>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Cantidad a descontar por servicio */}
+            <div className="flex flex-col gap-1 pt-1 w-44">
+              <label className="font-bold text-slate-700">Cantidad a descontar por servicio:</label>
+              <input
+                type="number"
+                min="1"
+                max="99"
+                step="1"
+                required
+                value={refaccionCantidad}
+                onChange={(e) => setRefaccionCantidad(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-black text-slate-900 focus:border-blue-500 focus:outline-none"
+              />
+            </div>
+
+            {/* Mensajes de error o éxito */}
+            {refaccionError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs font-bold text-rose-700">
+                {refaccionError}
+              </div>
+            )}
+            {refaccionSuccess && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-bold text-emerald-700">
+                {refaccionSuccess}
+              </div>
+            )}
+
+            {/* Acción secundaria opcional: Salida puntual inmediata */}
+            {refaccionSeleccionada && (
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                <span className="text-slate-500">¿Deseas descontar stock inmediatamente ahora mismo?</span>
+                <button
+                  type="button"
+                  disabled={isSavingRefaccion}
+                  onClick={handleConfirmarSalidaRefaccion}
+                  className="font-bold text-purple-700 hover:text-purple-900 hover:underline cursor-pointer"
+                >
+                  Registrar salida inmediata en Kardex
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Footer Pinned */}
+          <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/80 px-5 sm:px-6 py-3 shrink-0">
+            <div>
+              {(vincularServicio.IdItemRefaccion || vincularServicio.id_item_refaccion) && (
+                <button
+                  type="button"
+                  disabled={isSavingRefaccion}
+                  onClick={handleDesvincularRefaccion}
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                >
+                  Desvincular Refacción
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setVincularServicio(null)}
+                className="rounded-xl bg-slate-200/80 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={isSavingRefaccion || !refaccionSeleccionada}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 px-5 py-2 text-xs font-black text-white hover:bg-purple-700 active:scale-95 cursor-pointer shadow-xs disabled:opacity-50"
+              >
+                {isSavingRefaccion ? (
+                  <span>Guardando...</span>
+                ) : (
+                  <>
+                    <Check className="h-3.5 w-3.5" />
+                    <span>Guardar Vinculación para POS</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
