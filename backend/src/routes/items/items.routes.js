@@ -1,4 +1,5 @@
 const express = require("express");
+const { requireAuth, requireAdmin } = require("../../middlewares/auth");
 const router = express.Router();
 const ItemsController = require("../../controllers/items/items.controller");
 const { uploadItemImage } = require("../../middlewares/upload");
@@ -16,7 +17,7 @@ const { uploadItemImage } = require("../../middlewares/upload");
  *       500:
  *         description: Error interno del servidor
  */
-router.get("/getitems", ItemsController.getAll);
+router.get("/getitems", requireAuth, ItemsController.getAll);
 
 /**
  * @swagger
@@ -62,7 +63,7 @@ router.get("/getitems", ItemsController.getAll);
  *       500:
  *         description: Error interno del servidor
  */
-router.get("/pos/catalogo", ItemsController.getPosCatalog);
+router.get("/pos/catalogo", requireAuth, ItemsController.getPosCatalog);
 
 /**
  * @swagger
@@ -94,7 +95,7 @@ router.get("/pos/catalogo", ItemsController.getPosCatalog);
  *       500:
  *         description: Error interno del servidor
  */
-router.get("/getitem/:id", ItemsController.getById);
+router.get("/getitem/:id", requireAuth, ItemsController.getById);
 
 /**
  * @swagger
@@ -116,7 +117,7 @@ router.get("/getitem/:id", ItemsController.getById);
  *       500:
  *         description: Error interno del servidor
  */
-router.get("/getitems/categoria/:idCategoria", ItemsController.getByCategoria);
+router.get("/getitems/categoria/:idCategoria", requireAuth, ItemsController.getByCategoria);
 
 /**
  * @swagger
@@ -138,7 +139,7 @@ router.get("/getitems/categoria/:idCategoria", ItemsController.getByCategoria);
  *       500:
  *         description: Error interno del servidor
  */
-router.get("/getitems/marca/:marca", ItemsController.getByMarca);
+router.get("/getitems/marca/:marca", requireAuth, ItemsController.getByMarca);
 
 /**
  * @swagger
@@ -160,7 +161,7 @@ router.get("/getitems/marca/:marca", ItemsController.getByMarca);
  *       500:
  *         description: Error interno del servidor
  */
-router.get("/getitems/clasificacion/:clasificacion", ItemsController.getByClasificacion);
+router.get("/getitems/clasificacion/:clasificacion", requireAuth, ItemsController.getByClasificacion);
 
 /**
  * @swagger
@@ -182,7 +183,7 @@ router.get("/getitems/clasificacion/:clasificacion", ItemsController.getByClasif
  *       500:
  *         description: Error interno del servidor
  */
-router.get("/buscaritems", ItemsController.searchByNombre);
+router.get("/buscaritems", requireAuth, ItemsController.searchByNombre);
 
 /**
  * @swagger
@@ -210,7 +211,7 @@ router.get("/buscaritems", ItemsController.searchByNombre);
  *       500:
  *         description: Error interno del servidor
  */
-router.get("/items/verificar-nombre", ItemsController.checkDuplicateNombre);
+router.get("/items/verificar-nombre", requireAuth, ItemsController.checkDuplicateNombre);
 
 /**
  * @swagger
@@ -272,7 +273,7 @@ router.get("/items/verificar-nombre", ItemsController.checkDuplicateNombre);
  *       500:
  *         description: Error interno del servidor
  */
-router.post("/postitem", ItemsController.create);
+router.post("/postitem", requireAuth, ItemsController.create);
 
 /**
  * @swagger
@@ -344,7 +345,7 @@ router.post("/postitem", ItemsController.create);
  *       500:
  *         description: Error interno del servidor
  */
-router.put("/putitem/:id", ItemsController.update);
+router.put("/putitem/:id", requireAuth, ItemsController.update);
 
 /**
  * @swagger
@@ -376,9 +377,7 @@ router.put("/putitem/:id", ItemsController.update);
  *       400:
  *         description: Error de validación
  */
-router.put(
-	"/putitemimagen/:id",
-	uploadItemImage.single("imagen"),
+router.put("/putitemimagen/:id", requireAuth, uploadItemImage.single("imagen"),
 	ItemsController.uploadImagen
 );
 
@@ -406,7 +405,7 @@ router.put(
  *       404:
  *         description: Item no encontrado
  */
-router.delete("/deleteitemimagen/:id", ItemsController.deleteImagen);
+router.delete("/deleteitemimagen/:id", requireAuth, ItemsController.deleteImagen);
 
 /**
  * @swagger
@@ -430,6 +429,6 @@ router.delete("/deleteitemimagen/:id", ItemsController.deleteImagen);
  *       500:
  *         description: Error interno del servidor
  */
-router.delete("/deleteitem/:id", ItemsController.delete);
+router.delete("/deleteitem/:id", requireAuth, ItemsController.delete);
 
 module.exports = router;

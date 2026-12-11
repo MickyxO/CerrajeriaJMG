@@ -1,4 +1,5 @@
 const express = require("express");
+const { requireAuth, requireAdmin } = require("../../middlewares/auth");
 const router = express.Router();
 const VentaController = require("../../controllers/venta/venta.controller");
 
@@ -28,7 +29,7 @@ const VentaController = require("../../controllers/venta/venta.controller");
  *       500:
  *         description: Error interno
  */
-router.get("/getventas", VentaController.getAll);
+router.get("/getventas", requireAuth, VentaController.getAll);
 
 /**
  * @swagger
@@ -51,7 +52,7 @@ router.get("/getventas", VentaController.getAll);
  *       500:
  *         description: Error interno
  */
-router.get("/getventa/:id", VentaController.getById);
+router.get("/getventa/:id", requireAuth, VentaController.getById);
 
 /**
  * @swagger
@@ -66,7 +67,7 @@ router.get("/getventa/:id", VentaController.getById);
  *       500:
  *         description: Error interno
  */
-router.get("/getventasdetalladasdia", VentaController.getDetalladasDia);
+router.get("/getventasdetalladasdia", requireAuth, VentaController.getDetalladasDia);
 
 /**
  * @swagger
@@ -90,7 +91,7 @@ router.get("/getventasdetalladasdia", VentaController.getDetalladasDia);
  *       500:
  *         description: Error interno
  */
-router.get("/buscarventacliente", VentaController.getByClienteName);
+router.get("/buscarventacliente", requireAuth, VentaController.getByClienteName);
 
 /**
  * @swagger
@@ -115,7 +116,7 @@ router.get("/buscarventacliente", VentaController.getByClienteName);
  *       500:
  *         description: Error interno
  */
-router.get("/buscarventafecha", VentaController.getByFecha);
+router.get("/buscarventafecha", requireAuth, VentaController.getByFecha);
 
 /**
  * @swagger
@@ -172,7 +173,7 @@ router.get("/buscarventafecha", VentaController.getByFecha);
  *       500:
  *         description: Error interno
  */
-router.post("/postventa", VentaController.create);
+router.post("/postventa", requireAuth, VentaController.create);
 
 /**
  * @swagger
@@ -209,7 +210,7 @@ router.post("/postventa", VentaController.create);
  *       500:
  *         description: Error interno
  */
-router.put("/putventa/:id", VentaController.update);
+router.put("/putventa/:id", requireAuth, VentaController.update);
 
 /**
  * @swagger
@@ -244,7 +245,7 @@ router.put("/putventa/:id", VentaController.update);
  *       400:
  *         description: Error de validación/reglas de negocio
  */
-router.post("/anularventa/:id", VentaController.anular);
+router.post("/anularventa/:id", requireAuth, VentaController.anular);
 
 /**
  * @swagger
@@ -267,6 +268,6 @@ router.post("/anularventa/:id", VentaController.anular);
  *       500:
  *         description: Error interno
  */
-router.delete("/deleteventa/:id", VentaController.delete);
+router.delete("/deleteventa/:id", requireAuth, requireAdmin, VentaController.delete);
 
 module.exports = router;

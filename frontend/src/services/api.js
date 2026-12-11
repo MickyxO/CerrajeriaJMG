@@ -75,23 +75,41 @@ async function parseResponse(response) {
 	return text ? { message: text } : null;
 }
 
+export const STORAGE_TOKEN_KEY = "softsmith.token";
+export const AUTH_EXPIRED_EVENT = "auth:expired";
+
+function getStoredToken() {
+	try {
+		return localStorage.getItem(STORAGE_TOKEN_KEY);
+	} catch {
+		return null;
+	}
+}
+
 export async function apiRequest(
 	path,
 	{ method = "GET", params, body, headers } = {}
 ) {
 	const url = buildUrl(path, params);
 	const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+	const token = getStoredToken();
 
 	const response = await fetch(url, {
 		method,
 		headers: {
 			...(isFormData ? {} : { "Content-Type": "application/json" }),
+			...(token ? { Authorization: `Bearer ${token}` } : {}),
 			...(headers || {}),
 		},
 		body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
 	});
 
 	const data = await parseResponse(response);
+
+	// Sesión inválida o vencida: AuthContext escucha este evento y manda al login.
+	if (response.status === 401 && path !== "/login" && typeof window !== "undefined") {
+		window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+	}
 
 	if (!response.ok) {
 		const message =

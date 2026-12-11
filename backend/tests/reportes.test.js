@@ -1,10 +1,13 @@
 const request = require("supertest");
+const { AUTH_HEADER, mockSesion } = require("./helpers/auth");
+
+mockSesion();
 const app = require("../src/index");
 const pool = require("../src/config/db");
 
 describe("GET /reportes/stock-estancado - Reporte de Inventario con Menos Movimiento", () => {
   it("Debe devolver productos con stock estancado, cálculo de capital y rotación", async () => {
-    const res = await request(app).get("/reportes/stock-estancado?limit=5");
+    const res = await request(app).get("/reportes/stock-estancado?limit=5").set(AUTH_HEADER);
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toHaveProperty("success", true);
@@ -26,7 +29,7 @@ describe("GET /reportes/stock-estancado - Reporte de Inventario con Menos Movimi
   });
 
   it("Debe responder correctamente al filtrar por minDias", async () => {
-    const res = await request(app).get("/reportes/stock-estancado?minDias=30&limit=5");
+    const res = await request(app).get("/reportes/stock-estancado?minDias=30&limit=5").set(AUTH_HEADER);
 
     expect(res.statusCode).toBe(200);
     expect(res.body.success).toBe(true);

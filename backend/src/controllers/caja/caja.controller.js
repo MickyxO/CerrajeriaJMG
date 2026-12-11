@@ -32,7 +32,7 @@ class CajaController {
                 });
             }
 
-            const userId = req.usuario?.id_usuario || req.body?.idUsuario || null;
+            const userId = req.user?.id_usuario || null;
             const { cajaAbierta, bizNow, ultimoCierreAuto } = await CajaService.getEstadoCajaConAutoApertura(userId);
 
             let autoCloseNotice = null;

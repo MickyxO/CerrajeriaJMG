@@ -1,5 +1,8 @@
 const request = require("supertest");
 const app = require("../src/index");
+const { AUTH_HEADER, mockSesion } = require("./helpers/auth");
+
+mockSesion();
 const { mockClient } = require("pg");
 
 describe("POST /anularventa/:id - Reversión Transaccional de Ventas (MASTER_DOC 6.6)", () => {
@@ -82,7 +85,7 @@ describe("POST /anularventa/:id - Reversión Transaccional de Ventas (MASTER_DOC
     });
 
     const res = await request(app)
-      .post(`/anularventa/${idVenta}`)
+      .post(`/anularventa/${idVenta}`).set(AUTH_HEADER)
       .send({ idUsuario: 1, motivo: "Devolución por garantía" })
       .set("Content-Type", "application/json");
 
@@ -173,7 +176,7 @@ describe("POST /anularventa/:id - Reversión Transaccional de Ventas (MASTER_DOC
     });
 
     const res = await request(app)
-      .post(`/anularventa/${idVenta}`)
+      .post(`/anularventa/${idVenta}`).set(AUTH_HEADER)
       .send({ idUsuario: 1, motivo: "Cancelación de pedido tarjeta" })
       .set("Content-Type", "application/json");
 
@@ -235,7 +238,7 @@ describe("POST /anularventa/:id - Reversión Transaccional de Ventas (MASTER_DOC
     });
 
     const res = await request(app)
-      .post(`/anularventa/${idVenta}`)
+      .post(`/anularventa/${idVenta}`).set(AUTH_HEADER)
       .send({ idUsuario: 1, motivo: "Intento duplicado" })
       .set("Content-Type", "application/json");
 

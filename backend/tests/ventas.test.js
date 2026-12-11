@@ -1,4 +1,7 @@
 const request = require("supertest");
+const { AUTH_HEADER, mockSesion } = require("./helpers/auth");
+
+mockSesion();
 const app = require("../src/index");
 const { mockClient, mockPool } = require("pg");
 
@@ -127,7 +130,7 @@ describe("POST /postventa - Integración de Ventas y Transacciones (MASTER_DOC 6
     };
 
     const res = await request(app)
-      .post("/postventa")
+      .post("/postventa").set(AUTH_HEADER)
       .send(payload)
       .set("Content-Type", "application/json");
 
@@ -194,7 +197,7 @@ describe("POST /postventa - Integración de Ventas y Transacciones (MASTER_DOC 6
     };
 
     const res = await request(app)
-      .post("/postventa")
+      .post("/postventa").set(AUTH_HEADER)
       .send(payload)
       .set("Content-Type", "application/json");
 

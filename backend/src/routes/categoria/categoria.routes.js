@@ -1,5 +1,6 @@
 
 const express = require("express");
+const { requireAuth, requireAdmin } = require("../../middlewares/auth");
 const router = express.Router();
 const CategoriaController = require("../../controllers/categoria/categoria.controller");
 const { uploadCategoryImage } = require("../../middlewares/upload");
@@ -17,7 +18,7 @@ const { uploadCategoryImage } = require("../../middlewares/upload");
  *       500:
  *          description: Internal error
  */
-router.get("/getcategorias", CategoriaController.getAll);
+router.get("/getcategorias", requireAuth, CategoriaController.getAll);
 
 /**
  * @swagger
@@ -39,7 +40,7 @@ router.get("/getcategorias", CategoriaController.getAll);
  *       404:
  *         description: No records found
  */
-router.get("/getcategoria/:nombre", CategoriaController.getByName);
+router.get("/getcategoria/:nombre", requireAuth, CategoriaController.getByName);
 
 /**
  * @swagger
@@ -63,7 +64,7 @@ router.get("/getcategoria/:nombre", CategoriaController.getByName);
  *       500:
  *         description: Error del servidor
  */
-router.get("/getcategoriasclasificacion/:clasificacion", CategoriaController.getByClassification);
+router.get("/getcategoriasclasificacion/:clasificacion", requireAuth, CategoriaController.getByClassification);
 
 /**
  * @swagger
@@ -92,7 +93,7 @@ router.get("/getcategoriasclasificacion/:clasificacion", CategoriaController.get
  *       500:
  *         description: Server error
  */
-router.post("/postcategoria", CategoriaController.create);
+router.post("/postcategoria", requireAuth, CategoriaController.create);
 
 /**
  * @swagger
@@ -130,15 +131,13 @@ router.post("/postcategoria", CategoriaController.create);
  *       500:
  *         description: Error del servidor
  */
-router.put("/putcategoria/:id", CategoriaController.update);
+router.put("/putcategoria/:id", requireAuth, CategoriaController.update);
 
-router.put(
-	"/putcategoriaimagen/:id",
-	uploadCategoryImage.single("imagen"),
+router.put("/putcategoriaimagen/:id", requireAuth, uploadCategoryImage.single("imagen"),
 	CategoriaController.uploadImagen
 );
 
-router.delete("/deletecategoriaimagen/:id", CategoriaController.deleteImagen);
+router.delete("/deletecategoriaimagen/:id", requireAuth, CategoriaController.deleteImagen);
 
 /**
  * @swagger
@@ -162,6 +161,6 @@ router.delete("/deletecategoriaimagen/:id", CategoriaController.deleteImagen);
  *       500:
  *         description: Error del servidor
  */
-router.delete("/deletecategoria/:id", CategoriaController.delete);
+router.delete("/deletecategoria/:id", requireAuth, CategoriaController.delete);
 
 module.exports = router;

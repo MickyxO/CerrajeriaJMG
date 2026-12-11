@@ -1,4 +1,7 @@
 const request = require("supertest");
+const { AUTH_HEADER, mockSesion } = require("./helpers/auth");
+
+mockSesion();
 const express = require("express");
 const { mockPool } = require("pg");
 const itemsRoutes = require("../src/routes/items/items.routes");
@@ -111,7 +114,7 @@ describe("Endpoint GET /items/verificar-nombre", () => {
     });
 
     const res = await request(app)
-      .get("/items/verificar-nombre")
+      .get("/items/verificar-nombre").set(AUTH_HEADER)
       .query({ nombre: "  carcasa   volkswagen  clasico   abatible 4 btn  " });
 
     expect(res.status).toBe(200);
@@ -127,7 +130,7 @@ describe("Endpoint GET /items/verificar-nombre", () => {
     });
 
     const res = await request(app)
-      .get("/items/verificar-nombre")
+      .get("/items/verificar-nombre").set(AUTH_HEADER)
       .query({ nombre: "Nombre Producto Inexistente 999999" });
 
     expect(res.status).toBe(200);

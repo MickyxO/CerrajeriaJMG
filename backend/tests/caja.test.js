@@ -1,5 +1,8 @@
 const request = require("supertest");
 const app = require("../src/index");
+const { AUTH_HEADER, mockSesion } = require("./helpers/auth");
+
+mockSesion();
 const { mockPool } = require("pg");
 
 describe("Módulo de Caja - Integración, Concurrencia y Arqueo (MASTER_DOC 6.6)", () => {
@@ -26,7 +29,7 @@ describe("Módulo de Caja - Integración, Concurrencia y Arqueo (MASTER_DOC 6.6)
       });
 
       const res = await request(app)
-        .post("/postabrircaja")
+        .post("/postabrircaja").set(AUTH_HEADER)
         .send({ montoInicial: 500.0, idUsuario: 1 })
         .set("Content-Type", "application/json");
 
@@ -60,7 +63,7 @@ describe("Módulo de Caja - Integración, Concurrencia y Arqueo (MASTER_DOC 6.6)
       });
 
       const res = await request(app)
-        .post("/postabrircaja")
+        .post("/postabrircaja").set(AUTH_HEADER)
         .send({ montoInicial: 300.0, idUsuario: 1 })
         .set("Content-Type", "application/json");
 
@@ -127,7 +130,7 @@ describe("Módulo de Caja - Integración, Concurrencia y Arqueo (MASTER_DOC 6.6)
       });
 
       const res = await request(app)
-        .post("/postcerrarcaja")
+        .post("/postcerrarcaja").set(AUTH_HEADER)
         .send({
           idUsuario: 1,
           montoFinalFisico: montoFisicoEntregado,
@@ -160,7 +163,7 @@ describe("Módulo de Caja - Integración, Concurrencia y Arqueo (MASTER_DOC 6.6)
       });
 
       const res = await request(app)
-        .post("/postcerrarcaja")
+        .post("/postcerrarcaja").set(AUTH_HEADER)
         .send({
           idUsuario: 1,
           montoFinalFisico: 500.0,

@@ -1,4 +1,5 @@
 const express = require("express");
+const { requireAuth, requireAdmin } = require("../../middlewares/auth");
 const router = express.Router();
 const InventarioController = require("../../controllers/inventario/inventario.controller");
 
@@ -36,7 +37,7 @@ const InventarioController = require("../../controllers/inventario/inventario.co
  *       200:
  *         description: Lista de movimientos
  */
-router.get("/getmovimientosinventario", InventarioController.getMovimientos);
+router.get("/getmovimientosinventario", requireAuth, InventarioController.getMovimientos);
 
 /**
  * @swagger
@@ -68,7 +69,7 @@ router.get("/getmovimientosinventario", InventarioController.getMovimientos);
  *       200:
  *         description: Stock ajustado
  */
-router.post("/postajustestock", InventarioController.ajustarStock);
+router.post("/postajustestock", requireAuth, InventarioController.ajustarStock);
 
 /**
  * @swagger
@@ -99,7 +100,7 @@ router.post("/postajustestock", InventarioController.ajustarStock);
  *       200:
  *         description: Material desperdiciado registrado exitosamente
  */
-router.post("/postdesperdicio", InventarioController.registrarDesperdicio);
-router.post("/postconsumorefaccion", InventarioController.registrarConsumoRefaccion);
+router.post("/postdesperdicio", requireAuth, InventarioController.registrarDesperdicio);
+router.post("/postconsumorefaccion", requireAuth, InventarioController.registrarConsumoRefaccion);
 
 module.exports = router;

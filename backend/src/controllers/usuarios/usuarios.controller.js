@@ -1,4 +1,6 @@
 const UsuariosService = require("../../services/usuarios/usuarios.service");
+const SesionService = require("../../services/auth/sesion.service");
+const LoginLimiter = require("../../services/auth/loginLimiter");
 
 class UsuariosController {
 
@@ -30,30 +32,58 @@ class UsuariosController {
         }
     }
 
-    // Login ligero por PIN / Contraseña (sin JWT)
+    // Login por usuario + contraseña: emite un token de sesión.
     async login(req, res) {
         try {
-            const { username, pin } = req.body; 
-            
+            const { username, pin } = req.body || {};
+
             if (!username || !pin) {
                 return res.status(400).json({ error: "Username y contraseña son obligatorios" });
+            }
+
+            const espera = LoginLimiter.segundosBloqueado(req.ip, username);
+            if (espera > 0) {
+                return res.status(429).json({
+                    error: `Demasiados intentos fallidos. Espera ${espera} segundos e inténtalo de nuevo.`,
+                });
             }
 
             const usuario = await UsuariosService.verificarPin(username, pin);
 
             if (!usuario) {
+                LoginLimiter.registrarFallo(req.ip, username);
                 return res.status(401).json({ error: "Credenciales incorrectas o usuario inactivo" });
             }
 
-            // En intranet: devolvemos directamente el usuario para que el front guarde id_usuario en LocalStorage
-            res.status(200).json({ message: "Acceso correcto", usuario });
+            LoginLimiter.registrarExito(req.ip, username);
+            const token = await SesionService.crear(usuario.IdUsuario, { dispositivo: req.get("user-agent") });
+
+            res.status(200).json({ message: "Acceso correcto", usuario, token });
         } catch (err) {
             res.status(500).json({ error: err.message });
         }
     }
 
+    async logout(req, res) {
+        try {
+            await SesionService.revocar(req.sessionToken);
+            res.status(200).json({ message: "Sesión cerrada" });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    }
+
+    // Devuelve el usuario de la sesión actual (con su rol vigente).
     async me(req, res) {
-        res.status(200).json({ ok: true });
+        try {
+            const usuario = await UsuariosService.getUsuarioById(req.user.id_usuario);
+            if (!usuario) {
+                return res.status(401).json({ error: "Usuario no encontrado o inactivo.", code: "SESSION_EXPIRED" });
+            }
+            res.status(200).json({ usuario });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
     }
 
     async create(req, res) {
@@ -65,10 +95,41 @@ class UsuariosController {
         }
     }
 
+    // Un administrador puede editar a cualquiera. Un empleado solo a sí mismo,
+    // y sin cambiar su propio rol ni desactivarse.
     async update(req, res) {
         try {
-            const id = req.params.id;
-            const result = await UsuariosService.updateUsuario(id, req.body);
+            const id = Number(req.params.id);
+            if (!Number.isInteger(id) || id <= 0) {
+                return res.status(400).json({ error: "ID inválido." });
+            }
+
+            const body = req.body || {};
+            const esAdmin = SesionService.esAdmin(req.user);
+            const esUnoMismo = id === Number(req.user.id_usuario);
+
+            if (!esAdmin) {
+                if (!esUnoMismo) {
+                    return res.status(403).json({ error: "Solo puedes editar tu propio usuario.", code: "FORBIDDEN" });
+                }
+                const rolSolicitado = body.Rol === undefined || body.Rol === "" ? null : String(body.Rol).trim().toLowerCase();
+                if (rolSolicitado && rolSolicitado !== String(req.user.rol || "").trim().toLowerCase()) {
+                    return res.status(403).json({ error: "No puedes cambiar tu propio rol.", code: "FORBIDDEN" });
+                }
+                if (body.Activo === false || body.Activo === "false" || body.Activo === 0) {
+                    return res.status(403).json({ error: "No puedes desactivar tu propio usuario.", code: "FORBIDDEN" });
+                }
+            }
+
+            const result = await UsuariosService.updateUsuario(id, body);
+
+            // Al cambiar la contraseña se cierran las demás sesiones de ese usuario.
+            if (body.PinAcceso !== undefined && body.PinAcceso !== "") {
+                await SesionService.revocarDeUsuario(id, {
+                    exceptoToken: esUnoMismo ? req.sessionToken : undefined,
+                });
+            }
+
             res.status(200).json({ message: "Usuario actualizado exitosamente", result });
         } catch (err) {
             res.status(400).json({ error: err.message });
@@ -77,7 +138,10 @@ class UsuariosController {
 
     async delete(req, res) {
         try {
-            const id = req.params.id;
+            const id = Number(req.params.id);
+            if (id === Number(req.user.id_usuario)) {
+                return res.status(400).json({ error: "No puedes desactivar tu propio usuario." });
+            }
             const result = await UsuariosService.deleteUsuario(id);
             res.status(200).json(result);
         } catch (err) {

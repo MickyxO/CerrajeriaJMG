@@ -1,4 +1,5 @@
 const express = require("express");
+const { requireAuth, requireAdmin } = require("../../middlewares/auth");
 const router = express.Router();
 const CajaController = require("../../controllers/caja/caja.controller");
 
@@ -22,7 +23,7 @@ const CajaController = require("../../controllers/caja/caja.controller");
  *       500:
  *         description: Error interno
  */
-router.get("/getcajaestado", CajaController.getEstadoCaja);
+router.get("/getcajaestado", requireAuth, CajaController.getEstadoCaja);
 
 /**
  * @swagger
@@ -44,8 +45,8 @@ router.get("/getcajaestado", CajaController.getEstadoCaja);
  *       500:
  *         description: Error interno
  */
-router.get("/getcajasfechas", CajaController.getFechasCaja);
-router.get("/getcortescaja", CajaController.getHistorialCortes);
+router.get("/getcajasfechas", requireAuth, CajaController.getFechasCaja);
+router.get("/getcortescaja", requireAuth, CajaController.getHistorialCortes);
 
 /**
  * @swagger
@@ -78,7 +79,7 @@ router.get("/getcortescaja", CajaController.getHistorialCortes);
  *       500:
  *         description: Error interno
  */
-router.post("/postabrircaja", CajaController.abrirCaja);
+router.post("/postabrircaja", requireAuth, CajaController.abrirCaja);
 
 /**
  * @swagger
@@ -109,7 +110,7 @@ router.post("/postabrircaja", CajaController.abrirCaja);
  *       500:
  *         description: Error interno
  */
-router.post("/postcerrarcaja", CajaController.cerrarCaja);
+router.post("/postcerrarcaja", requireAuth, CajaController.cerrarCaja);
 
 /**
  * @swagger
@@ -138,7 +139,7 @@ router.post("/postcerrarcaja", CajaController.cerrarCaja);
  *       400:
  *         description: Error de validación
  */
-router.put("/putmontoinicialcaja", CajaController.actualizarMontoInicialCaja);
+router.put("/putmontoinicialcaja", requireAuth, CajaController.actualizarMontoInicialCaja);
 
 /**
  * @swagger
@@ -175,7 +176,7 @@ router.put("/putmontoinicialcaja", CajaController.actualizarMontoInicialCaja);
  *       500:
  *         description: Error interno
  */
-router.post("/postgasto", CajaController.registrarGasto);
+router.post("/postgasto", requireAuth, CajaController.registrarGasto);
 
 /**
  * @swagger
@@ -210,7 +211,7 @@ router.post("/postgasto", CajaController.registrarGasto);
  *       500:
  *         description: Error interno
  */
-router.post("/postprestamocambio", CajaController.registrarPrestamoCambio);
+router.post("/postprestamocambio", requireAuth, CajaController.registrarPrestamoCambio);
 
 /**
  * @swagger
@@ -253,7 +254,7 @@ router.post("/postprestamocambio", CajaController.registrarPrestamoCambio);
  *       500:
  *         description: Error interno
  */
-router.put("/putgasto/:id", CajaController.actualizarGasto);
+router.put("/putgasto/:id", requireAuth, CajaController.actualizarGasto);
 
 /**
  * @swagger
@@ -288,7 +289,7 @@ router.put("/putgasto/:id", CajaController.actualizarGasto);
  *       400:
  *         description: Error de validación
  */
-router.post("/anulargasto/:id", CajaController.anularGasto);
+router.post("/anulargasto/:id", requireAuth, CajaController.anularGasto);
 
 /**
  * @swagger
@@ -310,7 +311,7 @@ router.post("/anulargasto/:id", CajaController.anularGasto);
  *       500:
  *         description: Error interno
  */
-router.get("/getmovimientoscaja", CajaController.getMovimientos);
+router.get("/getmovimientoscaja", requireAuth, CajaController.getMovimientos);
 
 /**
  * @swagger
@@ -332,6 +333,6 @@ router.get("/getmovimientoscaja", CajaController.getMovimientos);
  *       500:
  *         description: Error interno
  */
-router.get("/getresumencaja", CajaController.getResumenFinanciero);
+router.get("/getresumencaja", requireAuth, CajaController.getResumenFinanciero);
 
 module.exports = router;

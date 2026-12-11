@@ -5,7 +5,7 @@ import { useAuth } from "../../hooks/useAuth";
 const LOGO_SOURCES = ["/jmg-logo.svg", "/jmg-logo.jpg", "/jmg-logo.png"];
 
 export default function LoginPage() {
-  const { login, isLoading, isAuthenticated } = useAuth();
+  const { login, isLoading, isAuthenticated, sessionExpired } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -78,6 +78,9 @@ export default function LoginPage() {
           <h2 className="font-display text-2xl font-semibold text-[color:var(--jmg-navy)] md:text-[2rem]">Iniciar sesión</h2>
           <p className="mt-1 text-sm text-slate-600">Acceso seguro para tu equipo.</p>
 
+          {sessionExpired && !error ? (
+            <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800">Tu sesión expiró o fue cerrada. Inicia sesión de nuevo.</div>
+          ) : null}
           {error ? (
             <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700">{error}</div>
           ) : null}

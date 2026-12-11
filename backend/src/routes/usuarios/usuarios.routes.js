@@ -1,4 +1,5 @@
 const express = require("express");
+const { requireAuth, requireAdmin } = require("../../middlewares/auth");
 const router = express.Router();
 const UsuariosController = require("../../controllers/usuarios/usuarios.controller");
 
@@ -15,7 +16,7 @@ const UsuariosController = require("../../controllers/usuarios/usuarios.controll
  *       500:
  *         description: Error interno del servidor
  */
-router.get("/getusuarios", UsuariosController.getAll);
+router.get("/getusuarios", requireAuth, UsuariosController.getAll);
 
 /**
  * @swagger
@@ -39,7 +40,7 @@ router.get("/getusuarios", UsuariosController.getAll);
  *       500:
  *         description: Error interno del servidor
  */
-router.get("/getusuario/:id", UsuariosController.getById);
+router.get("/getusuario/:id", requireAuth, UsuariosController.getById);
 
 /**
  * @swagger
@@ -73,7 +74,8 @@ router.get("/getusuario/:id", UsuariosController.getById);
 router.post("/login", UsuariosController.login);
 
 // Sesión actual
-router.get("/me", UsuariosController.me);
+router.get("/me", requireAuth, UsuariosController.me);
+router.post("/logout", requireAuth, UsuariosController.logout);
 
 /**
  * @swagger
@@ -110,7 +112,7 @@ router.get("/me", UsuariosController.me);
  *       500:
  *         description: Error interno del servidor
  */
-router.post("/postusuario", UsuariosController.create);
+router.post("/postusuario", requireAuth, requireAdmin, UsuariosController.create);
 
 /**
  * @swagger
@@ -152,7 +154,7 @@ router.post("/postusuario", UsuariosController.create);
  *       500:
  *         description: Error interno del servidor
  */
-router.put("/putusuario/:id", UsuariosController.update);
+router.put("/putusuario/:id", requireAuth, UsuariosController.update);
 
 /**
  * @swagger
@@ -176,6 +178,6 @@ router.put("/putusuario/:id", UsuariosController.update);
  *       500:
  *         description: Error interno del servidor
  */
-router.delete("/deleteusuario/:id", UsuariosController.delete);
+router.delete("/deleteusuario/:id", requireAuth, requireAdmin, UsuariosController.delete);
 
 module.exports = router;
