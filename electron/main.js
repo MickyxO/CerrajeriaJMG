@@ -88,6 +88,55 @@ function bootstrapUploads() {
   return targetUploadsDir;
 }
 
+const PLANTILLA_CONFIG_ENV = `# ============================================================
+# Configuracion de Cerrajeria JMG POS (esta PC)
+# ============================================================
+# Este archivo vive FUERA del instalador: las actualizaciones NO lo borran
+# ni lo sobrescriben. Despues de editarlo, cierra la app por completo
+# (icono de la bandeja > "Salir completamente") y vuelve a abrirla.
+#
+# CONEXION A POSTGRESQL
+# Formato: postgresql://USUARIO:CONTRASENA@HOST:PUERTO/BASE_DE_DATOS
+#
+# Para cambiar la contrasena o usar otro rol (recomendado: el rol "pos_app"
+# creado con database/migrations/crear_rol_pos_app.sql), edita la linea
+# DATABASE_URL. Ejemplo:
+#   DATABASE_URL=postgresql://pos_app:MiClaveSegura@localhost:5432/cerrajeria_prod
+#
+# Si la contrasena tiene caracteres especiales (@ : / # ? % espacio),
+# escribelos codificados: @ = %40, : = %3A, / = %2F, # = %23, ? = %3F, % = %25.
+DATABASE_URL=postgresql://postgres:root@localhost:5432/cerrajeria_prod
+
+# Zona horaria del negocio
+DB_TIMEZONE=America/Mexico_City
+APP_TIMEZONE=America/Mexico_City
+
+# Puerto del servidor (las tabletas se conectan a este puerto)
+PORT=3000
+`;
+
+/**
+ * Ruta del archivo de configuración por máquina: %APPDATA%/CerrajeriaJMG/config.env
+ * (misma carpeta base que uploads). Si no existe, lo crea con valores por defecto
+ * compatibles con las instalaciones anteriores. Nunca sobrescribe uno existente.
+ */
+function bootstrapConfig() {
+  const configDir = path.join(app.getPath("appData"), "CerrajeriaJMG");
+  const configPath = path.join(configDir, "config.env");
+
+  try {
+    fs.mkdirSync(configDir, { recursive: true });
+    if (!fs.existsSync(configPath)) {
+      fs.writeFileSync(configPath, PLANTILLA_CONFIG_ENV, { encoding: "utf8", flag: "wx" });
+      console.log(`[Bootstrap] Archivo de configuración creado en ${configPath}`);
+    }
+  } catch (err) {
+    console.warn("[Bootstrap] No se pudo crear config.env:", err.message);
+  }
+
+  return configPath;
+}
+
 /**
  * Resuelve la ruta hacia el script de inicio del backend Express,
  * contemplando tanto el entorno de desarrollo como el empaquetado final.
@@ -111,12 +160,48 @@ function getBackendScriptPath() {
 /**
  * 2. Levantar el servidor Express de Node.js en segundo plano (child_process.fork)
  */
-function startBackendServer(uploadsPath) {
+// Estado de la conexión a PostgreSQL, deducido de los logs del backend (db.js).
+// /health responde 200 aunque la BD rechace las credenciales, por eso se observa el log.
+let dbEstado = { listo: false, error: null };
+let backendSalio = false;
+const dbEsperas = [];
+
+function notificarDbEstado() {
+  while (dbEsperas.length) dbEsperas.shift()();
+}
+
+function observarLogBackend(texto) {
+  const s = String(texto);
+  if (s.includes("Conexión local establecida con PostgreSQL")) {
+    dbEstado = { listo: true, error: null };
+    notificarDbEstado();
+  } else if (s.includes("Error conectando a PostgreSQL local:")) {
+    const m = s.match(/Error conectando a PostgreSQL local:\s*(.*)/);
+    dbEstado = { listo: false, error: (m && m[1] ? m[1] : s).trim() };
+    notificarDbEstado();
+  }
+}
+
+/** Espera (máx. timeoutMs) a que el backend informe si pudo conectar a la BD. */
+function esperarEstadoDb(timeoutMs = 15000) {
+  return new Promise((resolve) => {
+    const terminar = () => resolve(dbEstado);
+    if (dbEstado.listo || dbEstado.error) return terminar();
+    const timer = setTimeout(terminar, timeoutMs);
+    dbEsperas.push(() => {
+      clearTimeout(timer);
+      terminar();
+    });
+  });
+}
+
+function startBackendServer(uploadsPath, configPath) {
   const backendScript = getBackendScriptPath();
   const backendDir = path.dirname(path.dirname(backendScript));
 
   console.log(`[Main] Iniciando servidor Express desde: ${backendScript}`);
   console.log(`[Main] Directorio de uploads activo: ${uploadsPath}`);
+  console.log(`[Main] Archivo de configuración: ${configPath}`);
 
   serverProcess = fork(backendScript, [], {
     cwd: backendDir,
@@ -125,19 +210,23 @@ function startBackendServer(uploadsPath) {
       PORT: "3000",
       NODE_ENV: app.isPackaged ? "production" : (process.env.NODE_ENV || "development"),
       UPLOADS_PATH: uploadsPath,
+      JMG_CONFIG_PATH: configPath,
     },
     stdio: ["ignore", "pipe", "pipe", "ipc"],
   });
 
   serverProcess.stdout?.on("data", (data) => {
     process.stdout.write(`[Backend] ${data}`);
+    observarLogBackend(data);
   });
 
   serverProcess.stderr?.on("data", (data) => {
     process.stderr.write(`[Backend ERROR] ${data}`);
+    observarLogBackend(data);
   });
 
   serverProcess.on("exit", (code, signal) => {
+    backendSalio = true;
     console.log(`[Backend] Proceso del servidor finalizó con código: ${code}, señal: ${signal}`);
   });
 }
@@ -170,7 +259,9 @@ function waitForServer(url = "http://127.0.0.1:3000/health", timeoutMs = 30000) 
     };
 
     const retry = () => {
-      if (Date.now() - startTime > timeoutMs) {
+      if (backendSalio) {
+        reject(new Error("El servidor local se cerró al iniciar (por ejemplo, por falta de DATABASE_URL en la configuración)."));
+      } else if (Date.now() - startTime > timeoutMs) {
         reject(
           new Error(`Tiempo de espera agotado (${timeoutMs}ms) esperando al backend en ${url}`)
         );
@@ -434,12 +525,14 @@ if (!gotTheLock) {
   });
 
   app.whenReady().then(async () => {
+    let configPath = null;
     try {
-      // Paso 1: Migración e inicialización de imágenes (Bootstrapping)
+      // Paso 1: Migración e inicialización de imágenes (Bootstrapping) y config por máquina
       const uploadsDir = bootstrapUploads();
+      configPath = bootstrapConfig();
 
       // Paso 2: Levantar el servidor Express en segundo plano
-      startBackendServer(uploadsDir);
+      startBackendServer(uploadsDir, configPath);
 
       // Paso 3: Inicializar la bandeja del sistema
       createTray();
@@ -450,13 +543,26 @@ if (!gotTheLock) {
       // Paso 5: Esperar a que Express responda 200 OK en /health
       await waitForServer("http://127.0.0.1:3000/health", 30000);
 
+      // Paso 5b: /health responde aunque PostgreSQL rechace el usuario/contraseña,
+      // así que se verifica el estado de la conexión a la BD antes de abrir la ventana.
+      const estadoDb = await esperarEstadoDb(15000);
+      if (estadoDb.error) {
+        const e = new Error(`No se pudo conectar a la base de datos (${estadoDb.error}).`);
+        e.esErrorDb = true;
+        throw e;
+      }
+
       // Paso 6: Mostrar la ventana de Electron
       createWindow();
     } catch (err) {
       console.error("[Main] Error crítico durante el inicio:", err);
+      const rutaCfg = configPath || "%APPDATA%\\CerrajeriaJMG\\config.env";
       dialog.showErrorBox(
         "Error al iniciar Cerrajería JMG",
-        `No fue posible iniciar el servidor local:\n\n${err.message}\n\nVerifique la conexión a PostgreSQL o los registros del sistema.`
+        `No fue posible iniciar el servidor local:\n\n${err.message}\n\n` +
+          `Revise la configuración de la base de datos (usuario, contraseña, puerto) en el archivo:\n${rutaCfg}\n` +
+          `(línea DATABASE_URL). Verifique también que el servicio de PostgreSQL esté en ejecución. ` +
+          `Después de corregirlo, abra la aplicación de nuevo.`
       );
       isQuitting = true;
       app.quit();

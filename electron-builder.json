@@ -13,7 +13,8 @@
   "files": [
     "electron/**/*",
     "backend/**/*",
-    "backend/.env",
+    "!backend/.env",
+    "!backend/.env.*",
     "frontend/dist/**/*",
     "!**/node_modules/cerrajeria-jmg-pos/**",
     "!**/node_modules/cerrajeria-jmg-pos",

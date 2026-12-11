@@ -33,7 +33,7 @@ npm run pack                  # unpacked Electron build
 npm run dist                  # Windows installer -> dist-electron/
 ```
 
-Env setup: copy `backend/.env.example` to `backend/.env` (`DATABASE_URL`, `DB_TIMEZONE`/`APP_TIMEZONE`, `PORT`). `ENABLE_SWAGGER` is mentioned in the README, but Swagger UI is currently always mounted at `/api-docs`. Health check: `GET /health`.
+Env setup (dev): copy `backend/.env.example` to `backend/.env` (`DATABASE_URL`, `DB_TIMEZONE`/`APP_TIMEZONE`, `PORT`). `backend/.env` is NOT packaged in the installer. In the installed Electron app, config is per machine in `%APPDATA%\CerrajeriaJMG\config.env` (created by `electron/main.js` from a template on first run, never overwritten by updates); main.js passes its path to the backend as `JMG_CONFIG_PATH`, which `config/db.js` and `index.js` load first, before `backend/.env`. See `database/migrations/crear_rol_pos_app.sql` and `documents/SEGURIDAD_BD.md` for the restricted `pos_app` DB role. `ENABLE_SWAGGER` is mentioned in the README, but Swagger UI is currently always mounted at `/api-docs`. Health check: `GET /health`.
 
 CI (`.github/workflows/ci.yml`, on push/PR to `main`) runs backend Jest plus the frontend build. CD (`cd.yml`) runs on `v*` tags: it builds the installer and publishes it to GitHub Releases, which is what `electron-updater` consumes. Bump the root `package.json` version before tagging.
 
@@ -42,7 +42,7 @@ CI (`.github/workflows/ci.yml`, on push/PR to `main`) runs backend Jest plus the
 ### Runtime topology
 The backend is the single server. `backend/src/index.js` serves the API routes, `/uploads` (images), and the built SPA from `frontend/dist` (with an SPA fallback for GET requests), and listens on `0.0.0.0:3000` so tablets and phones on the shop's LAN can use it. In Electron, `electron/main.js` forks the backend as a child process with `UPLOADS_PATH=%APPDATA%/CerrajeriaJMG/uploads`, polls `/health`, and then loads the window. On first run it copies the bundled default images there. Closing the window minimizes to the system tray.
 
-Several places resolve paths with candidate lists so the same code runs in dev, from `app.asar.unpacked`, and on LAN clients: the frontend dist path in `index.js`, the `.env` location in `config/db.js`, the uploads dir in `middlewares/upload.js`, and the backend script in `electron/main.js`. Keep all of these modes working when you change one.
+Several places resolve paths with candidate lists so the same code runs in dev, from `app.asar.unpacked`, and on LAN clients: the frontend dist path in `index.js`, the `.env` location in `config/db.js` (first candidate: `JMG_CONFIG_PATH`), the uploads dir in `middlewares/upload.js`, and the backend script in `electron/main.js`. Keep all of these modes working when you change one.
 
 The frontend's `getDynamicApiUrl()` (`frontend/src/services/api.js`) chooses the API base in this order: `VITE_API_URL`, then a `localStorage` override (`server_ip`/`pos_server_ip`/`api_url`), then the current hostname on port `:3000`. All HTTP calls go through `apiRequest()` in that file, wrapped by per-domain `frontend/src/services/*.service.js`.
 

@@ -1,5 +1,10 @@
 const fs = require("fs");
 const path = require("path");
+// Orden de carga (dotenv no sobrescribe variables ya definidas): primero la configuración por máquina
+// (JMG_CONFIG_PATH, la fija Electron), luego backend/.env para desarrollo.
+if (process.env.JMG_CONFIG_PATH && fs.existsSync(process.env.JMG_CONFIG_PATH)) {
+  require("dotenv").config({ path: process.env.JMG_CONFIG_PATH });
+}
 require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
 const express = require("express");
 const cors = require("cors");

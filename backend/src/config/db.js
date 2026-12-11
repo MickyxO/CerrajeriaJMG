@@ -3,6 +3,8 @@ const path = require('path');
 
 if (!process.env.DATABASE_URL) {
   const envCandidates = [
+    // Configuración por máquina (Electron: %APPDATA%\CerrajeriaJMG\config.env). Tiene prioridad.
+    process.env.JMG_CONFIG_PATH,
     path.resolve(__dirname, '../../.env'),
     path.join(process.resourcesPath || '', '.env'),
     path.resolve(process.cwd(), '.env'),

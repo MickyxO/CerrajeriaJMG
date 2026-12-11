@@ -43,18 +43,9 @@ jobs:
             Remove-Item -Recurse -Force "node_modules/cerrajeria-jmg-pos"
           }
 
-      - name: Prepare environment and asset placeholders
+      - name: Prepare asset placeholders
         shell: powershell
         run: |
-          if (!(Test-Path "backend/.env")) {
-            @"
-          DATABASE_URL=postgresql://postgres:root@localhost:5432/cerrajeria_prod
-          DB_TIMEZONE=America/Mexico_City
-          APP_TIMEZONE=America/Mexico_City
-          PORT=3000
-          NODE_ENV=production
-          "@ | Out-File -FilePath "backend/.env" -Encoding utf8
-          }
           New-Item -ItemType Directory -Force -Path "backend/uploads/items"
           New-Item -ItemType Directory -Force -Path "backend/uploads/categorias"
           if (!(Test-Path "backend/uploads/items/.gitkeep")) {
