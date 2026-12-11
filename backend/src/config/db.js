@@ -78,9 +78,22 @@ if (sessionTimeZone && typeof pool.on === 'function') {
   });
 }
 
+async function ensureDatabaseSchema(client) {
+  try {
+    await client.query(`
+      ALTER TABLE items ADD COLUMN IF NOT EXISTS id_item_refaccion INT REFERENCES items(id_item) ON DELETE SET NULL;
+      ALTER TABLE items ADD COLUMN IF NOT EXISTS cantidad_refaccion INT DEFAULT 1;
+      ALTER TABLE categorias ADD COLUMN IF NOT EXISTS imagen_url TEXT;
+    `);
+  } catch (err) {
+    console.warn('⚠️ Nota sobre verificación de esquema inicial:', err.message);
+  }
+}
+
 pool.connect()
-  .then((client) => {
+  .then(async (client) => {
     console.log(`✅ ¡ÉXITO! Conexión local establecida con PostgreSQL (${databaseUrl.hostname}:${databaseUrl.port || 5432}/${databaseUrl.pathname.replace(/^\//, '')})`);
+    await ensureDatabaseSchema(client);
     client.release();
   })
   .catch((err) => {

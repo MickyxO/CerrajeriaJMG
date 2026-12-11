@@ -2,15 +2,19 @@ const pool = require("../../config/db");
 const Items = require("../../models/items/items.model");
 const { validateCreateItem, validateUpdateItem, normalizeText } = require("../../validators/items.validator");
 
-let ensureCategoriaImageColumnPromise = null;
+let ensureSchemaColumnsPromise = null;
 
-async function ensureCategoriaImageColumn() {
-    if (!ensureCategoriaImageColumnPromise) {
-        ensureCategoriaImageColumnPromise = pool.query(
-            "ALTER TABLE categorias ADD COLUMN IF NOT EXISTS imagen_url TEXT"
-        );
+async function ensureSchemaColumns() {
+    if (!ensureSchemaColumnsPromise) {
+        ensureSchemaColumnsPromise = pool.query(`
+            ALTER TABLE items ADD COLUMN IF NOT EXISTS id_item_refaccion INT REFERENCES items(id_item) ON DELETE SET NULL;
+            ALTER TABLE items ADD COLUMN IF NOT EXISTS cantidad_refaccion INT DEFAULT 1;
+            ALTER TABLE categorias ADD COLUMN IF NOT EXISTS imagen_url TEXT;
+        `).catch(err => {
+            console.warn("⚠️ No se pudo auto-verificar columnas de items:", err.message);
+        });
     }
-    await ensureCategoriaImageColumnPromise;
+    await ensureSchemaColumnsPromise;
 }
 
 class ItemsService {
@@ -57,6 +61,7 @@ class ItemsService {
 
     async getAllItems({ incluyeInactivos = false } = {}) {
         try {
+            await ensureSchemaColumns();
             const query = `
                 SELECT i.*, c.nombre as nombre_categoria, c.clasificacion as clasificacion_categoria,
                        r.nombre as nombre_refaccion_vinculada, r.stock_actual as stock_refaccion_vinculada, r.codigo_ubicacion as ubicacion_refaccion_vinculada
@@ -84,6 +89,7 @@ class ItemsService {
 
     async getItemById(idItem, { incluyeInactivos = false } = {}) {
         try {
+            await ensureSchemaColumns();
             const query = `
                 SELECT i.*, c.nombre as nombre_categoria,
                        r.nombre as nombre_refaccion_vinculada, r.stock_actual as stock_refaccion_vinculada, r.codigo_ubicacion as ubicacion_refaccion_vinculada
@@ -108,6 +114,7 @@ class ItemsService {
 
     async getItemsPorCategoria(idCategoria, { incluyeInactivos = false } = {}) {
         try {
+            await ensureSchemaColumns();
             const query = `
                 SELECT i.*, c.nombre as nombre_categoria,
                        r.nombre as nombre_refaccion_vinculada, r.stock_actual as stock_refaccion_vinculada, r.codigo_ubicacion as ubicacion_refaccion_vinculada
@@ -205,7 +212,7 @@ class ItemsService {
         limit = 180,
     } = {}) {
         try {
-            await ensureCategoriaImageColumn();
+            await ensureSchemaColumns();
 
             if (!incluyeItems && !incluyeServicios) {
                 return { categorias: [], articulos: [] };
@@ -440,6 +447,7 @@ class ItemsService {
         }
 
         try {
+            await ensureSchemaColumns();
             const catCheck = await pool.query('SELECT 1 FROM categorias WHERE id_categoria = $1', [sanitized.IdCategoria]);
             if (catCheck.rowCount === 0) throw new Error("La categoría especificada no existe.");
 
@@ -543,6 +551,7 @@ class ItemsService {
         valores.push(idItem); 
 
         try {
+            await ensureSchemaColumns();
             const query = `UPDATE items SET ${columnas.join(", ")} WHERE id_item = $${contador} RETURNING *`;
             const { rowCount, rows } = await pool.query(query, valores);
 
