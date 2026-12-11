@@ -22,6 +22,17 @@ function loadStoredToken() {
 	}
 }
 
+// Borra el carrito persistido del POS (softsmith.cart y softsmith.cart.<idUsuario>).
+function clearStoredCarts() {
+	try {
+		Object.keys(localStorage)
+			.filter((k) => k === "softsmith.cart" || k.startsWith("softsmith.cart."))
+			.forEach((k) => localStorage.removeItem(k));
+	} catch {
+		// ignore storage errors
+	}
+}
+
 function persistSession(user, token) {
 	try {
 		if (user && token) {
@@ -71,6 +82,7 @@ export function AuthProvider({ children }) {
 	const logout = useCallback(() => {
 		// Revocar en el servidor sin bloquear la salida si la red falla.
 		authService.logout().catch(() => {});
+		clearStoredCarts();
 		clearSession();
 	}, [clearSession]);
 

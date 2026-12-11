@@ -209,7 +209,7 @@ class ItemsService {
         incluyeItems = true,
         incluyeServicios = true,
         soloConStock = false,
-        limit = 180,
+        limit = null,
     } = {}) {
         try {
             await ensureSchemaColumns();
@@ -218,7 +218,10 @@ class ItemsService {
                 return { categorias: [], articulos: [] };
             }
 
-            const normalizedLimit = Math.min(Math.max(Number(limit) || 500, 20), 1500);
+            // Sin `limit` (o inválido) se devuelve el catálogo completo de artículos activos:
+            // el POS necesita todos para buscar y vincular refacciones sin cortes silenciosos.
+            const parsedLimit = Math.floor(Number(limit));
+            const normalizedLimit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : null;
             const qClean = String(q || "").trim();
             const qAsId = this._toPositiveInt(qClean);
 
@@ -315,7 +318,11 @@ class ItemsService {
                 }
             }
 
-            articleParams.push(normalizedLimit);
+            let limitSql = "";
+            if (normalizedLimit) {
+                articleParams.push(normalizedLimit);
+                limitSql = `LIMIT $${articleParams.length}`;
+            }
 
             const articulosQuery = `
                 SELECT
@@ -345,7 +352,7 @@ class ItemsService {
                 LEFT JOIN items r ON i.id_item_refaccion = r.id_item
                 ${articleWhereSql}
                 ORDER BY i.id_categoria ASC, i.es_servicio ASC, i.nombre ASC
-                LIMIT $${articleParams.length}
+                ${limitSql}
             `;
 
             const articulosRes = await pool.query(articulosQuery, articleParams);

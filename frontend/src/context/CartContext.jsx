@@ -1,4 +1,5 @@
-import { createContext, useCallback, useMemo, useReducer } from "react";
+import { createContext, useCallback, useEffect, useMemo, useReducer } from "react";
+import { useAuth } from "../hooks/useAuth";
 
 export const CartContext = createContext(null);
 
@@ -14,6 +15,71 @@ function normalizePrice(value) {
 const initialState = {
 	lines: [],
 };
+
+// Persistencia del carrito (sobrevive a recargas de página). Solo guarda las líneas
+// (producto, precio, cantidad, nota); no se guardan datos de cliente ni de pago.
+const CART_STORAGE_PREFIX = "softsmith.cart";
+const CART_SCHEMA_VERSION = 1;
+
+function cartStorageKey(user) {
+	const id = user?.IdUsuario ?? user?.id_usuario;
+	return id ? `${CART_STORAGE_PREFIX}.${id}` : CART_STORAGE_PREFIX;
+}
+
+function sanitizeLine(raw) {
+	if (!raw || typeof raw !== "object") return null;
+	const cantidad = Math.floor(Number(raw.cantidad));
+	const precio = Number(raw.precio);
+	if (typeof raw.key !== "string" || !raw.key) return null;
+	if (!Number.isFinite(cantidad) || cantidad < 1) return null;
+	if (!Number.isFinite(precio) || precio < 0) return null;
+	return {
+		key: raw.key,
+		tipo: typeof raw.tipo === "string" ? raw.tipo : "ITEM",
+		id: raw.id ?? null,
+		nombre: String(raw.nombre || "(sin nombre)"),
+		imagenUrl: typeof raw.imagenUrl === "string" ? raw.imagenUrl : null,
+		precio: round2(precio),
+		cantidad,
+		esServicio: Boolean(raw.esServicio),
+		nota: String(raw.nota || ""),
+		refaccionDeKey: typeof raw.refaccionDeKey === "string" ? raw.refaccionDeKey : null,
+		codigoUbicacion: typeof raw.codigoUbicacion === "string" ? raw.codigoUbicacion : "",
+	};
+}
+
+function loadCart(storageKey) {
+	try {
+		const raw = localStorage.getItem(storageKey);
+		if (!raw) return initialState;
+		const parsed = JSON.parse(raw);
+		if (!parsed || parsed.version !== CART_SCHEMA_VERSION || !Array.isArray(parsed.lines)) {
+			localStorage.removeItem(storageKey);
+			return initialState;
+		}
+		const lines = parsed.lines.map(sanitizeLine).filter(Boolean);
+		return lines.length ? { lines } : initialState;
+	} catch {
+		try {
+			localStorage.removeItem(storageKey);
+		} catch {
+			// ignore storage errors
+		}
+		return initialState;
+	}
+}
+
+function saveCart(storageKey, lines) {
+	try {
+		if (!lines.length) {
+			localStorage.removeItem(storageKey);
+		} else {
+			localStorage.setItem(storageKey, JSON.stringify({ version: CART_SCHEMA_VERSION, lines }));
+		}
+	} catch {
+		// ignore storage errors
+	}
+}
 
 function cartReducer(state, action) {
 	switch (action.type) {
@@ -123,7 +189,18 @@ function cartReducer(state, action) {
 }
 
 export function CartProvider({ children }) {
-	const [state, dispatch] = useReducer(cartReducer, initialState);
+	const { user } = useAuth();
+	const storageKey = cartStorageKey(user);
+	// `key` remonta el carrito si cambia el usuario, cargando el carrito que le corresponde.
+	return <CartStore key={storageKey} storageKey={storageKey}>{children}</CartStore>;
+}
+
+function CartStore({ children, storageKey }) {
+	const [state, dispatch] = useReducer(cartReducer, storageKey, loadCart);
+
+	useEffect(() => {
+		saveCart(storageKey, state.lines);
+	}, [storageKey, state.lines]);
 
 	const addItem = useCallback((item, cantidad = 1, customKey = null) => {
 		dispatch({

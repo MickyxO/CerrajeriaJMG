@@ -138,3 +138,48 @@ describe("Endpoint GET /items/verificar-nombre", () => {
     expect(res.body.item).toBeNull();
   });
 });
+
+describe("Endpoint GET /pos/catalogo - sin tope de artículos", () => {
+  const filaArticulo = (n) => ({
+    id_item: n,
+    nombre: `Articulo ${n}`,
+    id_categoria: 1,
+    precio_venta: 10,
+    es_servicio: false,
+    stock_actual: 5,
+    stock_minimo: 1,
+    nombre_categoria: "Cat",
+  });
+
+  const montarMock = (total) => {
+    const consultas = [];
+    mockPool.query.mockImplementation(async (sql, params) => {
+      const sqlText = typeof sql === "string" ? sql : sql?.text || "";
+      consultas.push({ sqlText, params });
+      if (sqlText.includes("FROM items i") && sqlText.includes("INNER JOIN categorias")) {
+        return { rows: Array.from({ length: total }, (_, i) => filaArticulo(i + 1)), rowCount: total };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+    return consultas;
+  };
+
+  test("Sin limit devuelve más de 1500 artículos y la consulta no lleva LIMIT", async () => {
+    const consultas = montarMock(2200);
+    const res = await request(app).get("/pos/catalogo").set(AUTH_HEADER);
+
+    expect(res.status).toBe(200);
+    expect(res.body.articulos).toHaveLength(2200);
+    const consultaArticulos = consultas.find((c) => c.sqlText.includes("i.id_item_refaccion"));
+    expect(consultaArticulos.sqlText).not.toMatch(/LIMIT/i);
+  });
+
+  test("Un limit explícito mayor a 1500 ya no se recorta a 1500", async () => {
+    const consultas = montarMock(10);
+    await request(app).get("/pos/catalogo").query({ limit: 3000 }).set(AUTH_HEADER);
+
+    const consultaArticulos = consultas.find((c) => c.sqlText.includes("i.id_item_refaccion"));
+    expect(consultaArticulos.sqlText).toMatch(/LIMIT/i);
+    expect(consultaArticulos.params).toContain(3000);
+  });
+});

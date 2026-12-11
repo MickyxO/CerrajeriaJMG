@@ -695,7 +695,6 @@ export default function PosPage() {
         incluyeItems: true,
         incluyeServicios: true,
         soloConStock: false,
-        limit: 1500,
       });
       setCatalogo({
         categorias: Array.isArray(res?.categorias) ? res.categorias : [],
