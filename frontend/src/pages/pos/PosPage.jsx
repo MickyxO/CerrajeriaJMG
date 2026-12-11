@@ -442,33 +442,34 @@ function extractVehicleContext(serviceText) {
 
 // Lista y diccionario de marcas automotrices para filtrado especializado
 const AUTOMOTIVE_BRANDS = [
-  { id: "Chevrolet", name: "Chevrolet", match: /(?:chevrolet|chevy|suburban|tahoe|silverado|cavalier|spark|aveo|beat|cruze|onix|captiva|s10|colorado|equinox|trax|malibu|camaro|regata)/i },
-  { id: "Volkswagen", name: "Volkswagen", match: /(?:volkswagen|vw|jetta|bora|golf|vento|passat|beetle|tiguan|saveiro|crossfox|pointer|polo|gol\b|amarok|taos)/i },
-  { id: "Ford", name: "Ford", match: /(?:ford|ranger|focus|fiesta|figo|escape|explorer|f-?150|f-?250|lobo|mustang|fusion|transit|ecosport|edge|expedition)/i },
-  { id: "Nissan", name: "Nissan", match: /(?:nissan|tsuru|versa|sentra|tiida|march|np300|frontier|altima|maxima|kicks|x-?trail|rogue|murano|urvan|platina|aprio)/i },
-  { id: "Honda", name: "Honda", match: /(?:honda|civic|accord|cr-?v|hr-?v|city|fit|odyssey|pilot)/i },
-  { id: "Toyota", name: "Toyota", match: /(?:toyota|corolla|camry|hilux|rav-?4|yaris|tacoma|sienna|prius|avanza|hiace|tundra|highlander)/i },
-  { id: "Kia", name: "Kia", match: /(?:kia|rio|forte|sportage|soul|seltos|sorento|k3|k4)/i },
-  { id: "Hyundai", name: "Hyundai", match: /(?:hyundai|grand\s*i10|i10|elantra|tucson|creta|accent|santa\s*fe)/i },
-  { id: "Mazda", name: "Mazda", match: /(?:mazda|cx-?3|cx-?30|cx-?5|cx-?9|mazda\s*[2356])/i },
-  { id: "Chrysler", name: "Chrysler / Dodge / Jeep", match: /(?:chrysler|dodge|jeep|ram|attitude|charger|challenger|grand\s*cherokee|wrangler|compass|journey|pacifica|town\s*&?\s*country|voyager|durango|dakota|liberty|patriot|renegade)/i },
-  { id: "Renault", name: "Renault", match: /(?:renault|duster|clio|logan|sandero|stepway|kwid|kangoo|megane|scenic|trafic|captur|koleos)/i },
-  { id: "Peugeot", name: "Peugeot", match: /(?:peugeot|partner|206|207|208|301|307|308|2008|3008)/i },
-  { id: "Suzuki", name: "Suzuki", match: /(?:suzuki|swift|vitara|grand\s*vitara|s-?cross|ignis|ertiga|ciaz)/i },
-  { id: "Mitsubishi", name: "Mitsubishi", match: /(?:mitsubishi|lancer|mirage|montero|outlander|l200)/i },
-  { id: "BMW", name: "BMW", match: /(?:bmw|mini\s*cooper|mini\b)/i },
-  { id: "Audi", name: "Audi", match: /(?:audi|a1|a3|a4|a5|a6|q2|q3|q5|q7)/i },
-  { id: "Seat", name: "Seat", match: /(?:seat|ibiza|leon|toledo|ateca|arona|cordoba)/i },
-  { id: "Fiat", name: "Fiat", match: /(?:fiat|500|mobi|uno|palio|argo|ducato)/i },
-  { id: "General Motors", name: "GM / Buick / GMC", match: /(?:general\s*motors|gm\b|buick|gmc|acadia|sierra|yukon|enclave)/i },
-  { id: "Mercedes-Benz", name: "Mercedes-Benz", match: /(?:mercedes|mercedes-?benz)/i },
-  { id: "Volvo", name: "Volvo", match: /(?:volvo)/i },
-  { id: "Italika", name: "Italika", match: /(?:italika|ws150|dm200|ft150|rt200)/i },
-  { id: "Yamaha", name: "Yamaha", match: /(?:yamaha|fz|r3|r6|ybr)/i },
-  { id: "Bajaj", name: "Bajaj", match: /(?:bajaj|pulsar|discover|boxer|dominar)/i },
-  { id: "Vento", name: "Vento Moto", match: /(?:vento\s*moto|vento)/i },
-  { id: "KTM", name: "KTM", match: /(?:ktm|duke)/i },
-  { id: "Kawasaki", name: "Kawasaki", match: /(?:kawasaki|ninja)/i },
+  { id: "Chevrolet", name: "Chevrolet", match: /\b(?:chevrolet|chevy|suburban|tahoe|silverado|cavalier|spark|aveo|beat|cruze|onix|captiva|s10|colorado|equinox|trax|malibu|camaro|regata)\b/i },
+  // Vento Moto va antes que Volkswagen para que "Vento" a secas siga siendo el auto de VW.
+  { id: "Vento", name: "Vento Moto", match: /\b(?:vento\s*moto|moto\s*vento)\b/i },
+  { id: "Volkswagen", name: "Volkswagen", match: /\b(?:volkswagen|vw|jetta|bora|golf|vento|passat|beetle|tiguan|saveiro|crossfox|pointer|polo|gol\b|amarok|taos)\b/i },
+  { id: "Ford", name: "Ford", match: /\b(?:ford|ranger|focus|fiesta|figo|escape|explorer|f-?150|f-?250|lobo|mustang|fusion|transit|ecosport|edge|expedition)\b/i },
+  { id: "Nissan", name: "Nissan", match: /\b(?:nissan|tsuru|versa|sentra|tiida|march|np300|frontier|altima|maxima|kicks|x-?trail|rogue|murano|urvan|platina|aprio)\b/i },
+  { id: "Honda", name: "Honda", match: /\b(?:honda|civic|accord|cr-?v|hr-?v|city|fit|odyssey|pilot)\b/i },
+  { id: "Toyota", name: "Toyota", match: /\b(?:toyota|corolla|camry|hilux|rav-?4|yaris|tacoma|sienna|prius|avanza|hiace|tundra|highlander)\b/i },
+  { id: "Kia", name: "Kia", match: /\b(?:kia|rio|forte|sportage|soul|seltos|sorento|k3|k4)\b/i },
+  { id: "Hyundai", name: "Hyundai", match: /\b(?:hyundai|grand\s*i10|i10|elantra|tucson|creta|accent|santa\s*fe)\b/i },
+  { id: "Mazda", name: "Mazda", match: /\b(?:mazda|cx-?3|cx-?30|cx-?5|cx-?9|mazda\s*[2356])\b/i },
+  { id: "Chrysler", name: "Chrysler / Dodge / Jeep", match: /\b(?:chrysler|dodge|jeep|ram|attitude|charger|challenger|grand\s*cherokee|wrangler|compass|journey|pacifica|town\s*&?\s*country|voyager|durango|dakota|liberty|patriot|renegade)\b/i },
+  { id: "Renault", name: "Renault", match: /\b(?:renault|duster|clio|logan|sandero|stepway|kwid|kangoo|megane|scenic|trafic|captur|koleos)\b/i },
+  { id: "Peugeot", name: "Peugeot", match: /\b(?:peugeot|partner|206|207|208|301|307|308)\b/i },
+  { id: "Suzuki", name: "Suzuki", match: /\b(?:suzuki|swift|vitara|grand\s*vitara|s-?cross|ignis|ertiga|ciaz)\b/i },
+  { id: "Mitsubishi", name: "Mitsubishi", match: /\b(?:mitsubishi|lancer|mirage|montero|outlander|l200)\b/i },
+  { id: "BMW", name: "BMW", match: /\b(?:bmw|mini\s*cooper|mini\b)\b/i },
+  { id: "Audi", name: "Audi", match: /\b(?:audi|a1|a3|a4|a5|a6|q2|q3|q5|q7)\b/i },
+  { id: "Seat", name: "Seat", match: /\b(?:seat|ibiza|leon|toledo|ateca|arona|cordoba)\b/i },
+  { id: "Fiat", name: "Fiat", match: /\b(?:fiat|mobi|palio|argo|ducato|fiat\s*(?:500|uno))\b/i },
+  { id: "General Motors", name: "GM / Buick / GMC", match: /\b(?:general\s*motors|gm\b|buick|gmc|acadia|sierra|yukon|enclave)\b/i },
+  { id: "Mercedes-Benz", name: "Mercedes-Benz", match: /\b(?:mercedes|mercedes-?benz)\b/i },
+  { id: "Volvo", name: "Volvo", match: /\b(?:volvo)\b/i },
+  { id: "Italika", name: "Italika", match: /\b(?:italika|ws150|dm200|ft150|rt200)\b/i },
+  { id: "Yamaha", name: "Yamaha", match: /\b(?:yamaha|fz|r3|r6|ybr)\b/i },
+  { id: "Bajaj", name: "Bajaj", match: /\b(?:bajaj|pulsar|discover|boxer|dominar)\b/i },
+  { id: "KTM", name: "KTM", match: /\b(?:ktm|duke)\b/i },
+  { id: "Kawasaki", name: "Kawasaki", match: /\b(?:kawasaki|ninja)\b/i },
 ];
 
 function extractAutomotiveMetadata(item) {
@@ -1367,7 +1368,7 @@ export default function PosPage() {
         if (!prev?.articulos?.length) return prev;
         const deductions = new Map();
         for (const line of effectiveLines) {
-          if (line.tipo === "item" && line.id) {
+          if (String(line.tipo).toUpperCase() === "ITEM" && line.id) {
             const idNum = Number(line.id);
             const qty = Number(line.cantidad) || 1;
             deductions.set(idNum, (deductions.get(idNum) || 0) + qty);
@@ -1379,7 +1380,8 @@ export default function PosPage() {
           const qtySold = deductions.get(Number(art.IdItem));
           if (qtySold && art.StockActual != null && !art.EsServicio) {
             if (Number(art.StockActual) >= 9000) return art;
-            const newStock = Math.max(0, Number(art.StockActual) - qtySold);
+            // El stock negativo es intencional: refleja ventas sin stock capturado.
+            const newStock = Number(art.StockActual) - qtySold;
             return {
               ...art,
               StockActual: newStock,
