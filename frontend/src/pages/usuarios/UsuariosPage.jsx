@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { UserRound } from "lucide-react";
 import { usuariosService } from "../../services/usuarios.service";
 import { useAuth } from "../../hooks/useAuth";
 import { useConfirmModal } from "../../hooks/useConfirmModal";
 import Select from "../../components/common/Select";
+import { esUsuarioAdmin } from "../../utils/anulacion";
 
 function emptyForm() {
   return {
@@ -70,10 +72,10 @@ export default function UsuariosPage() {
 
   const isEditing = Boolean(form?.IdUsuario);
   const currentUserId = currentUser?.IdUsuario ?? currentUser?.id_usuario ?? null;
-  const currentUserRole = (currentUser?.Rol ?? currentUser?.rol ?? "").toString().toLowerCase();
-  const isAdmin = currentUserRole === "admin" || currentUserRole === "administrador";
+  const isAdmin = esUsuarioAdmin(currentUser);
   // Un administrador puede editar a cualquier usuario; un empleado solo a sí mismo
-  const canEditSelectedUser = !isEditing || isAdmin || (currentUserId !== null && form?.IdUsuario === currentUserId);
+  const canEditSelectedUser = isAdmin || (isEditing && currentUserId !== null && form?.IdUsuario === currentUserId);
+  const showEmptyState = !isAdmin && !isEditing;
 
   const usuarios = useMemo(() => {
     const list = (Array.isArray(usuariosRaw) ? usuariosRaw : []).map(normalizeUsuario);
@@ -83,7 +85,8 @@ export default function UsuariosPage() {
     return list
       .filter((u) => {
         if (rf === "TODOS") return true;
-        return (u?.Rol ?? "").toString().toLowerCase() === rf.toLowerCase();
+        if (rf === "admin") return esUsuarioAdmin(u);
+        return !esUsuarioAdmin(u);
       })
       .filter((u) => {
         if (!query) return true;
@@ -458,7 +461,7 @@ export default function UsuariosPage() {
                 const isActive = Boolean(u.Activo);
                 const isSelected = selectedId === u.IdUsuario;
                 const isSelf = u.IdUsuario === currentUserId;
-                const isAdmin = (u.Rol ?? "").toString().toLowerCase() === "admin";
+                const esFilaAdmin = esUsuarioAdmin(u);
 
                 return (
                   <button
@@ -474,7 +477,7 @@ export default function UsuariosPage() {
                     <div className="flex items-center gap-3 min-w-0">
                       <div
                         className={`w-11 h-11 rounded-2xl flex items-center justify-center font-black text-sm shrink-0 shadow-sm ${
-                          isAdmin
+                          esFilaAdmin
                             ? "bg-indigo-600 text-white shadow-indigo-100"
                             : "bg-slate-200 text-slate-700"
                         }`}
@@ -497,7 +500,7 @@ export default function UsuariosPage() {
                           <span>•</span>
                           <span
                             className={`font-bold ${
-                              isAdmin ? "text-indigo-600" : "text-slate-600"
+                              esFilaAdmin ? "text-indigo-600" : "text-slate-600"
                             }`}
                           >
                             {roleLabel(u.Rol)}
@@ -541,15 +544,27 @@ export default function UsuariosPage() {
                 )}
               </div>
               <span className="font-black text-slate-900">
-                {isEditing ? "Modificar Usuario" : "Crear Nuevo Usuario"}
+                {isEditing ? "Modificar Usuario" : isAdmin ? "Crear Nuevo Usuario" : "Datos del usuario"}
               </span>
             </div>
-            <span className="text-xs font-black px-2.5 py-0.5 bg-slate-100 text-slate-600 rounded-full border border-slate-200">
-              {isEditing ? `#${form.IdUsuario}` : "Nuevo"}
-            </span>
+            {(isEditing || isAdmin) && (
+              <span className="text-xs font-black px-2.5 py-0.5 bg-slate-100 text-slate-600 rounded-full border border-slate-200">
+                {isEditing ? `#${form.IdUsuario}` : "Nuevo"}
+              </span>
+            )}
           </div>
 
-          <div className="p-6 space-y-4">
+          {showEmptyState ? (
+            <div className="p-10 flex flex-col items-center justify-center text-center gap-3">
+              <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
+                <UserRound className="h-6 w-6" />
+              </div>
+              <p className="text-sm font-medium text-slate-500">
+                Selecciona tu usuario para actualizar tus datos.
+              </p>
+            </div>
+          ) : (
+            <div className="p-6 space-y-4">
             {isEditing && !canEditSelectedUser && (
               <div className="flex items-center gap-2 p-3.5 bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl text-xs font-semibold">
                 <svg className="h-4 w-4 shrink-0 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -593,40 +608,51 @@ export default function UsuariosPage() {
               </div>
 
               {/* Rol y Estado */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-black uppercase tracking-wider text-slate-600 mb-1">
-                    Rol en Sistema *
-                  </label>
-                  <Select
-                    value={form.Rol}
-                    onChange={(e) => setForm((s) => ({ ...s, Rol: e.target.value }))}
-                    disabled={!canEditSelectedUser}
-                    size="lg"
-                    options={[
-                      { value: "empleado", label: "Empleado" },
-                      { value: "admin", label: "Administrador" },
-                    ]}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-black uppercase tracking-wider text-slate-600 mb-1">
-                    Estado de la Cuenta
-                  </label>
-                  <label className="flex items-center gap-2.5 p-2.5 bg-slate-50 rounded-2xl border border-slate-200 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(form.Activo)}
-                      onChange={(e) => setForm((s) => ({ ...s, Activo: e.target.checked }))}
-                      disabled={!canEditSelectedUser}
-                      className="rounded text-indigo-600 focus:ring-indigo-500 w-4 h-4"
+              <div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-black uppercase tracking-wider text-slate-600 mb-1">
+                      Rol en Sistema *
+                    </label>
+                    <Select
+                      value={form.Rol}
+                      onChange={(e) => setForm((s) => ({ ...s, Rol: e.target.value }))}
+                      disabled={!isAdmin || !canEditSelectedUser}
+                      size="lg"
+                      options={[
+                        { value: "empleado", label: "Empleado" },
+                        { value: "admin", label: "Administrador" },
+                      ]}
                     />
-                    <span className="text-xs font-bold text-slate-700">
-                      {form.Activo ? "Usuario Activo" : "Usuario Inactivo"}
-                    </span>
-                  </label>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-black uppercase tracking-wider text-slate-600 mb-1">
+                      Estado de la Cuenta
+                    </label>
+                    <label
+                      className={`flex items-center gap-2.5 p-2.5 bg-slate-50 rounded-2xl border border-slate-200 ${
+                        !isAdmin || !canEditSelectedUser ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={Boolean(form.Activo)}
+                        onChange={(e) => setForm((s) => ({ ...s, Activo: e.target.checked }))}
+                        disabled={!isAdmin || !canEditSelectedUser}
+                        className="rounded text-indigo-600 focus:ring-indigo-500 w-4 h-4"
+                      />
+                      <span className="text-xs font-bold text-slate-700">
+                        {form.Activo ? "Usuario Activo" : "Usuario Inactivo"}
+                      </span>
+                    </label>
+                  </div>
                 </div>
+                {!isAdmin && isEditing && canEditSelectedUser && (
+                  <p className="text-[11px] text-slate-400 font-medium mt-1">
+                    Solo un administrador puede cambiar el rol o el estado.
+                  </p>
+                )}
               </div>
 
               {/* Contraseña / PIN */}
@@ -695,6 +721,7 @@ export default function UsuariosPage() {
               </button>
             </div>
           </div>
+          )}
         </div>
       </div>
     </div>
