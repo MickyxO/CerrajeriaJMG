@@ -18,6 +18,7 @@ import ConteoModal from "./components/ConteoModal";
 import VincularRefaccionModal from "./components/VincularRefaccionModal";
 import CategoriaModal from "./components/CategoriaModal";
 import CategoriaPickerModal from "./components/CategoriaPickerModal";
+import CodigosEtiquetasModal from "./components/CodigosEtiquetasModal";
 import ImageZoom from "./components/ImageZoom";
 
 export default function ItemsPage() {
@@ -90,6 +91,31 @@ export default function ItemsPage() {
   // Zoom de Imagen
   const [zoomSrc, setZoomSrc] = useState(null);
 
+  // Modal: Códigos de barras y etiquetas
+  const [codigosModal, setCodigosModal] = useState({ open: false, preselectedItemId: null });
+
+  const openCodigosModal = (preselectedItemId = null) => {
+    setCodigosModal({ open: true, preselectedItemId });
+  };
+
+  const closeCodigosModal = () => {
+    setCodigosModal({ open: false, preselectedItemId: null });
+  };
+
+  const handleCodigoGeneradoEnForm = (idItem, nuevoCodigo) => {
+    setItems((prev) =>
+      (prev || []).map((it) =>
+        Number(it.IdItem ?? it.id_item) === Number(idItem)
+          ? { ...it, CodigoBarras: nuevoCodigo }
+          : it
+      )
+    );
+  };
+
+  const handleImprimirEtiquetaDesdeForm = (idItem) => {
+    openCodigosModal(idItem);
+  };
+
   return (
     <div className="flex flex-col gap-5 pb-12">
       {confirmModal}
@@ -99,6 +125,7 @@ export default function ItemsPage() {
         loadAll={loadAll}
         openNewItemModal={openNewItemModal}
         openNewCatModal={openNewCatModal}
+        openCodigosModal={() => openCodigosModal(null)}
       />
 
       {/* 2. KPIS RÁPIDOS */}
@@ -158,7 +185,21 @@ export default function ItemsPage() {
         categorias={categorias}
         onSaveSuccess={loadAll}
         itemsList={items}
+        onCodigoGenerado={handleCodigoGeneradoEnForm}
+        onImprimirEtiqueta={handleImprimirEtiquetaDesdeForm}
       />
+
+      {/* MODAL: CÓDIGOS DE BARRAS Y ETIQUETAS */}
+      {codigosModal.open && (
+        <CodigosEtiquetasModal
+          items={items}
+          setItems={setItems}
+          user={user}
+          confirm={confirm}
+          preselectedItemId={codigosModal.preselectedItemId}
+          onClose={closeCodigosModal}
+        />
+      )}
 
       {/* MODAL: CREAR O EDITAR CATEGORÍA */}
       {showCatModal && (

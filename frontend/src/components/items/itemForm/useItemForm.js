@@ -12,6 +12,8 @@ export function useItemForm({
   categorias = [],
   onSaveSuccess,
   itemsList = [],
+  onCodigoGenerado,
+  onImprimirEtiqueta,
 }) {
   // Pestañas / Modos: AUTOMOTRIZ | RESIDENCIAL | SERVICIO
   const [activeTab, setActiveTab] = useState("AUTOMOTRIZ");
@@ -68,6 +70,9 @@ export function useItemForm({
   // Estados de control
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState(null);
+  const [codigoGeneradoPorId, setCodigoGeneradoPorId] = useState({});
+  const [isGeneratingBarcode, setIsGeneratingBarcode] = useState(false);
+  const [barcodeError, setBarcodeError] = useState(null);
 
   // Detección de duplicado en vivo
   const [duplicateWarning, setDuplicateWarning] = useState(null);
@@ -299,6 +304,42 @@ export function useItemForm({
   const cargandoKit = Boolean(editItemId && esEditServicio && kitCargadoId !== editItemId);
   const cargandoCompatibilidad = Boolean(editItemId && compatCargadoId !== editItemId);
 
+  const codigoGuardado =
+    (editItemId && codigoGeneradoPorId[editItemId]) ||
+    String(initialItem?.CodigoBarras ?? initialItem?.codigo_barras ?? "").trim();
+
+  const handleGenerarCodigoInterno = useCallback(async () => {
+    const id = Number(editItemId);
+    if (!Number.isInteger(id) || id <= 0 || isGeneratingBarcode) return;
+    setBarcodeError(null);
+    setIsGeneratingBarcode(true);
+    try {
+      const res = await itemsService.generarCodigosBarras({ idsItems: [id] });
+      const generado = Array.isArray(res?.generados) ? res.generados[0] : null;
+      if (generado?.CodigoBarras) {
+        setCodigoBarras(generado.CodigoBarras);
+        setCodigoGeneradoPorId((prev) => ({ ...prev, [id]: generado.CodigoBarras }));
+        onCodigoGenerado?.(id, generado.CodigoBarras);
+      } else {
+        const omitido = Array.isArray(res?.omitidos) ? res.omitidos[0] : null;
+        setBarcodeError(
+          omitido?.Motivo
+            ? `No se generó el código: ${omitido.Motivo}.`
+            : "No se pudo asignar el código de barras."
+        );
+      }
+    } catch (err) {
+      setBarcodeError(err?.message || "No se pudo generar el código de barras.");
+    } finally {
+      setIsGeneratingBarcode(false);
+    }
+  }, [editItemId, isGeneratingBarcode, onCodigoGenerado]);
+
+  const handleAbrirImprimirEtiqueta = useCallback(() => {
+    if (!editItemId || !codigoGuardado) return;
+    onImprimirEtiqueta?.(Number(editItemId));
+  }, [editItemId, codigoGuardado, onImprimirEtiqueta]);
+
   // Acciones de Kit de refacciones
   const handleAgregarComponenteKit = useCallback((part) => {
     const id = Number(part.IdItem ?? part.id_item);
@@ -454,7 +495,7 @@ export function useItemForm({
         Frecuencia: activeTab === "AUTOMOTRIZ" ? autoFrecuencia.trim() || null : null,
         Activo: Boolean(activo),
         CodigoUbicacion: !isService && codigoUbicacion.trim() ? codigoUbicacion.trim().toUpperCase() : null,
-        CodigoBarras: codigoBarras.trim() || null,
+        CodigoBarras: isService ? null : (codigoBarras.trim() || null),
         AlertaStock: isService ? false : Boolean(alertaStock),
         IdItemRefaccion: primerComponente ? Number(primerComponente.IdItem) : null,
         CantidadRefaccion: primerComponente ? Math.max(1, parseInt(primerComponente.Cantidad, 10) || 1) : 1,
@@ -516,6 +557,8 @@ export function useItemForm({
       }
 
       if (onSaveSuccess) await onSaveSuccess();
+      setCodigoGeneradoPorId({});
+      setBarcodeError(null);
       onClose();
     } catch (err) {
       setFormError(err?.message || "Ocurrió un error al guardar el elemento.");
@@ -602,6 +645,12 @@ export function useItemForm({
     effectiveName,
     categoriasFiltradas,
     editItemId,
+    codigoGuardado,
+    isGeneratingBarcode,
+    barcodeError,
+    setBarcodeError,
+    handleGenerarCodigoInterno,
+    handleAbrirImprimirEtiqueta,
     itemsList,
     handleTabChange,
     handleSubmit,

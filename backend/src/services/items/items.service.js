@@ -1,6 +1,8 @@
 const pool = require("../../config/db");
 const Items = require("../../models/items/items.model");
 const { validateCreateItem, validateUpdateItem, normalizeText } = require("../../validators/items.validator");
+const CodigosBarrasService = require("./codigosBarras.service");
+const { idDeCodigoInterno } = require("../../utils/codigoInterno");
 
 let ensureSchemaColumnsPromise = null;
 
@@ -23,6 +25,27 @@ class ItemsService {
         const n = Number(value);
         if (!Number.isInteger(n) || n <= 0) return null;
         return n;
+    }
+
+    /**
+     * Protege códigos internos EAN-13 reservados:
+     * - Los códigos de fabricante (idDeCodigoInterno === null) no se tocan.
+     * - En alta (idItemPropio === null), cualquier código interno válido se rechaza con 409.
+     * - En edición, un código interno que pertenece a otro artículo se rechaza con 409;
+     *   reenviar el propio código del artículo está permitido.
+     */
+    _validarCodigoInternoManual(codigoBarras, idItemPropio = null) {
+        if (!codigoBarras) return;
+        const idReservado = idDeCodigoInterno(codigoBarras);
+        if (idReservado === null) return;
+
+        if (idItemPropio === null || idReservado !== Number(idItemPropio)) {
+            const err = new Error(
+                `El código de barras "${codigoBarras}" es un código interno reservado para el artículo #${idReservado}.`
+            );
+            err.status = 409;
+            throw err;
+        }
     }
 
     // Función auxiliar para mapear de BD (snake_case) a Modelo (PascalCase)
@@ -524,6 +547,7 @@ class ItemsService {
 
     async createItem(datos) {
         const sanitized = validateCreateItem(datos);
+        this._validarCodigoInternoManual(sanitized.CodigoBarras, null);
 
         // Validar que no exista un duplicado activo con el mismo nombre normalizado
         const duplicado = await this.checkDuplicateNombre(sanitized.Nombre);
@@ -569,7 +593,19 @@ class ItemsService {
             ];
 
             const { rows } = await pool.query(query, values);
-            return rows[0].id_item;
+            const newId = rows[0].id_item;
+
+            // Si es producto físico y llega sin código, asignar su código interno EAN-13.
+            // Si la asignación falla, se registra en consola pero el alta no falla.
+            if (!sanitized.EsServicio && !sanitized.CodigoBarras) {
+                try {
+                    await CodigosBarrasService.generarCodigosBarras({ idsItems: [Number(newId)] });
+                } catch (barcodeErr) {
+                    console.error("Error asignando código de barras interno al crear item:", barcodeErr.message);
+                }
+            }
+
+            return newId;
 
         } catch (err) {
             if (err?.code === "23505") {
@@ -593,6 +629,9 @@ class ItemsService {
         }
 
         const sanitized = validateUpdateItem(cuerpo);
+        if (sanitized.CodigoBarras) {
+            this._validarCodigoInternoManual(sanitized.CodigoBarras, idItem);
+        }
 
         // Si se actualiza el nombre, verificar que no colisione con otro item activo
         if (sanitized.Nombre) {

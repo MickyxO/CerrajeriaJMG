@@ -506,6 +506,51 @@ router.get("/itemporcodigo/:codigo", requireAuth, ItemsController.getPorCodigo);
 
 /**
  * @swagger
+ * /generarcodigosbarras:
+ *   post:
+ *     tags:
+ *       - Items
+ *     summary: Generar códigos de barras internos EAN-13 para productos físicos activos sin código
+ *     description: "Asigna códigos internos (prefijo 20 + id a 10 dígitos + verificador EAN-13) sin reemplazar códigos existentes ni asignar a servicios o inactivos. Con todos=true requiere rol administrador."
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             oneOf:
+ *               - type: object
+ *                 required: [idsItems]
+ *                 properties:
+ *                   idsItems:
+ *                     type: array
+ *                     minItems: 1
+ *                     maxItems: 1000
+ *                     items:
+ *                       type: integer
+ *                     example: [1, 2]
+ *               - type: object
+ *                 required: [todos]
+ *                 properties:
+ *                   todos:
+ *                     type: boolean
+ *                     enum: [true]
+ *                     example: true
+ *     responses:
+ *       200:
+ *         description: Resumen de códigos generados y artículos omitidos
+ *       400:
+ *         description: Solicitud inválida
+ *       401:
+ *         description: Sesión requerida
+ *       403:
+ *         description: Solo un administrador puede usar todos:true
+ *       500:
+ *         description: Error interno del servidor
+ */
+router.post("/generarcodigosbarras", requireAuth, ItemsController.generarCodigosBarras);
+
+/**
+ * @swagger
  * /itemcomponentes/{id}:
  *   get:
  *     tags:

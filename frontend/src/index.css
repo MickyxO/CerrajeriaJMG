@@ -245,4 +245,58 @@
     margin: 0;
     size: auto;
   }
+
+  /* Formato exclusivo para impresión de etiquetas de productos (#printable-etiquetas) */
+  body.printing-etiquetas #root,
+  body.printing-etiquetas #printable-pos-ticket {
+    display: none !important;
+  }
+
+  body.printing-etiquetas #printable-etiquetas {
+    display: block !important;
+    visibility: visible !important;
+    position: relative !important;
+    left: 0 !important;
+    top: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  body.printing-etiquetas .etiqueta-item {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    overflow: hidden !important;
+    background: #ffffff !important;
+  }
+
+  body.printing-etiquetas-50x25 #printable-etiquetas {
+    width: 50mm !important;
+  }
+
+  body.printing-etiquetas-50x25 .etiqueta-item {
+    width: 50mm !important;
+    height: 25mm !important;
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+
+  body.printing-etiquetas-50x25 .etiqueta-item:last-child {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+
+  body.printing-etiquetas-58mm #printable-etiquetas {
+    width: 48mm !important;
+  }
+
+  body.printing-etiquetas-58mm .etiqueta-item {
+    width: 48mm !important;
+    border-bottom: 1px dashed #000000 !important;
+  }
+
+  body.printing-etiquetas-58mm .etiqueta-item:last-child {
+    border-bottom: none !important;
+  }
 }

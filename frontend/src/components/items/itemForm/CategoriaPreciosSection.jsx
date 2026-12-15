@@ -1,4 +1,4 @@
-import { MapPin, Barcode } from "lucide-react";
+import { MapPin, Barcode, Printer, Sparkles } from "lucide-react";
 import Select from "../../common/Select";
 
 export default function CategoriaPreciosSection({ form }) {
@@ -11,6 +11,13 @@ export default function CategoriaPreciosSection({ form }) {
     setCodigoUbicacion,
     codigoBarras,
     setCodigoBarras,
+    editItemId,
+    codigoGuardado,
+    isGeneratingBarcode,
+    barcodeError,
+    setBarcodeError,
+    handleGenerarCodigoInterno,
+    handleAbrirImprimirEtiqueta,
     ubicacionesExistentes,
     activo,
     setActivo,
@@ -78,26 +85,66 @@ export default function CategoriaPreciosSection({ form }) {
         )}
       </div>
 
-      {/* Código de barras (Enter del lector USB no envía el formulario) */}
-      <div className="flex flex-col gap-1">
-        <label className="inline-flex items-center gap-1.5 font-bold text-slate-700">
-          <Barcode className="h-3.5 w-3.5 text-slate-600 shrink-0" />
-          <span>Código de barras</span>
-          <span className="text-[10px] text-slate-400 font-normal">(Opcional · compatible con lector USB)</span>
-        </label>
-        <input
-          type="text"
-          placeholder="Escanea con el lector o escribe el código de barras..."
-          value={codigoBarras}
-          onChange={(e) => setCodigoBarras(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-            }
-          }}
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-        />
-      </div>
+      {/* Código de barras (solo productos físicos; Enter del lector USB no envía el formulario) */}
+      {activeTab !== "SERVICIO" && (
+        <div className="flex flex-col gap-1.5">
+          <label className="inline-flex items-center gap-1.5 font-bold text-slate-700">
+            <Barcode className="h-3.5 w-3.5 text-slate-600 shrink-0" />
+            <span>Código de barras</span>
+            <span className="text-[10px] text-slate-400 font-normal">(Opcional · compatible con lector USB)</span>
+          </label>
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+            <input
+              type="text"
+              placeholder="Escanea con el lector o escribe el código de barras..."
+              value={codigoBarras}
+              onChange={(e) => {
+                setCodigoBarras(e.target.value);
+                if (barcodeError) setBarcodeError?.(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                }
+              }}
+              className="flex-1 min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+            />
+
+            {editItemId && !codigoGuardado && !String(codigoBarras || "").trim() && (
+              <button
+                type="button"
+                onClick={handleGenerarCodigoInterno}
+                disabled={isGeneratingBarcode}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-extrabold text-white shadow-2xs hover:bg-blue-700 disabled:opacity-60 cursor-pointer shrink-0"
+              >
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                <span>{isGeneratingBarcode ? "Generando..." : "Generar"}</span>
+              </button>
+            )}
+
+            {editItemId && codigoGuardado && (
+              <button
+                type="button"
+                onClick={handleAbrirImprimirEtiqueta}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-100 cursor-pointer shrink-0"
+              >
+                <Printer className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                <span>Imprimir etiqueta</span>
+              </button>
+            )}
+          </div>
+
+          {!editItemId && (
+            <p className="text-[11px] font-medium text-slate-500">
+              Si lo dejas vacío, se asigna uno interno al guardar
+            </p>
+          )}
+
+          {barcodeError && (
+            <p className="text-[11px] font-bold text-rose-600">{barcodeError}</p>
+          )}
+        </div>
+      )}
 
       {/* Precios */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -99,6 +99,11 @@ export const itemsService = {
     return apiRequest(`/itemporcodigo/${encodeURIComponent(String(codigo || "").trim())}`);
   },
 
+  /** Backend: POST /generarcodigosbarras */
+  generarCodigosBarras(payload) {
+    return apiRequest("/generarcodigosbarras", { method: "POST", body: payload });
+  },
+
   /** Backend: GET /itemcomponentes/:id */
   getComponentes(id) {
     return apiRequest(`/itemcomponentes/${encodeURIComponent(id)}`);

@@ -1,4 +1,8 @@
 const ItemsService = require("../../services/items/items.service");
+const CodigosBarrasService = require("../../services/items/codigosBarras.service");
+const SesionService = require("../../services/auth/sesion.service");
+const { MAX_ID_ITEM } = require("../../utils/codigoInterno");
+const MAX_PG_INT = 2147483647;
 const ItemComponentesService = require("../../services/items/itemComponentes.service");
 const ItemCompatibilidadService = require("../../services/items/itemCompatibilidad.service");
 const path = require("path");
@@ -187,6 +191,63 @@ class ItemsController {
                 return res.status(404).json({ error: "Código de barras no encontrado." });
             }
             return res.status(200).json(item);
+        } catch (err) {
+            return res.status(err.status || 500).json({ error: err.message });
+        }
+    }
+
+    async generarCodigosBarras(req, res) {
+        try {
+            const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : null;
+            if (!body) {
+                return res.status(400).json({ error: "El cuerpo de la solicitud debe ser un objeto JSON." });
+            }
+
+            const tieneIds = body.idsItems !== undefined;
+            const tieneTodos = body.todos !== undefined;
+
+            if (tieneIds === tieneTodos) {
+                return res.status(400).json({
+                    error: "Debes enviar exactamente una de las dos opciones: idsItems o todos: true.",
+                });
+            }
+
+            if (tieneTodos) {
+                if (body.todos !== true) {
+                    return res.status(400).json({ error: "El campo todos debe ser true." });
+                }
+                if (!SesionService.esAdmin(req.user)) {
+                    return res.status(403).json({
+                        error: "Solo un administrador puede generar códigos para todos los productos.",
+                        code: "FORBIDDEN",
+                    });
+                }
+                const resultado = await CodigosBarrasService.generarCodigosBarras({ todos: true });
+                return res.status(200).json(resultado);
+            }
+
+            const { idsItems } = body;
+            if (!Array.isArray(idsItems) || idsItems.length < 1 || idsItems.length > 1000) {
+                return res.status(400).json({
+                    error: "idsItems debe ser un arreglo con entre 1 y 1000 identificadores.",
+                });
+            }
+
+            const maxIdPermitido = Math.min(MAX_ID_ITEM, MAX_PG_INT);
+            for (const id of idsItems) {
+                if (typeof id !== "number" || !Number.isInteger(id) || id <= 0 || id > maxIdPermitido) {
+                    return res.status(400).json({
+                        error: `Todos los elementos de idsItems deben ser enteros positivos válidos (hasta ${maxIdPermitido}).`,
+                    });
+                }
+            }
+
+            if (new Set(idsItems).size !== idsItems.length) {
+                return res.status(400).json({ error: "idsItems no debe contener identificadores repetidos." });
+            }
+
+            const resultado = await CodigosBarrasService.generarCodigosBarras({ idsItems });
+            return res.status(200).json(resultado);
         } catch (err) {
             return res.status(err.status || 500).json({ error: err.message });
         }

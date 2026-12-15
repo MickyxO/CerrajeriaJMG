@@ -18,8 +18,19 @@ export default function ItemFormModal({
   categorias = [],
   onSaveSuccess,
   itemsList = [],
+  onCodigoGenerado,
+  onImprimirEtiqueta,
 }) {
-  const form = useItemForm({ isOpen, onClose, initialItem, categorias, onSaveSuccess, itemsList });
+  const form = useItemForm({
+    isOpen,
+    onClose,
+    initialItem,
+    categorias,
+    onSaveSuccess,
+    itemsList,
+    onCodigoGenerado,
+    onImprimirEtiqueta,
+  });
   const { activeTab, handleTabChange, handleSubmit, isSaving, formError } = form;
 
   if (!isOpen) return null;
