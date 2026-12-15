@@ -1,13 +1,41 @@
+const HOSTS_LOCALES = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+
+function esHostnameLocal(hostname) {
+  if (typeof hostname !== "string" || hostname.trim() === "") {
+    return false;
+  }
+  return HOSTS_LOCALES.has(hostname.trim().toLowerCase());
+}
+
 /**
  * Resuelve dinámicamente la URL base de la API:
- * 1. Variable de entorno VITE_API_URL (si está definida en compilación).
+ * 1. Variable de entorno VITE_API_URL (si está definida en compilación), salvo cuando apunta
+ *    a la propia máquina (localhost, 127.0.0.1 o [::1]) y la página se abrió desde otro equipo.
  * 2. Si se definió una IP manual en localStorage (útil para laptops clientes en red).
  * 3. Si la ventana corre en Electron o navegador local en localhost / 127.0.0.1 -> http://localhost:3000.
  * 4. Si una laptop o tablet accede vía IP de red local (ej. 192.168.1.X) -> http://192.168.1.X:3000.
  */
 export function getDynamicApiUrl() {
-  if (import.meta.env?.VITE_API_URL) {
-    return import.meta.env.VITE_API_URL.replace(/\/$/, "");
+  const envApiUrl = import.meta.env?.VITE_API_URL;
+  if (envApiUrl) {
+    let hostEnv = "";
+    try {
+      hostEnv = new URL(envApiUrl).hostname;
+    } catch {
+      hostEnv = "";
+    }
+
+    const hostPagina =
+      typeof window !== "undefined" && window.location
+        ? window.location.hostname
+        : "";
+    const abiertaDesdeOtroEquipo =
+      Boolean(hostPagina && hostPagina.trim() !== "") &&
+      !esHostnameLocal(hostPagina);
+
+    if (!(esHostnameLocal(hostEnv) && abiertaDesdeOtroEquipo)) {
+      return envApiUrl.replace(/\/$/, "");
+    }
   }
 
   if (typeof window !== "undefined" && window.location) {

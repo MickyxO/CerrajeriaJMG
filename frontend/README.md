@@ -13,12 +13,10 @@ En el frontend se agregó un helper `apiRequest` y servicios en `src/services/` 
 
 ### Configurar URL del backend
 
-1. Copia `.env.example` a `.env`
-2. Ajusta `VITE_API_URL` si tu backend corre en otro host/puerto.
+Normalmente no hace falta definir `VITE_API_URL` (viene comentada en `.env.example`): el frontend se conecta automáticamente al host desde el que se abrió la página en el puerto `3000`.
 
-Por defecto:
-
-- `VITE_API_URL=http://localhost:3000`
+1. Copia `.env.example` a `.env` solo si tu backend corre en otro equipo o puerto.
+2. Descomenta y ajusta `VITE_API_URL` (si apunta a `localhost`, `127.0.0.1` o `[::1]`, se ignora cuando la página se abre desde otro equipo en la red).
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 

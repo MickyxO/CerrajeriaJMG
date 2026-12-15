@@ -32,7 +32,7 @@ Frontend:
 copy frontend\\.env.example frontend\\.env
 ```
 
-Por defecto apunta al backend local: `VITE_API_URL=http://localhost:3000`.
+`VITE_API_URL` viene comentada porque normalmente no hace falta (usa automáticamente el host actual en el puerto `3000`); solo se define si el backend está en otro equipo o puerto (si apunta a `localhost`, `127.0.0.1` o `[::1]`, se ignora cuando la página se abre desde otro equipo).
 
 ### 4) Ejecutar en modo desarrollo
 
