@@ -7,23 +7,12 @@ import {
   MODULO_MM,
   STORAGE_KEY_FORMATO,
   codificarCodigoBarras,
+  leerFormatoEtiquetaGuardado,
   normalizarTextoBusqueda,
 } from "../../../utils/codigoBarras";
 import { useImpresionEtiquetas } from "./useImpresionEtiquetas";
 
 const TANDA_VISIBLE = 60;
-
-function leerFormatoGuardado() {
-  try {
-    const guardado = window.localStorage.getItem(STORAGE_KEY_FORMATO);
-    if (guardado && FORMATOS_ETIQUETA[guardado]) {
-      return guardado;
-    }
-  } catch {
-    // Ignorar errores de almacenamiento
-  }
-  return "etiqueta_50x25";
-}
 
 function guardarFormato(formato) {
   try {
@@ -61,7 +50,7 @@ export function useCodigosEtiquetasModal({
   });
   const [cantidadesPorId, setCantidadesPorId] = useState({});
 
-  const [formato, setFormatoState] = useState(leerFormatoGuardado);
+  const [formato, setFormatoState] = useState(leerFormatoEtiquetaGuardado);
   const [mostrarPrecio, setMostrarPrecio] = useState(true);
   const [mostrarUbicacion, setMostrarUbicacion] = useState(true);
 

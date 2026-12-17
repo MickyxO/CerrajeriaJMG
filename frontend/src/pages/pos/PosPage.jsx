@@ -15,6 +15,7 @@ import ModalGasto from "./components/ModalGasto";
 import ModalPrestamo from "./components/ModalPrestamo";
 import ModalDesperdicio from "./components/ModalDesperdicio";
 import ModalVincularRefaccion from "./components/ModalVincularRefaccion";
+import RecibirMercanciaModal from "../../components/inventario/RecibirMercanciaModal";
 import LightboxImagen from "./components/LightboxImagen";
 import { usePosCatalogo } from "./hooks/usePosCatalogo";
 import { useAtajosResidenciales } from "./hooks/useAtajosResidenciales";
@@ -37,6 +38,7 @@ export default function PosPage() {
 
   const [addedFeedback, setAddedFeedback] = useState(null);
   const [avisoEscaner, setAvisoEscaner] = useState(null);
+  const [showRecibirModal, setShowRecibirModal] = useState(false);
   const avisoEscanerTimerRef = useRef(null);
 
   // Vista mobile: 'catalogo' | 'ticket'  (en xl siempre se muestran ambas columnas)
@@ -231,7 +233,45 @@ export default function PosPage() {
 
   // Debe ir después de los hooks de modales: usa su estado para pausar el lector.
   const hayModalAbierto = Boolean(
-    successModal || showGastoModal || showPrestamoModal || showDesperdicioModal || vincularModal.isOpen || previewImage
+    successModal ||
+      showGastoModal ||
+      showPrestamoModal ||
+      showDesperdicioModal ||
+      showRecibirModal ||
+      vincularModal.isOpen ||
+      previewImage
+  );
+
+  const handleEntradaRegistrada = useCallback(
+    (result) => {
+      const lineasRes = Array.isArray(result?.lineas) ? result.lineas : [];
+      if (lineasRes.length === 0) return;
+
+      const porId = new Map();
+      for (const l of lineasRes) {
+        porId.set(Number(l.IdItem), l);
+      }
+
+      setCatalogo((prev) => {
+        if (!prev?.articulos?.length) return prev;
+        const nextArticulos = prev.articulos.map((art) => {
+          const cambio = porId.get(Number(art.IdItem));
+          if (!cambio) return art;
+          const newStock = cambio.StockActual ?? art.StockActual;
+          return {
+            ...art,
+            StockActual: newStock,
+            stock_actual: newStock,
+            CostoReferencia: cambio.CostoNuevo ?? art.CostoReferencia,
+          };
+        });
+        return {
+          ...prev,
+          articulos: nextArticulos,
+        };
+      });
+    },
+    [setCatalogo]
   );
 
   useLectorCodigoBarras({
@@ -274,6 +314,7 @@ export default function PosPage() {
       {/* 1. BARRA SUPERIOR: BRANDING, VENDEDOR Y ACCIONES RÁPIDAS */}
       <EncabezadoPos
         user={user}
+        setShowRecibirModal={setShowRecibirModal}
         setShowDesperdicioModal={setShowDesperdicioModal}
         setDesperdicioError={setDesperdicioError}
         setPrestamoTipo={setPrestamoTipo}
@@ -470,6 +511,15 @@ export default function PosPage() {
           vehiculoState={vehiculoState}
         />
       )}
+
+      {/* MODAL: RECEPCIÓN DE MERCANCÍA */}
+      <RecibirMercanciaModal
+        isOpen={showRecibirModal}
+        onClose={() => setShowRecibirModal(false)}
+        articulos={catalogo.articulos || []}
+        user={user}
+        onEntradaRegistrada={handleEntradaRegistrada}
+      />
 
       {/* Modal de Vista Previa de Imagen en Grande (Lightbox) */}
       {previewImage && (

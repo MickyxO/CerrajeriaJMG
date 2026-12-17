@@ -1,7 +1,14 @@
 
-import { Barcode } from "lucide-react";
+import { Barcode, PackagePlus } from "lucide-react";
 
-export default function ItemsHeader({ error, loadAll, openNewItemModal, openNewCatModal, openCodigosModal }) {
+export default function ItemsHeader({
+  error,
+  loadAll,
+  openNewItemModal,
+  openNewCatModal,
+  openCodigosModal,
+  openRecibirModal,
+}) {
   return (
     <>
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-slate-200/90 bg-white p-4 sm:p-6 shadow-xs">
@@ -33,6 +40,15 @@ export default function ItemsHeader({ error, loadAll, openNewItemModal, openNewC
             <Barcode className="h-4 w-4 text-blue-600 shrink-0" />
             <span className="hidden sm:inline">Códigos y etiquetas</span>
             <span className="sm:hidden">Etiquetas</span>
+          </button>
+          <button
+            type="button"
+            onClick={openRecibirModal}
+            className="flex flex-1 sm:flex-initial items-center justify-center gap-2 rounded-2xl bg-blue-600 px-3.5 py-2.5 text-xs font-extrabold text-white shadow-xs hover:bg-blue-700 active:scale-95 cursor-pointer"
+          >
+            <PackagePlus className="h-4 w-4 shrink-0" />
+            <span className="hidden sm:inline">Recibir mercancía</span>
+            <span className="sm:hidden">Recibir</span>
           </button>
           <button
             type="button"

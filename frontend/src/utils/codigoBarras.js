@@ -32,6 +32,18 @@ export const OPCIONES_FORMATO_ETIQUETA = Object.values(FORMATOS_ETIQUETA).map((f
   description: f.descripcion,
 }));
 
+export function leerFormatoEtiquetaGuardado() {
+  try {
+    const guardado = window.localStorage.getItem(STORAGE_KEY_FORMATO);
+    if (guardado && FORMATOS_ETIQUETA[guardado]) {
+      return guardado;
+    }
+  } catch {
+    // Ignorar errores de almacenamiento
+  }
+  return "etiqueta_50x25";
+}
+
 export function normalizarTextoBusqueda(texto) {
   return String(texto ?? "")
     .normalize("NFD")

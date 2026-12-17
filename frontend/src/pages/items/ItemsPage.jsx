@@ -19,6 +19,7 @@ import VincularRefaccionModal from "./components/VincularRefaccionModal";
 import CategoriaModal from "./components/CategoriaModal";
 import CategoriaPickerModal from "./components/CategoriaPickerModal";
 import CodigosEtiquetasModal from "./components/CodigosEtiquetasModal";
+import RecibirMercanciaModal from "../../components/inventario/RecibirMercanciaModal";
 import ImageZoom from "./components/ImageZoom";
 
 export default function ItemsPage() {
@@ -94,6 +95,29 @@ export default function ItemsPage() {
   // Modal: Códigos de barras y etiquetas
   const [codigosModal, setCodigosModal] = useState({ open: false, preselectedItemId: null });
 
+  // Modal: Recepción de mercancía
+  const [showRecibirModal, setShowRecibirModal] = useState(false);
+
+  const handleEntradaRegistrada = (result) => {
+    const lineas = Array.isArray(result?.lineas) ? result.lineas : [];
+    if (lineas.length === 0) return;
+    const porId = new Map();
+    for (const l of lineas) {
+      porId.set(Number(l.IdItem), l);
+    }
+    setItems((prev) =>
+      (prev || []).map((it) => {
+        const cambio = porId.get(Number(it.IdItem ?? it.id_item));
+        if (!cambio) return it;
+        return {
+          ...it,
+          StockActual: cambio.StockActual ?? it.StockActual,
+          CostoReferencia: cambio.CostoNuevo ?? it.CostoReferencia,
+        };
+      })
+    );
+  };
+
   const openCodigosModal = (preselectedItemId = null) => {
     setCodigosModal({ open: true, preselectedItemId });
   };
@@ -126,6 +150,7 @@ export default function ItemsPage() {
         openNewItemModal={openNewItemModal}
         openNewCatModal={openNewCatModal}
         openCodigosModal={() => openCodigosModal(null)}
+        openRecibirModal={() => setShowRecibirModal(true)}
       />
 
       {/* 2. KPIS RÁPIDOS */}
@@ -200,6 +225,15 @@ export default function ItemsPage() {
           onClose={closeCodigosModal}
         />
       )}
+
+      {/* MODAL: RECEPCIÓN DE MERCANCÍA */}
+      <RecibirMercanciaModal
+        isOpen={showRecibirModal}
+        onClose={() => setShowRecibirModal(false)}
+        articulos={items}
+        user={user}
+        onEntradaRegistrada={handleEntradaRegistrada}
+      />
 
       {/* MODAL: CREAR O EDITAR CATEGORÍA */}
       {showCatModal && (

@@ -1,7 +1,10 @@
 
 
+import { PackagePlus } from "lucide-react";
+
 export default function EncabezadoPos({
   user,
+  setShowRecibirModal,
   setShowDesperdicioModal,
   setDesperdicioError,
   setPrestamoTipo,
@@ -37,6 +40,18 @@ export default function EncabezadoPos({
       </div>
 
       <div className="flex items-center gap-2">
+        {/* Botón Recibir mercancía */}
+        <button
+          type="button"
+          onClick={() => setShowRecibirModal(true)}
+          className="flex items-center gap-2 rounded-2xl border border-emerald-300 bg-emerald-50/90 px-2.5 py-2.5 sm:px-4 text-sm font-bold text-emerald-800 transition-all hover:bg-emerald-100 hover:border-emerald-400 hover:shadow-xs active:scale-95 cursor-pointer"
+          title="Recibir mercancía"
+          aria-label="Recibir mercancía"
+        >
+          <PackagePlus className="h-4 w-4 shrink-0 text-emerald-700" />
+          <span className="hidden sm:inline">Recibir mercancía</span>
+        </button>
+
         {/* Botón Material Desperdiciado */}
         <button
           type="button"
