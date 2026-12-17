@@ -24,6 +24,8 @@ export default function CatalogoPanel({
   setSubCategoriaId,
   resetAutoFilters,
   articulosParaMostrar,
+  coincidenciasFueraDeCategoria,
+  onBuscarEnter,
   autoBrandFilter,
   setAutoBrandFilter,
   articulosSubcategoriaAutomotriz,
@@ -72,6 +74,7 @@ export default function CatalogoPanel({
         setActiveFastKeySubmenu={setActiveFastKeySubmenu}
         setSearchByCoordinateOnly={setSearchByCoordinateOnly}
         vehiculoState={vehiculoState}
+        onEnter={onBuscarEnter}
       />
 
       {/* C. CONTENIDO: ¿BÚSQUEDA, SUBCATEGORÍAS EN CUADROS GRANDES, O PRODUCTOS? */}
@@ -91,6 +94,7 @@ export default function CatalogoPanel({
           resetAutoFilters={resetAutoFilters}
           subCategoriaActivaNombre={subCategoriaActivaNombre}
           articulosParaMostrar={articulosParaMostrar}
+          coincidenciasFueraDeCategoria={coincidenciasFueraDeCategoria}
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
           macroTab={macroTab}

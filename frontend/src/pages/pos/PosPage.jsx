@@ -30,6 +30,7 @@ import { useImpresionTicket } from "../../components/ticket/useImpresionTicket";
 import { useVistaPreviaImagen } from "./hooks/useVistaPreviaImagen";
 import { useVehiculoVenta } from "./hooks/useVehiculoVenta";
 import { useLectorCodigoBarras } from "./hooks/useLectorCodigoBarras";
+import { useAtajosTecladoPos } from "./hooks/useAtajosTecladoPos";
 
 export default function PosPage() {
   const navigate = useNavigate();
@@ -103,6 +104,7 @@ export default function PosPage() {
     articulosSubcategoriaAutomotriz,
     autoFilterOptions,
     articulosParaMostrar,
+    coincidenciasFueraDeCategoria,
     subCategoriaActivaNombre,
   } = useNavegacionCatalogo({ setActiveFastKeySubmenu, catalogo, vehiculoVenta: vehiculoState.vehiculo });
   const {
@@ -281,6 +283,38 @@ export default function PosPage() {
     onLimpiarBuscador: () => setSearchQuery(""),
   });
 
+  useAtajosTecladoPos({
+    activo: !hayModalAbierto,
+    puedeCobrar: lines.length > 0 && !isCharging && totalPagar > 0,
+    onCobrar: handleCobrar,
+    searchInputRef,
+    setMobileView,
+  });
+
+  const handleBuscarEnter = useCallback(() => {
+    const texto = searchQuery.trim();
+    if (!texto) return;
+
+    if (articulosParaMostrar.length > 0) {
+      const primero = articulosParaMostrar[0];
+      handleAddItemWithLinkedPart(primero, 1);
+      setSearchQuery("");
+      if (!("ontouchstart" in window || navigator.maxTouchPoints > 0)) {
+        searchInputRef.current?.focus();
+      }
+      mostrarAvisoEscaner("ok", `Agregado: ${primero.Nombre}`);
+    } else {
+      mostrarAvisoEscaner("error", `Sin resultados para «${texto}»`);
+    }
+  }, [
+    searchQuery,
+    articulosParaMostrar,
+    handleAddItemWithLinkedPart,
+    setSearchQuery,
+    searchInputRef,
+    mostrarAvisoEscaner,
+  ]);
+
   // Remover línea del carrito y cualquier refacción vinculada a ella
   const handleRemoveLine = (key) => {
     remove(key);
@@ -353,6 +387,8 @@ export default function PosPage() {
           setSubCategoriaId={setSubCategoriaId}
           resetAutoFilters={resetAutoFilters}
           articulosParaMostrar={articulosParaMostrar}
+          coincidenciasFueraDeCategoria={coincidenciasFueraDeCategoria}
+          onBuscarEnter={handleBuscarEnter}
           autoBrandFilter={autoBrandFilter}
           setAutoBrandFilter={setAutoBrandFilter}
           articulosSubcategoriaAutomotriz={articulosSubcategoriaAutomotriz}

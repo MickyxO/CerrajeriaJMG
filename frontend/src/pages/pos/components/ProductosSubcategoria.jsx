@@ -1,3 +1,4 @@
+import { Globe } from "lucide-react";
 import { renderItemCard } from "./renderItemCard";
 import FiltrosAutomotrices from "./FiltrosAutomotrices";
 
@@ -6,6 +7,7 @@ export default function ProductosSubcategoria({
   resetAutoFilters,
   subCategoriaActivaNombre,
   articulosParaMostrar,
+  coincidenciasFueraDeCategoria = 0,
   searchQuery,
   setSearchQuery,
   macroTab,
@@ -24,6 +26,14 @@ export default function ProductosSubcategoria({
   handleAddItemWithLinkedPart,
   setPreviewImage,
 }) {
+  const hayTexto = Boolean(searchQuery.trim());
+  const handleBuscarEnTodoCatalogo = () => {
+    setSubCategoriaId(null);
+    resetAutoFilters();
+  };
+  const textoBotonGlobal = `Ver ${coincidenciasFueraDeCategoria} ${
+    coincidenciasFueraDeCategoria === 1 ? "resultado" : "resultados"
+  } en todo el catálogo`;
   return (
     <div className="flex flex-col min-w-0 max-w-full gap-2.5">
       {/* Barra de navegación superior con botón para regresar a los cuadros grandes */}
@@ -63,19 +73,6 @@ export default function ProductosSubcategoria({
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => setSubCategoriaId(null)}
-              className="text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer flex items-center gap-1"
-              title="Buscar este término en todas las categorías"
-            >
-              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="10" />
-                <line x1="2" y1="12" x2="22" y2="12" />
-                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-              </svg>
-              <span>Buscar en todo el catálogo</span>
-            </button>
-            <button
-              type="button"
               onClick={() => setSearchQuery("")}
               className="text-xs font-bold text-slate-500 hover:text-slate-700 hover:underline cursor-pointer"
             >
@@ -105,7 +102,7 @@ export default function ProductosSubcategoria({
       )}
 
     {articulosParaMostrar.length === 0 ? (
-      <div className="flex h-48 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 text-center text-slate-400 p-4">
+      <div className="flex min-h-48 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 text-center text-slate-400 p-4">
         {searchQuery ? (
           <>
             <svg className="h-10 w-10 text-slate-300 mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -118,26 +115,24 @@ export default function ProductosSubcategoria({
             <p className="mt-0.5 text-[11px] text-slate-400">
               Quizá pertenezca a otra categoría o clasificación.
             </p>
-            <div className="mt-3 flex items-center gap-2">
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50 cursor-pointer"
+                className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50 cursor-pointer"
               >
                 Limpiar búsqueda
               </button>
-              <button
-                type="button"
-                onClick={() => setSubCategoriaId(null)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-blue-700 cursor-pointer active:scale-95 transition-all"
-              >
-                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="12" cy="12" r="10" />
-                  <line x1="2" y1="12" x2="22" y2="12" />
-                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-                </svg>
-                <span>Buscar en todo el catálogo</span>
-              </button>
+              {hayTexto && coincidenciasFueraDeCategoria > 0 && (
+                <button
+                  type="button"
+                  onClick={handleBuscarEnTodoCatalogo}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-bold text-blue-700 transition-all hover:border-blue-300 hover:bg-blue-100 active:scale-95 cursor-pointer"
+                >
+                  <Globe className="h-4 w-4 shrink-0" />
+                  <span>{textoBotonGlobal}</span>
+                </button>
+              )}
             </div>
           </>
         ) : (
@@ -152,9 +147,21 @@ export default function ProductosSubcategoria({
         )}
       </div>
     ) : (
-      <div className="grid max-h-[560px] grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-5">
-        {articulosParaMostrar.map((item) => renderItemCard(item, handleAddItemWithLinkedPart, setPreviewImage))}
-      </div>
+      <>
+        {hayTexto && coincidenciasFueraDeCategoria > 0 && (
+          <button
+            type="button"
+            onClick={handleBuscarEnTodoCatalogo}
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-bold text-blue-700 transition-all hover:border-blue-300 hover:bg-blue-100 active:scale-[0.99] cursor-pointer"
+          >
+            <Globe className="h-4 w-4 shrink-0" />
+            <span>{textoBotonGlobal}</span>
+          </button>
+        )}
+        <div className="grid max-h-[560px] grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-5">
+          {articulosParaMostrar.map((item) => renderItemCard(item, handleAddItemWithLinkedPart, setPreviewImage))}
+        </div>
+      </>
     )}
   </div>
   );

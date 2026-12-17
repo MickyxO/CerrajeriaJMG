@@ -14,7 +14,12 @@ export default function BotonCobrar({ handleCobrar, isCharging, lines, totalPaga
           <span>Procesando...</span>
         </div>
       ) : (
-        <span>COBRAR {formatMoney(totalPagar)}</span>
+        <>
+          <span>COBRAR {formatMoney(totalPagar)}</span>
+          <kbd className="hidden lg:inline-flex items-center rounded-md border border-white/30 bg-white/15 px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-normal text-white/90">
+            F12
+          </kbd>
+        </>
       )}
     </button>
   );

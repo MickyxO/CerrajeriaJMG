@@ -150,8 +150,8 @@ export function useNavegacionCatalogo({ setActiveFastKeySubmenu, catalogo, vehic
     };
   }, [articulosSubcategoriaAutomotriz]);
 
-  // Artículos filtrados para la vista de productos
-  const articulosParaMostrar = useMemo(() => {
+  // Artículos filtrados para la vista de productos y coincidencias fuera de la categoría activa
+  const { articulosParaMostrar, coincidenciasFueraDeCategoria } = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const hayVehiculo = tieneFiltroVehiculo(vehiculoVenta);
 
@@ -210,6 +210,12 @@ export function useNavegacionCatalogo({ setActiveFastKeySubmenu, catalogo, vehic
       });
     };
 
+    const calcularBusquedaGlobal = () => {
+      const allItems = catalogo.articulos || [];
+      const filtrados = q ? allItems.filter(coincideTexto) : allItems;
+      return aplicarVehiculoYOrden(filtrados);
+    };
+
     // Caso A: Si hay una subcategoría seleccionada (o 'TODOS' dentro de la macro-pestaña)
     // El buscador se acopla estrictamente a los artículos de esta categoría
     if (subCategoriaId !== null) {
@@ -265,19 +271,27 @@ export function useNavegacionCatalogo({ setActiveFastKeySubmenu, catalogo, vehic
         items = items.filter(coincideTexto);
       }
 
-      return aplicarVehiculoYOrden(items);
+      const mostrados = aplicarVehiculoYOrden(items);
+
+      if (!q) {
+        return { articulosParaMostrar: mostrados, coincidenciasFueraDeCategoria: 0 };
+      }
+
+      const globales = calcularBusquedaGlobal();
+      const idsMostrados = new Set(mostrados.map((it) => it.IdItem));
+      const fuera = globales.filter((it) => !idsMostrados.has(it.IdItem)).length;
+
+      return { articulosParaMostrar: mostrados, coincidenciasFueraDeCategoria: fuera };
     }
 
     // Caso B: No hay subcategoría seleccionada (subCategoriaId === null)
     // Si hay búsqueda activa por Omnibox o filtro de vehículo, buscamos a nivel global en todo el catálogo
     if (q || hayVehiculo) {
-      const allItems = catalogo.articulos || [];
-      const filtrados = q ? allItems.filter(coincideTexto) : allItems;
-      return aplicarVehiculoYOrden(filtrados);
+      return { articulosParaMostrar: calcularBusquedaGlobal(), coincidenciasFueraDeCategoria: 0 };
     }
 
     // Caso C: Ni subcategoría ni búsqueda activa -> mostramos cuadros grandes de categorías
-    return [];
+    return { articulosParaMostrar: [], coincidenciasFueraDeCategoria: 0 };
   }, [
     catalogo.articulos,
     articulosEnMacroActiva,
@@ -301,5 +315,5 @@ export function useNavegacionCatalogo({ setActiveFastKeySubmenu, catalogo, vehic
     return cat ? cat.NombreCategoria : "Productos";
   }, [subCategoriaId, catalogo.categorias]);
 
-  return { macroTab, setMacroTab, subCategoriaId, setSubCategoriaId, autoBrandFilter, setAutoBrandFilter, autoButtonsFilter, setAutoButtonsFilter, autoMechanismFilter, setAutoMechanismFilter, autoOnlyInStock, setAutoOnlyInStock, autoModelSearch, setAutoModelSearch, searchQuery, setSearchQuery, searchByCoordinateOnly, setSearchByCoordinateOnly, searchInputRef, resetAutoFilters, handleMacroTabChange, handleSelectSubcategoria, categoriasPorMacro, articulosEnMacroActiva, articulosSubcategoriaAutomotriz, autoFilterOptions, articulosParaMostrar, subCategoriaActivaNombre };
+  return { macroTab, setMacroTab, subCategoriaId, setSubCategoriaId, autoBrandFilter, setAutoBrandFilter, autoButtonsFilter, setAutoButtonsFilter, autoMechanismFilter, setAutoMechanismFilter, autoOnlyInStock, setAutoOnlyInStock, autoModelSearch, setAutoModelSearch, searchQuery, setSearchQuery, searchByCoordinateOnly, setSearchByCoordinateOnly, searchInputRef, resetAutoFilters, handleMacroTabChange, handleSelectSubcategoria, categoriasPorMacro, articulosEnMacroActiva, articulosSubcategoriaAutomotriz, autoFilterOptions, articulosParaMostrar, coincidenciasFueraDeCategoria, subCategoriaActivaNombre };
 }

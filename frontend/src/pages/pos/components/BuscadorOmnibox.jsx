@@ -12,6 +12,7 @@ export default function BuscadorOmnibox({
   setActiveFastKeySubmenu,
   setSearchByCoordinateOnly,
   vehiculoState,
+  onEnter,
 }) {
   const [mostrarVehiculo, setMostrarVehiculo] = useState(false);
   const hayVehiculo = Boolean(vehiculoState?.hayVehiculo);
@@ -38,12 +39,27 @@ export default function BuscadorOmnibox({
                 : "Filtrar solo por coordenada física (ej. DD8, A1)..."
               : subCategoriaId !== null && subCategoriaActivaNombre
               ? `Buscar en ${subCategoriaActivaNombre}...`
-              : "Buscar producto, código de barras, coordenada (DD8) o marca..."
+              : "Buscar producto, código de barras, coordenada (DD8) o marca... · F2"
           }
           value={searchQuery}
           onChange={(e) => {
             setSearchQuery(e.target.value);
             if (e.target.value) setActiveFastKeySubmenu(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.ctrlKey && !e.altKey && !e.metaKey) {
+              if (onEnter && searchQuery.trim()) {
+                e.preventDefault();
+                onEnter();
+              }
+              return;
+            }
+            if (e.key === "Escape") {
+              if (searchQuery) {
+                e.preventDefault();
+                setSearchQuery("");
+              }
+            }
           }}
         />
         <div className="absolute inset-y-0 right-0 flex items-center pr-2 gap-1.5">
