@@ -519,6 +519,7 @@ export default function PosPage() {
         articulos={catalogo.articulos || []}
         user={user}
         onEntradaRegistrada={handleEntradaRegistrada}
+        onProductoCreado={() => reloadCatalog(false)}
       />
 
       {/* Modal de Vista Previa de Imagen en Grande (Lightbox) */}

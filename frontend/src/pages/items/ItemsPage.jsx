@@ -233,6 +233,7 @@ export default function ItemsPage() {
         articulos={items}
         user={user}
         onEntradaRegistrada={handleEntradaRegistrada}
+        onProductoCreado={loadAll}
       />
 
       {/* MODAL: CREAR O EDITAR CATEGORÍA */}

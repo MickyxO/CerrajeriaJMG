@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { formatMoney } from "../../utils/formato";
 import PortalImpresionEtiquetas from "../etiquetas/PortalImpresionEtiquetas";
+import ItemFormModal from "../items/ItemFormModal";
 import { useRecibirMercancia } from "./useRecibirMercancia";
 
 function claseStockFinal(stockFinal) {
@@ -24,6 +25,7 @@ export default function RecibirMercanciaModal({
   articulos = [],
   user,
   onEntradaRegistrada,
+  onProductoCreado,
 }) {
   const {
     searchInputRef,
@@ -57,12 +59,20 @@ export default function RecibirMercanciaModal({
     intentarCerrar,
     confirmModal,
     trabajoImpresion,
+    showNuevoProductoModal,
+    codigoNuevoProducto,
+    categorias,
+    cargandoCategorias,
+    abrirNuevoProductoModal,
+    cerrarNuevoProductoModal,
+    handleProductoCreado,
   } = useRecibirMercancia({
     isOpen,
     onClose,
     articulos,
     user,
     onEntradaRegistrada,
+    onProductoCreado,
   });
 
   if (!isOpen) return null;
@@ -162,10 +172,11 @@ export default function RecibirMercanciaModal({
                     ref={searchInputRef}
                     type="text"
                     value={busqueda}
+                    disabled={showNuevoProductoModal}
                     onChange={(e) => setBusqueda(e.target.value)}
                     onKeyDown={handleKeyDownBuscador}
                     placeholder="Escanea el código o escribe el nombre…"
-                    className="h-[54px] w-full rounded-2xl border-2 border-blue-600 bg-white pl-11 pr-10 text-[17px] font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                    className="h-[54px] w-full rounded-2xl border-2 border-blue-600 bg-white pl-11 pr-10 text-[17px] font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 disabled:opacity-60"
                   />
                   {hayBusqueda && (
                     <button
@@ -279,24 +290,43 @@ export default function RecibirMercanciaModal({
             {/* COLUMNA DERECHA (~7/12) */}
             <section className="flex w-full flex-1 flex-col bg-white p-4 sm:p-5 lg:w-7/12 lg:overflow-y-auto">
               {/* Aviso de escaneo */}
-              {avisoEscaneo && (
-                <div
-                  role="status"
-                  className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-                    <span className="break-words">{avisoEscaneo}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={limpiarAvisoEscaneo}
-                    className="min-h-[36px] shrink-0 rounded-xl border border-amber-300 bg-white px-3 py-1 text-xs font-bold text-amber-900 hover:bg-amber-100 cursor-pointer"
+              {avisoEscaneo && (() => {
+                const esNoEncontrado =
+                  typeof avisoEscaneo === "object" && avisoEscaneo.tipo === "no-encontrado";
+                const textoAviso =
+                  typeof avisoEscaneo === "string" ? avisoEscaneo : avisoEscaneo.texto;
+                return (
+                  <div
+                    role="status"
+                    className="mb-4 flex flex-col gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900 sm:flex-row sm:items-center sm:justify-between"
                   >
-                    Ignorar
-                  </button>
-                </div>
-              )}
+                    <div className="flex items-center gap-2 min-w-0">
+                      <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                      <span className="break-words">{textoAviso}</span>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      {esNoEncontrado && (
+                        <button
+                          type="button"
+                          disabled={cargandoCategorias}
+                          onClick={() => abrirNuevoProductoModal(avisoEscaneo.codigo)}
+                          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
+                        >
+                          <Plus className="h-4 w-4" />
+                          {cargandoCategorias ? "Cargando…" : "Registrar producto nuevo"}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={limpiarAvisoEscaneo}
+                        className="min-h-[44px] shrink-0 rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 cursor-pointer"
+                      >
+                        Ignorar
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Lista de renglones o estado vacío */}
               {renglonesCalculados.length === 0 ? (
@@ -483,6 +513,17 @@ export default function RecibirMercanciaModal({
       </div>
 
       {confirmModal}
+      <ItemFormModal
+        isOpen={showNuevoProductoModal}
+        onClose={cerrarNuevoProductoModal}
+        initialItem={null}
+        categorias={categorias}
+        onSaveSuccess={handleProductoCreado}
+        itemsList={articulos}
+        codigoBarrasInicial={codigoNuevoProducto}
+        stockLoRecibe
+        zIndexClase="z-[60]"
+      />
       <PortalImpresionEtiquetas trabajo={trabajoImpresion} />
     </>
   );

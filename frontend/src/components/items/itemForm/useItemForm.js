@@ -14,6 +14,8 @@ export function useItemForm({
   itemsList = [],
   onCodigoGenerado,
   onImprimirEtiqueta,
+  codigoBarrasInicial = "",
+  stockLoRecibe = false,
 }) {
   // Pestañas / Modos: AUTOMOTRIZ | RESIDENCIAL | SERVICIO
   const [activeTab, setActiveTab] = useState("AUTOMOTRIZ");
@@ -174,7 +176,7 @@ export function useItemForm({
       setPrecioVenta("");
       setCostoReferencia("");
       setCodigoUbicacion("");
-      setCodigoBarras("");
+      setCodigoBarras(codigoBarrasInicial || "");
       setDescripcion("");
       setActivo(true);
       setAlertaStock(true);
@@ -198,7 +200,7 @@ export function useItemForm({
     setEliminarFoto(false);
     setFormError(null);
     setDuplicateWarning(null);
-  }, [isOpen, initialItem, categorias]);
+  }, [isOpen, initialItem, categorias, codigoBarrasInicial]);
 
   // Al cambiar de pestaña en modo creación, preseleccionar categoría afín
   const handleTabChange = useCallback(
@@ -496,7 +498,12 @@ export function useItemForm({
         EsServicio: isService,
         ...(esEdicionActual
           ? {}
-          : { StockActual: isService ? 0 : Math.max(0, parseInt(stockActual || 0, 10)) }),
+          : {
+              StockActual:
+                isService || stockLoRecibe
+                  ? 0
+                  : Math.max(0, parseInt(stockActual || 0, 10)),
+            }),
         StockMinimo: isService ? 0 : Math.max(0, parseInt(stockMinimo || 2, 10)),
         CompatibilidadMarca: marcaComp,
         TipoChip: activeTab === "AUTOMOTRIZ" ? autoChip.trim() || null : null,
@@ -561,12 +568,12 @@ export function useItemForm({
         }
       } catch (imgErr) {
         // El producto ya quedó guardado: refrescamos la lista y dejamos el modal abierto para reintentar la imagen.
-        if (onSaveSuccess) await onSaveSuccess();
+        if (onSaveSuccess) await onSaveSuccess(targetId);
         setFormError(`El producto se guardó, pero la imagen no: ${imgErr?.message || "error desconocido"}`);
         return;
       }
 
-      if (onSaveSuccess) await onSaveSuccess();
+      if (onSaveSuccess) await onSaveSuccess(targetId);
       setCodigoGeneradoPorId({});
       setBarcodeError(null);
       onClose();
@@ -656,6 +663,7 @@ export function useItemForm({
     categoriasFiltradas,
     editItemId,
     esEdicion,
+    stockLoRecibe: Boolean(stockLoRecibe),
     codigoGuardado,
     isGeneratingBarcode,
     barcodeError,

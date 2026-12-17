@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { inventarioService } from "../../services/inventario.service";
 import { itemsService } from "../../services/items.service";
+import { categoriaService } from "../../services/categoria.service";
 import { useLectorCodigoBarras } from "../../pages/pos/hooks/useLectorCodigoBarras";
 import { useImpresionEtiquetas } from "../../pages/items/hooks/useImpresionEtiquetas";
 import { useConfirmModal } from "../../hooks/useConfirmModal";
@@ -50,9 +51,12 @@ export function useRecibirMercancia({
   articulos = [],
   user,
   onEntradaRegistrada,
+  onProductoCreado,
 }) {
   const searchInputRef = useRef(null);
   const highlightTimerRef = useRef(null);
+  const categoriasCargadasRef = useRef(false);
+  const idsProductosCreadosRef = useRef(new Set());
 
   const [busqueda, setBusqueda] = useState("");
   const [renglones, setRenglones] = useState([]);
@@ -64,6 +68,10 @@ export function useRecibirMercancia({
   const [isSaving, setIsSaving] = useState(false);
   const [errorServidor, setErrorServidor] = useState("");
   const [resultado, setResultado] = useState(null);
+  const [showNuevoProductoModal, setShowNuevoProductoModal] = useState(false);
+  const [codigoNuevoProducto, setCodigoNuevoProducto] = useState("");
+  const [categorias, setCategorias] = useState([]);
+  const [cargandoCategorias, setCargandoCategorias] = useState(false);
 
   const { confirm, modal: confirmModal } = useConfirmModal();
   const { trabajoImpresion, imprimirEtiquetas } = useImpresionEtiquetas();
@@ -88,6 +96,12 @@ export function useRecibirMercancia({
     setIsSaving(false);
     setErrorServidor("");
     setResultado(null);
+    setShowNuevoProductoModal(false);
+    setCodigoNuevoProducto("");
+    setCategorias([]);
+    setCargandoCategorias(false);
+    categoriasCargadasRef.current = false;
+    idsProductosCreadosRef.current = new Set();
   }, []);
 
   // Al abrir el modal: reiniciar estado y enfocar buscador en equipos no táctiles
@@ -180,7 +194,11 @@ export function useRecibirMercancia({
       }
 
       if (!encontrado) {
-        setAvisoEscaneo(`El código ${codigo} no existe en el catálogo.`);
+        setAvisoEscaneo({
+          tipo: "no-encontrado",
+          texto: `El código ${codigo} no existe en el catálogo.`,
+          codigo,
+        });
         return;
       }
 
@@ -200,11 +218,71 @@ export function useRecibirMercancia({
   );
 
   useLectorCodigoBarras({
-    activo: Boolean(isOpen && !resultado),
+    activo: Boolean(isOpen && !resultado && !showNuevoProductoModal),
     searchInputRef,
     onCodigoDetectado: handleCodigoDetectado,
     onLimpiarBuscador: () => setBusqueda(""),
   });
+
+  const abrirNuevoProductoModal = useCallback(
+    async (codigo) => {
+      if (cargandoCategorias) return;
+      setErrorServidor("");
+
+      if (!categoriasCargadasRef.current) {
+        setCargandoCategorias(true);
+        try {
+          const data = await categoriaService.getCategorias();
+          setCategorias(Array.isArray(data) ? data : []);
+          categoriasCargadasRef.current = true;
+        } catch (err) {
+          setErrorServidor(err?.message || "No se pudieron cargar las categorías.");
+          return;
+        } finally {
+          setCargandoCategorias(false);
+        }
+      }
+
+      searchInputRef.current?.blur();
+      setBusqueda("");
+      setCodigoNuevoProducto(String(codigo ?? "").trim());
+      setShowNuevoProductoModal(true);
+    },
+    [cargandoCategorias]
+  );
+
+  const cerrarNuevoProductoModal = useCallback(() => {
+    setShowNuevoProductoModal(false);
+    enfocarBuscadorSiNoEsTactil();
+  }, [enfocarBuscadorSiNoEsTactil]);
+
+  const handleProductoCreado = useCallback(
+    async (id) => {
+      setAvisoEscaneo(null);
+      onProductoCreado?.();
+
+      const idNum = Number(id);
+      if (!Number.isInteger(idNum) || idNum <= 0) return;
+      if (idsProductosCreadosRef.current.has(idNum)) return;
+      idsProductosCreadosRef.current.add(idNum);
+
+      try {
+        const nuevoItem = await itemsService.getItemPorId(idNum);
+        if (!nuevoItem) return;
+        if (nuevoItem.EsServicio) {
+          setAvisoEscaneo(`«${nuevoItem.Nombre}» es un servicio y no lleva existencias.`);
+          return;
+        }
+        agregarProducto(nuevoItem);
+      } catch (err) {
+        idsProductosCreadosRef.current.delete(idNum);
+        setErrorServidor(
+          err?.message || "El producto se guardó, pero no se pudo agregar a la recepción."
+        );
+      }
+    },
+    [agregarProducto, onProductoCreado]
+  );
 
   // Resultados de búsqueda manual (máx. 8, solo físicos activos)
   const resultadosBusqueda = useMemo(() => {
@@ -227,15 +305,20 @@ export function useRecibirMercancia({
 
   const handleSeleccionarResultado = useCallback(
     (item) => {
+      if (showNuevoProductoModal) return;
       agregarProducto(item);
       setBusqueda("");
       enfocarBuscadorSiNoEsTactil();
     },
-    [agregarProducto, enfocarBuscadorSiNoEsTactil]
+    [showNuevoProductoModal, agregarProducto, enfocarBuscadorSiNoEsTactil]
   );
 
   const handleKeyDownBuscador = useCallback(
     (e) => {
+      if (showNuevoProductoModal) {
+        e.preventDefault();
+        return;
+      }
       if (e.key === "Enter" && busqueda.trim() !== "") {
         e.preventDefault();
         if (resultadosBusqueda.length > 0) {
@@ -243,7 +326,7 @@ export function useRecibirMercancia({
         }
       }
     },
-    [busqueda, resultadosBusqueda, handleSeleccionarResultado]
+    [showNuevoProductoModal, busqueda, resultadosBusqueda, handleSeleccionarResultado]
   );
 
   // Fuente única de verdad para cantidades, costos, stock final y totales
@@ -352,7 +435,7 @@ export function useRecibirMercancia({
   useEffect(() => {
     if (!isOpen) return undefined;
     const handleKeyDown = (e) => {
-      if (e.key !== "Escape" || isSaving) return;
+      if (e.key !== "Escape" || isSaving || showNuevoProductoModal) return;
       if (document.querySelector(".confirmModal")) return;
       e.preventDefault();
       e.stopPropagation();
@@ -361,7 +444,7 @@ export function useRecibirMercancia({
     };
     window.addEventListener("keydown", handleKeyDown, { capture: true });
     return () => window.removeEventListener("keydown", handleKeyDown, { capture: true });
-  }, [isOpen, isSaving, intentarCerrar]);
+  }, [isOpen, isSaving, showNuevoProductoModal, intentarCerrar]);
 
   const handleRegistrar = useCallback(async () => {
     if (isSaving || renglonesCalculados.length === 0) return;
@@ -506,5 +589,12 @@ export function useRecibirMercancia({
     intentarCerrar,
     confirmModal,
     trabajoImpresion,
+    showNuevoProductoModal,
+    codigoNuevoProducto,
+    categorias,
+    cargandoCategorias,
+    abrirNuevoProductoModal,
+    cerrarNuevoProductoModal,
+    handleProductoCreado,
   };
 }
