@@ -246,15 +246,9 @@ function validateUpdateItem(datos) {
         }
     }
 
-    // Si no es forzado por EsServicio pero se envían campos de stock:
+    // Si no es forzado por EsServicio, StockActual se ignora en actualizaciones
+    // (el inventario solo debe modificarse mediante ajustes de stock con movimiento en Kardex).
     if (datos.EsServicio === undefined || !datos.EsServicio) {
-        if (datos.StockActual !== undefined) {
-            try {
-                sanitized.StockActual = parseNumber(datos.StockActual, "El stock actual", { min: 0, required: false, allowFloat: false });
-            } catch (e) {
-                errors.push(e.message);
-            }
-        }
         if (datos.StockMinimo !== undefined) {
             try {
                 sanitized.StockMinimo = parseNumber(datos.StockMinimo, "El stock mínimo", { min: 0, required: false, allowFloat: false });

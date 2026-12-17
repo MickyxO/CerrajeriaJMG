@@ -147,11 +147,11 @@ export function useItemsFiltros(items, categorias) {
         const minimo = Number(it.StockMinimo ?? 0);
         const cuentaStock = Boolean(it.AlertaStock);
         if (filtroStock === "AGOTADOS" && (!cuentaStock || actual > 0)) return false;
-        if (filtroStock === "BAJO_STOCK" && (!cuentaStock || actual > minimo || actual === 0)) return false;
+        if (filtroStock === "BAJO_STOCK" && (!cuentaStock || actual <= 0 || actual > minimo)) return false;
         if (filtroStock === "EN_STOCK" && (!cuentaStock || actual <= minimo)) return false;
       }
 
-      // Búsqueda por texto (nombre, marca, ubicación, id)
+      // Búsqueda por texto (nombre, marca, ubicación, chip, código de barras, id)
       if (q.trim()) {
         const term = q.trim().toLowerCase();
         const ubi = (it.CodigoUbicacion ?? "").trim().toLowerCase();
@@ -165,12 +165,14 @@ export function useItemsFiltros(items, categorias) {
         const nombre = (it.Nombre ?? "").toLowerCase();
         const marca = (it.CompatibilidadMarca ?? "").toLowerCase();
         const chip = (it.TipoChip ?? "").toLowerCase();
+        const codigoBarras = String(it.CodigoBarras ?? it.codigo_barras ?? "").toLowerCase();
         const idStr = String(it.IdItem ?? "");
         return (
           nombre.includes(term) ||
           marca.includes(term) ||
           ubi.includes(term) ||
           chip.includes(term) ||
+          codigoBarras.includes(term) ||
           idStr === term
         );
       }
@@ -197,9 +199,9 @@ export function useItemsFiltros(items, categorias) {
           piezasFisicas += stock;
         }
         if (it.AlertaStock) {
-          if (stock === 0) {
+          if (stock <= 0) {
             agotados++;
-          } else if (stock <= min) {
+          } else if (stock > 0 && stock <= min) {
             alertasStock++;
           }
         }

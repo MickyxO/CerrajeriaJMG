@@ -20,6 +20,7 @@ export function useItemForm({
 
   // Si el producto ya se creó pero falló la imagen, el reintento debe actualizar (no crear de nuevo).
   const createdItemIdRef = useRef(null);
+  const [createdItemId, setCreatedItemId] = useState(null);
 
   // Modo edición manual del nombre canónico
   const [isManualNameEdit, setIsManualNameEdit] = useState(false);
@@ -112,6 +113,7 @@ export function useItemForm({
   useEffect(() => {
     if (!isOpen) return;
     createdItemIdRef.current = null;
+    setCreatedItemId(null);
 
     if (initialItem) {
       // Modo Edición
@@ -202,10 +204,10 @@ export function useItemForm({
   const handleTabChange = useCallback(
     (nextTab) => {
       setActiveTab(nextTab);
-      setIsManualNameEdit(false);
       setDuplicateWarning(null);
 
       if (!initialItem) {
+        setIsManualNameEdit(false);
         if (nextTab === "SERVICIO") {
           const catServ = categorias.find(
             (c) =>
@@ -231,6 +233,7 @@ export function useItemForm({
 
   // Cargar kit de refacciones y compatibilidad vehicular al editar un artículo existente
   const editItemId = isOpen && initialItem ? (initialItem.IdItem ?? initialItem.id_item ?? null) : null;
+  const esEdicion = Boolean(editItemId || createdItemId);
   const esEditServicio = Boolean(initialItem?.EsServicio);
 
   useEffect(() => {
@@ -481,6 +484,9 @@ export function useItemForm({
 
       const primerComponente = isService && kitComponentes.length > 0 ? kitComponentes[0] : null;
 
+      const itemId = initialItem?.IdItem || initialItem?.id_item || createdItemIdRef.current;
+      const esEdicionActual = Boolean(itemId);
+
       const payload = {
         Nombre: nombreFinal,
         Descripcion: descripcion.trim() || null,
@@ -488,7 +494,9 @@ export function useItemForm({
         PrecioVenta: precio,
         CostoReferencia: !isService && costoReferencia ? Number(costoReferencia) : 0,
         EsServicio: isService,
-        StockActual: isService ? 0 : Math.max(0, parseInt(stockActual || 0, 10)),
+        ...(esEdicionActual
+          ? {}
+          : { StockActual: isService ? 0 : Math.max(0, parseInt(stockActual || 0, 10)) }),
         StockMinimo: isService ? 0 : Math.max(0, parseInt(stockMinimo || 2, 10)),
         CompatibilidadMarca: marcaComp,
         TipoChip: activeTab === "AUTOMOTRIZ" ? autoChip.trim() || null : null,
@@ -506,7 +514,6 @@ export function useItemForm({
       }
 
       let savedItem = null;
-      const itemId = initialItem?.IdItem || initialItem?.id_item || createdItemIdRef.current;
 
       if (itemId) {
         savedItem = await itemsService.actualizarItem(itemId, payload);
@@ -515,7 +522,10 @@ export function useItemForm({
       }
 
       const targetId = savedItem?.IdItem ?? savedItem?.insertId ?? savedItem?.id_item ?? itemId;
-      if (!itemId && targetId) createdItemIdRef.current = targetId;
+      if (!itemId && targetId) {
+        createdItemIdRef.current = targetId;
+        setCreatedItemId(targetId);
+      }
 
       // Guardar kit de refacciones si es servicio
       if (targetId && isService) {
@@ -645,6 +655,7 @@ export function useItemForm({
     effectiveName,
     categoriasFiltradas,
     editItemId,
+    esEdicion,
     codigoGuardado,
     isGeneratingBarcode,
     barcodeError,

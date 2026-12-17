@@ -17,8 +17,8 @@ export default function ItemsMobileList({ itemsFiltrados, isLoading, catMap, set
       const esServicio = Boolean(item.EsServicio);
       const stock = Number(item.StockActual ?? 0);
       const min = Number(item.StockMinimo ?? 0);
-      const isLow = !esServicio && stock <= min && stock > 0;
-      const isOut = !esServicio && stock === 0;
+      const isOut = !esServicio && stock <= 0;
+      const isLow = !esServicio && stock > 0 && stock <= min;
       const catName = catMap.get(String(item.IdCategoria)) || item.NombreCategoria || "-";
       const usaCategoria = !item.ImagenUrl && Boolean(item.ImagenCategoria);
       const rawImagen = item.ImagenUrl || item.ImagenCategoria || null;
@@ -115,7 +115,7 @@ export default function ItemsMobileList({ itemsFiltrados, isLoading, catMap, set
                     ? "bg-amber-100 text-amber-900 border border-amber-200"
                     : "bg-emerald-100 text-emerald-900 border border-emerald-200"
                 }`}>
-                  {isOut ? "Agotado" : isLow ? `${stock} ⚠` : `${stock} pzs`}
+                  {isOut ? (stock < 0 ? `${stock} piezas` : "Agotado") : isLow ? `${stock} ⚠` : `${stock} pzs`}
                 </span>
               )}
               {!esServicio && !item.AlertaStock && (

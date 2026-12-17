@@ -23,8 +23,8 @@ export default function ItemsTable({ itemsFiltrados, isLoading, catMap, setZoomS
             const esServicio = Boolean(item.EsServicio);
             const stock = Number(item.StockActual ?? 0);
             const min = Number(item.StockMinimo ?? 0);
-            const isLow = !esServicio && stock <= min && stock > 0;
-            const isOut = !esServicio && stock === 0;
+            const isOut = !esServicio && stock <= 0;
+            const isLow = !esServicio && stock > 0 && stock <= min;
 
             const catName = catMap.get(String(item.IdCategoria)) || item.NombreCategoria || "-";
             const usaCategoria = !item.ImagenUrl && Boolean(item.ImagenCategoria);
