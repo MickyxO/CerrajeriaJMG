@@ -254,6 +254,182 @@ class InventarioService {
       client.release();
     }
   }
+
+  async registrarEntrada({ lineas, idUsuario, nota } = {}) {
+    const usuarioId =
+      typeof idUsuario === "boolean" || idUsuario === null || idUsuario === undefined || String(idUsuario).trim() === ""
+        ? NaN
+        : Number(idUsuario);
+
+    if (!Number.isInteger(usuarioId) || usuarioId <= 0) {
+      throw new Error("idUsuario inválido.");
+    }
+
+    if (!Array.isArray(lineas) || lineas.length === 0) {
+      throw new Error("Debes incluir al menos un producto.");
+    }
+
+    if (lineas.length > 200) {
+      throw new Error("Se permiten máximo 200 renglones por entrada.");
+    }
+
+    const notaLimpia =
+      nota === undefined || nota === null ? "" : String(nota).trim().slice(0, 200);
+
+    const combinadas = new Map();
+
+    for (let i = 0; i < lineas.length; i += 1) {
+      const renglon = i + 1;
+      const linea = lineas[i];
+
+      if (!linea || typeof linea !== "object") {
+        throw new Error(`Renglón ${renglon}: datos inválidos.`);
+      }
+
+      const idItemRaw = linea.idItem;
+      const idItem =
+        typeof idItemRaw === "boolean" ||
+        idItemRaw === null ||
+        idItemRaw === undefined ||
+        String(idItemRaw).trim() === ""
+          ? NaN
+          : Number(idItemRaw);
+
+      if (!Number.isInteger(idItem) || idItem <= 0) {
+        throw new Error(`Renglón ${renglon}: el producto (idItem) debe ser un entero mayor a 0.`);
+      }
+
+      const cantRaw = linea.cantidad;
+      const cantidad =
+        typeof cantRaw === "boolean" ||
+        cantRaw === null ||
+        cantRaw === undefined ||
+        String(cantRaw).trim() === ""
+          ? NaN
+          : Number(cantRaw);
+
+      if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 10000) {
+        throw new Error(`Renglón ${renglon}: la cantidad debe ser un entero entre 1 y 10000.`);
+      }
+
+      const costoRaw = linea.costo;
+      const vieneCosto =
+        costoRaw !== undefined &&
+        costoRaw !== null &&
+        !(typeof costoRaw === "string" && costoRaw.trim() === "");
+
+      let costo = null;
+      if (vieneCosto) {
+        const costoNum = typeof costoRaw === "boolean" ? NaN : Number(costoRaw);
+        if (!Number.isFinite(costoNum) || costoNum < 0) {
+          throw new Error(`Renglón ${renglon}: el costo debe ser un número mayor o igual a 0.`);
+        }
+        costo = Math.round(costoNum * 100) / 100;
+      }
+
+      const previa = combinadas.get(idItem);
+      if (previa) {
+        previa.cantidad += cantidad;
+        if (costo !== null) {
+          previa.costo = costo;
+        }
+      } else {
+        combinadas.set(idItem, { idItem, cantidad, costo });
+      }
+    }
+
+    const lineasCombinadas = Array.from(combinadas.values());
+    const ids = lineasCombinadas.map((l) => l.idItem);
+
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+
+      const resItems = await client.query(
+        "SELECT id_item, nombre, stock_actual, costo_referencia, es_servicio, activo FROM items WHERE id_item = ANY($1) FOR UPDATE",
+        [ids]
+      );
+
+      const itemsPorId = new Map();
+      for (const row of resItems.rows) {
+        itemsPorId.set(Number(row.id_item), row);
+      }
+
+      for (const linea of lineasCombinadas) {
+        const row = itemsPorId.get(linea.idItem);
+        if (!row) {
+          throw new Error(`No existe el producto #${linea.idItem}.`);
+        }
+        if (row.es_servicio) {
+          throw new Error(`«${row.nombre}» es un servicio y no lleva existencias.`);
+        }
+        if (row.activo === false) {
+          throw new Error(`«${row.nombre}» está desactivado.`);
+        }
+      }
+
+      const lineasResultado = [];
+      let totalPiezas = 0;
+
+      for (const linea of lineasCombinadas) {
+        const row = itemsPorId.get(linea.idItem);
+        const stockAnterior = Number(row.stock_actual ?? 0);
+        const stockActual = stockAnterior + linea.cantidad;
+        const costoAnterior = Math.round((Number(row.costo_referencia ?? 0) || 0) * 100) / 100;
+        const cambioCosto = linea.costo !== null && linea.costo !== costoAnterior;
+        const costoNuevo = cambioCosto ? linea.costo : costoAnterior;
+
+        if (cambioCosto) {
+          await client.query(
+            "UPDATE items SET stock_actual = stock_actual + $1, costo_referencia = $2 WHERE id_item = $3",
+            [linea.cantidad, costoNuevo, linea.idItem]
+          );
+        } else {
+          await client.query(
+            "UPDATE items SET stock_actual = stock_actual + $1 WHERE id_item = $2",
+            [linea.cantidad, linea.idItem]
+          );
+        }
+
+        let comentario = "Entrada de mercancía";
+        if (notaLimpia) {
+          comentario += ` · ${notaLimpia}`;
+        }
+        if (cambioCosto) {
+          comentario += ` · Costo: $${costoAnterior.toFixed(2)} → $${costoNuevo.toFixed(2)}`;
+        }
+
+        await client.query(
+          `INSERT INTO movimientos_inventario (id_item, tipo_movimiento, cantidad, id_usuario, comentario)
+           VALUES ($1, 'ENTRADA', $2, $3, $4)`,
+          [linea.idItem, linea.cantidad, usuarioId, comentario]
+        );
+
+        lineasResultado.push({
+          IdItem: linea.idItem,
+          Nombre: row.nombre,
+          Cantidad: linea.cantidad,
+          StockAnterior: stockAnterior,
+          StockActual: stockActual,
+          CostoAnterior: costoAnterior,
+          CostoNuevo: costoNuevo,
+        });
+        totalPiezas += linea.cantidad;
+      }
+
+      await client.query("COMMIT");
+
+      return {
+        lineas: lineasResultado,
+        totalPiezas,
+      };
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
 }
 
 module.exports = new InventarioService();

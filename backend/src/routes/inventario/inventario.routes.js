@@ -103,4 +103,44 @@ router.post("/postajustestock", requireAuth, InventarioController.ajustarStock);
 router.post("/postdesperdicio", requireAuth, InventarioController.registrarDesperdicio);
 router.post("/postconsumorefaccion", requireAuth, InventarioController.registrarConsumoRefaccion);
 
+/**
+ * @swagger
+ * /postentradamercancia:
+ *   post:
+ *     tags:
+ *       - Inventario
+ *     summary: Registrar entrada de mercancía de uno o varios productos
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               lineas:
+ *                 type: array
+ *                 items:
+ *                   type: object
+ *                   properties:
+ *                     idItem:
+ *                       type: integer
+ *                     cantidad:
+ *                       type: integer
+ *                     costo:
+ *                       type: number
+ *                   required:
+ *                     - idItem
+ *                     - cantidad
+ *               nota:
+ *                 type: string
+ *             required:
+ *               - lineas
+ *     responses:
+ *       200:
+ *         description: Entrada de mercancía registrada
+ *       400:
+ *         description: Datos inválidos o producto no elegible
+ */
+router.post("/postentradamercancia", requireAuth, InventarioController.registrarEntrada);
+
 module.exports = router;

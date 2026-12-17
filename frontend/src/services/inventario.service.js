@@ -31,4 +31,12 @@ export const inventarioService = {
       body: { idItemRefaccion, idItemServicio, cantidad, idUsuario, motivo },
     });
   },
+
+  /** Backend: POST /postentradamercancia - Registra entrada de mercancía de varios productos */
+  registrarEntrada({ lineas, idUsuario, nota } = {}) {
+    return apiRequest("/postentradamercancia", {
+      method: "POST",
+      body: { lineas, idUsuario, nota },
+    });
+  },
 };
