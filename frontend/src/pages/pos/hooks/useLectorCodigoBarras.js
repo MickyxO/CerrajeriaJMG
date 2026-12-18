@@ -13,6 +13,10 @@ function esElementoEditable(el) {
   return Boolean(el.isContentEditable);
 }
 
+function obtenerMarcaTiempoEvento(e) {
+  return Number.isFinite(e?.timeStamp) && e.timeStamp > 0 ? e.timeStamp : performance.now();
+}
+
 /**
  * Detecta lecturas de un escáner USB tipo teclado (HID) sin interferir con la escritura normal:
  * - Ráfaga rápida de teclas (<= 35 ms entre caracteres),
@@ -57,7 +61,7 @@ export function useLectorCodigoBarras({
         return;
       }
 
-      const ahora = performance.now();
+      const ahora = obtenerMarcaTiempoEvento(e);
 
       if (e.key === "Enter") {
         const esRafagaValida =
