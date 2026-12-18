@@ -15,11 +15,14 @@ export default function ItemFormModal({
   isOpen,
   onClose,
   initialItem = null,
+  plantillaItem = null,
   categorias = [],
   onSaveSuccess,
   itemsList = [],
   onCodigoGenerado,
   onImprimirEtiqueta,
+  onAbrirExistente,
+  onRecibirExistente,
   codigoBarrasInicial = "",
   stockLoRecibe = false,
   zIndexClase = "z-50",
@@ -28,11 +31,14 @@ export default function ItemFormModal({
     isOpen,
     onClose,
     initialItem,
+    plantillaItem,
     categorias,
     onSaveSuccess,
     itemsList,
     onCodigoGenerado,
     onImprimirEtiqueta,
+    onAbrirExistente,
+    onRecibirExistente,
     codigoBarrasInicial,
     stockLoRecibe,
   });
@@ -58,7 +64,7 @@ export default function ItemFormModal({
     <div className={`fixed inset-0 ${zIndexClase} flex items-center justify-center bg-slate-950/60 p-3 sm:p-4 backdrop-blur-xs`}>
       <div className="flex flex-col w-full max-w-2xl max-h-[92vh] sm:max-h-[90vh] rounded-3xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Cabecera Pinned */}
-        <ItemFormHeader initialItem={initialItem} onClose={onClose} />
+        <ItemFormHeader initialItem={initialItem} plantillaItem={plantillaItem} onClose={onClose} />
 
         {/* Pestañas de Familia de Producto Pinned */}
         <ItemFormTabs activeTab={activeTab} handleTabChange={handleTabChange} />

@@ -1,10 +1,10 @@
-import { Wrench } from "lucide-react";
+import { Copy, Wrench } from "lucide-react";
 import { resolveImageUrl } from "../../../utils/image";
 import ImagenMiniatura from "../../../components/common/ImagenMiniatura";
 import { API_URL } from "../../../services/api";
 import { formatMoney } from "../../../utils/formato";
 
-export default function ItemsTable({ itemsFiltrados, isLoading, catMap, setZoomSrc, openCountModal, openVincularRefaccionModal, openEditItemModal, handleReactivarItem, handleDeleteItem, handleToggleAlertaStock }) {
+export default function ItemsTable({ itemsFiltrados, isLoading, catMap, setZoomSrc, openCountModal, openVincularRefaccionModal, openEditItemModal, openDuplicarItemModal, handleReactivarItem, handleDeleteItem, handleToggleAlertaStock }) {
   return (
     <div className="hidden lg:block overflow-x-auto">
       <table className="w-full text-left text-xs">
@@ -217,6 +217,17 @@ export default function ItemsTable({ itemsFiltrados, isLoading, catMap, setZoomS
                       </svg>
                       <span>Editar</span>
                     </button>
+                    {item.Activo && (
+                      <button
+                        type="button"
+                        onClick={() => openDuplicarItemModal(item)}
+                        title="Duplicar producto"
+                        className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-100 active:scale-95 cursor-pointer"
+                      >
+                        <Copy className="h-3 w-3" />
+                        <span>Duplicar</span>
+                      </button>
+                    )}
                     {!item.Activo ? (
                       <button
                         type="button"

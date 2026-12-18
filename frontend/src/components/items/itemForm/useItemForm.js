@@ -11,11 +11,14 @@ export function useItemForm({
   isOpen,
   onClose,
   initialItem = null,
+  plantillaItem = null,
   categorias = [],
   onSaveSuccess,
   itemsList = [],
   onCodigoGenerado,
   onImprimirEtiqueta,
+  onAbrirExistente,
+  onRecibirExistente,
   codigoBarrasInicial = "",
   stockLoRecibe = false,
 }) {
@@ -202,6 +205,53 @@ export function useItemForm({
       setKitCargadoId(null);
       setCompatibilidades([]);
       setCompatCargadoId(null);
+    } else if (plantillaItem) {
+      // Modo Duplicación (creación precargada desde una plantilla)
+      const esServ = Boolean(plantillaItem.EsServicio);
+      const isAuto =
+        Boolean(plantillaItem.CompatibilidadMarca) ||
+        Boolean(plantillaItem.TipoChip) ||
+        Boolean(plantillaItem.Frecuencia) ||
+        (plantillaItem.Nombre || "").toLowerCase().includes("carcasa") ||
+        (plantillaItem.Nombre || "").toLowerCase().includes("chip");
+
+      const tab = esServ ? "SERVICIO" : isAuto ? "AUTOMOTRIZ" : "RESIDENCIAL";
+      setActiveTab(tab);
+
+      setIsManualNameEdit(true);
+      setManualName(plantillaItem.Nombre || "");
+
+      setAutoSubtipo("");
+      setAutoModelo("");
+      setAutoBotones("");
+      setAutoForja("");
+      setResTipo("CASA");
+      setResForja("");
+
+      setServicioNombre(plantillaItem.Nombre || "");
+      setAutoMarca(plantillaItem.CompatibilidadMarca || "");
+      setAutoChip(plantillaItem.TipoChip || "");
+      setAutoFrecuencia(plantillaItem.Frecuencia || "");
+      setIdCategoria(plantillaItem.IdCategoria ? String(plantillaItem.IdCategoria) : "");
+      setPrecioVenta(plantillaItem.PrecioVenta != null ? String(plantillaItem.PrecioVenta) : "");
+      setCostoReferencia(plantillaItem.CostoReferencia != null ? String(plantillaItem.CostoReferencia) : "");
+      setDescripcion(plantillaItem.Descripcion || "");
+      setActivo(plantillaItem.Activo !== false);
+      setAlertaStock(Boolean(plantillaItem.AlertaStock));
+      setStockMinimo(plantillaItem.StockMinimo != null ? String(plantillaItem.StockMinimo) : "2");
+
+      // No se copian: código de barras, coordenada, stock ni foto
+      setCodigoUbicacion("");
+      setCodigoBarras("");
+      setStockActual("0");
+      setCurrentImageUrl(null);
+
+      setMasDetallesAbierto(Boolean((plantillaItem.Descripcion || "").trim()));
+
+      setKitComponentes([]);
+      setKitCargadoId(null);
+      setCompatibilidades([]);
+      setCompatCargadoId(null);
     } else {
       // Modo Creación: Valores limpios por defecto
       setActiveTab("AUTOMOTRIZ");
@@ -252,11 +302,11 @@ export function useItemForm({
     setEliminarFoto(false);
     setFormError(null);
     setDuplicateWarning(null);
-  }, [isOpen, initialItem, codigoBarrasInicial]);
+  }, [isOpen, initialItem, plantillaItem, codigoBarrasInicial]);
 
   // Si al abrir en creación aún no habían llegado las categorías, preseleccionar al llegar solo si sigue vacío
   useEffect(() => {
-    if (!isOpen || initialItem || idCategoria || categorias.length === 0) return;
+    if (!isOpen || initialItem || plantillaItem || idCategoria || categorias.length === 0) return;
     const primeraAuto = categorias.find((c) =>
       (c.Clasificacion || c.clasificacion || "").toLowerCase().includes("automotriz")
     );
@@ -265,7 +315,7 @@ export function useItemForm({
     } else {
       setIdCategoria(String(categorias[0].IdCategoria ?? categorias[0].id_categoria));
     }
-  }, [isOpen, initialItem, categorias, idCategoria]);
+  }, [isOpen, initialItem, plantillaItem, categorias, idCategoria]);
 
   useEffect(() => {
     return () => {
@@ -307,18 +357,20 @@ export function useItemForm({
     [categorias, initialItem]
   );
 
-  // Cargar kit de refacciones y compatibilidad vehicular al editar un artículo existente
+  // Cargar kit de refacciones y compatibilidad vehicular al editar o duplicar un artículo
   const editItemId = isOpen && initialItem ? (initialItem.IdItem ?? initialItem.id_item ?? null) : null;
   const esEdicion = Boolean(editItemId || createdItemId);
-  const esEditServicio = Boolean(initialItem?.EsServicio);
+  const sourceItem = initialItem || plantillaItem;
+  const sourceItemId = isOpen && sourceItem ? (sourceItem.IdItem ?? sourceItem.id_item ?? null) : null;
+  const esSourceServicio = Boolean(sourceItem?.EsServicio);
 
   useEffect(() => {
-    if (!editItemId) return undefined;
+    if (!sourceItemId) return undefined;
     let cancelado = false;
 
-    if (esEditServicio) {
+    if (esSourceServicio) {
       itemsService
-        .getComponentes(editItemId)
+        .getComponentes(sourceItemId)
         .then((rows) => {
           if (cancelado) return;
           if (Array.isArray(rows) && rows.length > 0) {
@@ -331,30 +383,30 @@ export function useItemForm({
                 CodigoUbicacion: r.CodigoUbicacion || null,
               }))
             );
-          } else if (initialItem?.IdItemRefaccion || initialItem?.id_item_refaccion) {
-            const refId = Number(initialItem.IdItemRefaccion ?? initialItem.id_item_refaccion);
+          } else if (sourceItem?.IdItemRefaccion || sourceItem?.id_item_refaccion) {
+            const refId = Number(sourceItem.IdItemRefaccion ?? sourceItem.id_item_refaccion);
             const matched = itemsList.find((it) => Number(it.IdItem ?? it.id_item) === refId);
             setKitComponentes([
               {
                 IdItem: refId,
-                Nombre: matched?.Nombre || initialItem.NombreRefaccionVinculada || `Refacción #${refId}`,
-                Cantidad: Number(initialItem.CantidadRefaccion ?? initialItem.cantidad_refaccion ?? 1) || 1,
-                StockActual: matched?.StockActual ?? initialItem.StockRefaccionVinculada ?? 0,
-                CodigoUbicacion: matched?.CodigoUbicacion || initialItem.UbicacionRefaccionVinculada || null,
+                Nombre: matched?.Nombre || sourceItem.NombreRefaccionVinculada || `Refacción #${refId}`,
+                Cantidad: Number(sourceItem.CantidadRefaccion ?? sourceItem.cantidad_refaccion ?? 1) || 1,
+                StockActual: matched?.StockActual ?? sourceItem.StockRefaccionVinculada ?? 0,
+                CodigoUbicacion: matched?.CodigoUbicacion || sourceItem.UbicacionRefaccionVinculada || null,
               },
             ]);
           } else {
             setKitComponentes([]);
           }
-          setKitCargadoId(editItemId);
+          setKitCargadoId(sourceItemId);
         })
         .catch(() => {
-          if (!cancelado) setKitCargadoId(editItemId);
+          if (!cancelado) setKitCargadoId(sourceItemId);
         });
     }
 
     itemsService
-      .getCompatibilidad(editItemId)
+      .getCompatibilidad(sourceItemId)
       .then((rows) => {
         if (cancelado) return;
         const mapeadas = Array.isArray(rows)
@@ -367,7 +419,7 @@ export function useItemForm({
             }))
           : [];
         setCompatibilidades(mapeadas);
-        setCompatCargadoId(editItemId);
+        setCompatCargadoId(sourceItemId);
         if (mapeadas.length > 0 && !masDetallesEditadoPorUsuarioRef.current) {
           setMasDetallesAbierto(true);
         }
@@ -375,16 +427,16 @@ export function useItemForm({
         marcasUnicas.forEach((m) => cargarModelosDeMarca(m));
       })
       .catch(() => {
-        if (!cancelado) setCompatCargadoId(editItemId);
+        if (!cancelado) setCompatCargadoId(sourceItemId);
       });
 
     return () => {
       cancelado = true;
     };
-  }, [editItemId, esEditServicio, initialItem, itemsList, cargarModelosDeMarca]);
+  }, [sourceItemId, esSourceServicio, sourceItem, itemsList, cargarModelosDeMarca]);
 
-  const cargandoKit = Boolean(editItemId && esEditServicio && kitCargadoId !== editItemId);
-  const cargandoCompatibilidad = Boolean(editItemId && compatCargadoId !== editItemId);
+  const cargandoKit = Boolean(sourceItemId && esSourceServicio && kitCargadoId !== sourceItemId);
+  const cargandoCompatibilidad = Boolean(sourceItemId && compatCargadoId !== sourceItemId);
 
   const codigoGuardado =
     (editItemId && codigoGeneradoPorId[editItemId]) ||
@@ -491,6 +543,17 @@ export function useItemForm({
 
   // Verificación de duplicado en vivo (con debounce de 400ms)
   useDuplicadoNombre({ effectiveName, initialItem, setDuplicateWarning, setIsCheckingDuplicate });
+
+  // Producto completo para acciones del aviso "ya existe" (prefiere itemsList si está cargado)
+  const existenteCompleto = useMemo(() => {
+    if (!duplicateWarning) return null;
+    const idDup = Number(duplicateWarning.IdItem ?? duplicateWarning.id_item);
+    if (Number.isInteger(idDup) && idDup > 0 && Array.isArray(itemsList)) {
+      const encontrado = itemsList.find((it) => Number(it.IdItem ?? it.id_item) === idDup);
+      if (encontrado) return encontrado;
+    }
+    return duplicateWarning;
+  }, [duplicateWarning, itemsList]);
 
   const handleToggleMasDetalles = useCallback(() => {
     masDetallesEditadoPorUsuarioRef.current = true;
@@ -924,7 +987,11 @@ export function useItemForm({
     savingMode,
     formError,
     duplicateWarning,
+    existenteCompleto,
     isCheckingDuplicate,
+    plantillaItem,
+    onAbrirExistente,
+    onRecibirExistente,
     bodyRef,
     masDetallesAbierto,
     handleToggleMasDetalles,

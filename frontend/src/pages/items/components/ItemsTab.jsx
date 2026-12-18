@@ -11,6 +11,7 @@ export default function ItemsTab({
   openCountModal,
   openVincularRefaccionModal,
   openEditItemModal,
+  openDuplicarItemModal,
   handleReactivarItem,
   handleDeleteItem,
   handleToggleAlertaStock,
@@ -79,6 +80,7 @@ export default function ItemsTab({
           openCountModal={openCountModal}
           openVincularRefaccionModal={openVincularRefaccionModal}
           openEditItemModal={openEditItemModal}
+          openDuplicarItemModal={openDuplicarItemModal}
           handleReactivarItem={handleReactivarItem}
           handleDeleteItem={handleDeleteItem}
         />
@@ -92,6 +94,7 @@ export default function ItemsTab({
           openCountModal={openCountModal}
           openVincularRefaccionModal={openVincularRefaccionModal}
           openEditItemModal={openEditItemModal}
+          openDuplicarItemModal={openDuplicarItemModal}
           handleReactivarItem={handleReactivarItem}
           handleDeleteItem={handleDeleteItem}
           handleToggleAlertaStock={handleToggleAlertaStock}

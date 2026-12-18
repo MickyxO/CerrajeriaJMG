@@ -5,17 +5,26 @@ export function useItemsAcciones({ confirm, setItems }) {
   // Modal: Edición / Creación de Item (Gestionado por ItemFormModal)
   const [showItemModal, setShowItemModal] = useState(false);
   const [selectedItemForEdit, setSelectedItemForEdit] = useState(null);
+  const [plantillaItem, setPlantillaItem] = useState(null);
 
   // -------------------------------------------------------------
-  // ACCIONES DE ITEM (CREAR / EDITAR)
+  // ACCIONES DE ITEM (CREAR / EDITAR / DUPLICAR)
   // -------------------------------------------------------------
   function openNewItemModal() {
     setSelectedItemForEdit(null);
+    setPlantillaItem(null);
     setShowItemModal(true);
   }
 
   function openEditItemModal(item) {
     setSelectedItemForEdit(item);
+    setPlantillaItem(null);
+    setShowItemModal(true);
+  }
+
+  function openDuplicarItemModal(item) {
+    setSelectedItemForEdit(null);
+    setPlantillaItem(item);
     setShowItemModal(true);
   }
 
@@ -66,8 +75,10 @@ export function useItemsAcciones({ confirm, setItems }) {
     showItemModal,
     setShowItemModal,
     selectedItemForEdit,
+    plantillaItem,
     openNewItemModal,
     openEditItemModal,
+    openDuplicarItemModal,
     handleDeleteItem,
     handleReactivarItem,
     handleToggleAlertaStock,

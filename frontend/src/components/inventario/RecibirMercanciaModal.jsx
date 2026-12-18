@@ -24,6 +24,7 @@ export default function RecibirMercanciaModal({
   onClose,
   articulos = [],
   user,
+  itemInicial = null,
   onEntradaRegistrada,
   onProductoCreado,
 }) {
@@ -66,11 +67,13 @@ export default function RecibirMercanciaModal({
     abrirNuevoProductoModal,
     cerrarNuevoProductoModal,
     handleProductoCreado,
+    handleRecibirExistente,
   } = useRecibirMercancia({
     isOpen,
     onClose,
     articulos,
     user,
+    itemInicial,
     onEntradaRegistrada,
     onProductoCreado,
   });
@@ -520,6 +523,7 @@ export default function RecibirMercanciaModal({
         categorias={categorias}
         onSaveSuccess={handleProductoCreado}
         itemsList={articulos}
+        onRecibirExistente={handleRecibirExistente}
         codigoBarrasInicial={codigoNuevoProducto}
         stockLoRecibe
         zIndexClase="z-[60]"

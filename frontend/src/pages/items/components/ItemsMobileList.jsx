@@ -1,10 +1,10 @@
-import { Wrench } from "lucide-react";
+import { Copy, Wrench } from "lucide-react";
 import { resolveImageUrl } from "../../../utils/image";
 import ImagenMiniatura from "../../../components/common/ImagenMiniatura";
 import { API_URL } from "../../../services/api";
 import { formatMoney } from "../../../utils/formato";
 
-export default function ItemsMobileList({ itemsFiltrados, isLoading, catMap, setZoomSrc, openCountModal, openVincularRefaccionModal, openEditItemModal, handleReactivarItem, handleDeleteItem }) {
+export default function ItemsMobileList({ itemsFiltrados, isLoading, catMap, setZoomSrc, openCountModal, openVincularRefaccionModal, openEditItemModal, openDuplicarItemModal, handleReactivarItem, handleDeleteItem }) {
   return (
     <div className="lg:hidden divide-y divide-slate-100">
     {itemsFiltrados.length === 0 && !isLoading && (
@@ -127,7 +127,7 @@ export default function ItemsMobileList({ itemsFiltrados, isLoading, catMap, set
           </div>
 
           {/* Fila inferior: botones de acción */}
-          <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3">
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
             {/* Contar Stock (Físicos) */}
             {!esServicio && item.Activo && item.AlertaStock && (
               <button
@@ -169,6 +169,18 @@ export default function ItemsMobileList({ itemsFiltrados, isLoading, catMap, set
               </svg>
               <span>Editar</span>
             </button>
+
+            {/* Duplicar (solo activos) */}
+            {item.Activo && (
+              <button
+                type="button"
+                onClick={() => openDuplicarItemModal(item)}
+                className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 active:scale-95 cursor-pointer"
+              >
+                <Copy className="h-3.5 w-3.5 shrink-0" />
+                <span>Duplicar</span>
+              </button>
+            )}
 
             {/* Eliminar / Reactivar */}
             {!item.Activo ? (

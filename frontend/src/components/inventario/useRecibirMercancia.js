@@ -50,6 +50,7 @@ export function useRecibirMercancia({
   onClose,
   articulos = [],
   user,
+  itemInicial = null,
   onEntradaRegistrada,
   onProductoCreado,
 }) {
@@ -103,13 +104,6 @@ export function useRecibirMercancia({
     categoriasCargadasRef.current = false;
     idsProductosCreadosRef.current = new Set();
   }, []);
-
-  // Al abrir el modal: reiniciar estado y enfocar buscador en equipos no táctiles
-  useEffect(() => {
-    if (!isOpen) return;
-    reiniciarEstado();
-    enfocarBuscadorSiNoEsTactil();
-  }, [isOpen, reiniciarEstado, enfocarBuscadorSiNoEsTactil]);
 
   // Bloquear scroll del body mientras la pantalla está abierta y restaurar al cerrar/desmontar
   useEffect(() => {
@@ -171,6 +165,16 @@ export function useRecibirMercancia({
     },
     [activarResaltado]
   );
+
+  // Al abrir el modal: reiniciar estado, precargar itemInicial si viene y enfocar buscador en equipos no táctiles
+  useEffect(() => {
+    if (!isOpen) return;
+    reiniciarEstado();
+    if (itemInicial && !itemInicial.EsServicio && itemInicial.Activo !== false) {
+      agregarProducto(itemInicial);
+    }
+    enfocarBuscadorSiNoEsTactil();
+  }, [isOpen, itemInicial, reiniciarEstado, agregarProducto, enfocarBuscadorSiNoEsTactil]);
 
   const handleCodigoDetectado = useCallback(
     async (codigoRaw) => {
@@ -255,6 +259,17 @@ export function useRecibirMercancia({
     setShowNuevoProductoModal(false);
     enfocarBuscadorSiNoEsTactil();
   }, [enfocarBuscadorSiNoEsTactil]);
+
+  const handleRecibirExistente = useCallback(
+    (item) => {
+      setShowNuevoProductoModal(false);
+      if (item && !item.EsServicio) {
+        agregarProducto(item);
+      }
+      enfocarBuscadorSiNoEsTactil();
+    },
+    [agregarProducto, enfocarBuscadorSiNoEsTactil]
+  );
 
   const handleProductoCreado = useCallback(
     async (id) => {
@@ -596,5 +611,6 @@ export function useRecibirMercancia({
     abrirNuevoProductoModal,
     cerrarNuevoProductoModal,
     handleProductoCreado,
+    handleRecibirExistente,
   };
 }

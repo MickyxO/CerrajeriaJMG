@@ -60,8 +60,10 @@ export default function ItemsPage() {
     showItemModal,
     setShowItemModal,
     selectedItemForEdit,
+    plantillaItem,
     openNewItemModal,
     openEditItemModal,
+    openDuplicarItemModal,
     handleDeleteItem,
     handleReactivarItem,
     handleToggleAlertaStock,
@@ -97,6 +99,18 @@ export default function ItemsPage() {
 
   // Modal: Recepción de mercancía
   const [showRecibirModal, setShowRecibirModal] = useState(false);
+  const [itemInicialRecibir, setItemInicialRecibir] = useState(null);
+
+  const handleRecibirExistenteDesdeForm = (item) => {
+    setShowItemModal(false);
+    setItemInicialRecibir(item);
+    setShowRecibirModal(true);
+  };
+
+  const handleCerrarRecibirModal = () => {
+    setShowRecibirModal(false);
+    setItemInicialRecibir(null);
+  };
 
   const handleEntradaRegistrada = (result) => {
     const lineas = Array.isArray(result?.lineas) ? result.lineas : [];
@@ -150,7 +164,10 @@ export default function ItemsPage() {
         openNewItemModal={openNewItemModal}
         openNewCatModal={openNewCatModal}
         openCodigosModal={() => openCodigosModal(null)}
-        openRecibirModal={() => setShowRecibirModal(true)}
+        openRecibirModal={() => {
+          setItemInicialRecibir(null);
+          setShowRecibirModal(true);
+        }}
       />
 
       {/* 2. KPIS RÁPIDOS */}
@@ -174,6 +191,7 @@ export default function ItemsPage() {
           openCountModal={openCountModal}
           openVincularRefaccionModal={openVincularRefaccionModal}
           openEditItemModal={openEditItemModal}
+          openDuplicarItemModal={openDuplicarItemModal}
           handleReactivarItem={handleReactivarItem}
           handleDeleteItem={handleDeleteItem}
           handleToggleAlertaStock={handleToggleAlertaStock}
@@ -207,11 +225,14 @@ export default function ItemsPage() {
         isOpen={showItemModal}
         onClose={() => setShowItemModal(false)}
         initialItem={selectedItemForEdit}
+        plantillaItem={plantillaItem}
         categorias={categorias}
         onSaveSuccess={loadAll}
         itemsList={items}
         onCodigoGenerado={handleCodigoGeneradoEnForm}
         onImprimirEtiqueta={handleImprimirEtiquetaDesdeForm}
+        onAbrirExistente={openEditItemModal}
+        onRecibirExistente={handleRecibirExistenteDesdeForm}
       />
 
       {/* MODAL: CÓDIGOS DE BARRAS Y ETIQUETAS */}
@@ -229,9 +250,10 @@ export default function ItemsPage() {
       {/* MODAL: RECEPCIÓN DE MERCANCÍA */}
       <RecibirMercanciaModal
         isOpen={showRecibirModal}
-        onClose={() => setShowRecibirModal(false)}
+        onClose={handleCerrarRecibirModal}
         articulos={items}
         user={user}
+        itemInicial={itemInicialRecibir}
         onEntradaRegistrada={handleEntradaRegistrada}
         onProductoCreado={loadAll}
       />
