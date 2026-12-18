@@ -43,6 +43,7 @@ export default function SeccionAutomotriz({ form }) {
             value={autoSubtipo}
             onChange={(e) => setAutoSubtipo(e.target.value)}
             options={SUBTIPOS_AUTOMOTRICES}
+            placeholder="Elige el subtipo"
           />
         </div>
 
@@ -77,6 +78,8 @@ export default function SeccionAutomotriz({ form }) {
             value={autoBotones}
             onChange={(e) => setAutoBotones(e.target.value)}
             options={CONFIGURACIONES_BOTONES}
+            placeholder="Elige los botones (opcional)"
+            clearable
           />
         </div>
 

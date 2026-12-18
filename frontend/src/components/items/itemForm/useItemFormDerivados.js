@@ -111,11 +111,13 @@ export function useItemFormDerivados({
 
     // AUTOMOTRIZ: [Subtipo] [Marca] [Modelo] [Botones] [Forja]
     const parts = [];
-    if (autoSubtipo) parts.push(autoSubtipo.trim());
-    if (autoMarca) parts.push(autoMarca.trim());
-    if (autoModelo) parts.push(autoModelo.trim());
-    if (autoBotones && autoBotones !== "Sin Botones") parts.push(autoBotones.trim());
-    if (autoForja) parts.push(`(${autoForja.trim().toUpperCase()})`);
+    if (autoSubtipo && autoSubtipo.trim()) parts.push(autoSubtipo.trim());
+    if (autoMarca && autoMarca.trim()) parts.push(autoMarca.trim());
+    if (autoModelo && autoModelo.trim()) parts.push(autoModelo.trim());
+    if (autoBotones && autoBotones.trim() && autoBotones !== "Sin Botones") {
+      parts.push(autoBotones.trim());
+    }
+    if (autoForja && autoForja.trim()) parts.push(`(${autoForja.trim().toUpperCase()})`);
 
     return parts.join(" ").replace(/\s+/g, " ").trim();
   }, [

@@ -1,9 +1,11 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { itemsService } from "../../../services/items.service";
 import { useItemFormDerivados } from "./useItemFormDerivados";
 import { useDuplicadoNombre } from "./useDuplicadoNombre";
 import { useCatalogoVehiculos } from "../../../hooks/useCatalogoVehiculos";
 import { ANIO_MINIMO_VEHICULO, obtenerAnioMaximoVehiculo } from "../../../utils/compatibilidad";
+
+const LS_IMPRIMIR_ETIQUETA_KEY = "jmg.imprimirEtiquetaAlGuardar";
 
 export function useItemForm({
   isOpen,
@@ -29,10 +31,10 @@ export function useItemForm({
   const [manualName, setManualName] = useState("");
 
   // Atributos Automotrices para generador canónico
-  const [autoSubtipo, setAutoSubtipo] = useState("Carcasa Abatible");
+  const [autoSubtipo, setAutoSubtipo] = useState("");
   const [autoMarca, setAutoMarca] = useState("");
   const [autoModelo, setAutoModelo] = useState("");
-  const [autoBotones, setAutoBotones] = useState("3 Botones");
+  const [autoBotones, setAutoBotones] = useState("");
   const [autoForja, setAutoForja] = useState("");
   const [autoChip, setAutoChip] = useState("");
   const [autoFrecuencia, setAutoFrecuencia] = useState("");
@@ -72,10 +74,31 @@ export function useItemForm({
 
   // Estados de control
   const [isSaving, setIsSaving] = useState(false);
+  const [savingMode, setSavingMode] = useState(null);
   const [formError, setFormError] = useState(null);
   const [codigoGeneradoPorId, setCodigoGeneradoPorId] = useState({});
   const [isGeneratingBarcode, setIsGeneratingBarcode] = useState(false);
   const [barcodeError, setBarcodeError] = useState(null);
+
+  // Bloque plegable "Más detalles (opcional)"
+  const [masDetallesAbierto, setMasDetallesAbierto] = useState(false);
+  const masDetallesEditadoPorUsuarioRef = useRef(false);
+
+  // Flujo "Guardar y registrar otro"
+  const bodyRef = useRef(null);
+  const [registradosEnSesion, setRegistradosEnSesion] = useState(0);
+  const [avisoGuardadoOtro, setAvisoGuardadoOtro] = useState(null);
+  const avisoTimerRef = useRef(null);
+  const avisoSnapshotRef = useRef(null);
+
+  // Preferencia "Imprimir etiqueta al guardar"
+  const [imprimirEtiquetaAlGuardar, setImprimirEtiquetaAlGuardar] = useState(() => {
+    try {
+      return localStorage.getItem(LS_IMPRIMIR_ETIQUETA_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
 
   // Detección de duplicado en vivo
   const [duplicateWarning, setDuplicateWarning] = useState(null);
@@ -111,11 +134,32 @@ export function useItemForm({
     refaccionSeleccionadaId: "",
   });
 
-  // Inicializar o resetear formulario al abrir modal
+  // Referencia a categorías actuales para inicializar sin reiniciar al recargar catálogo
+  const categoriasRef = useRef(categorias);
   useEffect(() => {
-    if (!isOpen) return;
+    categoriasRef.current = categorias;
+  }, [categorias]);
+
+  // Inicializar o resetear formulario al abrir modal o cambiar de ítem/código inicial
+  useEffect(() => {
+    if (!isOpen) {
+      if (avisoTimerRef.current) {
+        clearTimeout(avisoTimerRef.current);
+        avisoTimerRef.current = null;
+      }
+      return;
+    }
     createdItemIdRef.current = null;
     setCreatedItemId(null);
+    masDetallesEditadoPorUsuarioRef.current = false;
+    setRegistradosEnSesion(0);
+    setAvisoGuardadoOtro(null);
+    avisoSnapshotRef.current = null;
+    setSavingMode(null);
+    if (avisoTimerRef.current) {
+      clearTimeout(avisoTimerRef.current);
+      avisoTimerRef.current = null;
+    }
 
     if (initialItem) {
       // Modo Edición
@@ -150,6 +194,10 @@ export function useItemForm({
       setStockMinimo(initialItem.StockMinimo != null ? String(initialItem.StockMinimo) : "2");
       setCurrentImageUrl(initialItem.ImagenUrl || null);
 
+      const tieneFotoODesc =
+        Boolean(initialItem.ImagenUrl) || Boolean((initialItem.Descripcion || "").trim());
+      setMasDetallesAbierto(tieneFotoODesc);
+
       setKitComponentes([]);
       setKitCargadoId(null);
       setCompatibilidades([]);
@@ -159,10 +207,10 @@ export function useItemForm({
       setActiveTab("AUTOMOTRIZ");
       setIsManualNameEdit(false);
       setManualName("");
-      setAutoSubtipo("Carcasa Abatible");
+      setAutoSubtipo("");
       setAutoMarca("");
       setAutoModelo("");
-      setAutoBotones("3 Botones");
+      setAutoBotones("");
       setAutoForja("");
       setAutoChip("");
       setAutoFrecuencia("");
@@ -183,15 +231,19 @@ export function useItemForm({
       setStockActual("0");
       setStockMinimo("2");
       setCurrentImageUrl(null);
+      setMasDetallesAbierto(false);
 
-      // Auto-seleccionar primera categoría automotriz si existe
-      const primeraAuto = categorias.find((c) =>
+      // Auto-seleccionar primera categoría automotriz si ya está disponible
+      const cats = categoriasRef.current;
+      const primeraAuto = cats.find((c) =>
         (c.Clasificacion || c.clasificacion || "").toLowerCase().includes("automotriz")
       );
       if (primeraAuto) {
         setIdCategoria(String(primeraAuto.IdCategoria ?? primeraAuto.id_categoria));
-      } else if (categorias.length > 0) {
-        setIdCategoria(String(categorias[0].IdCategoria ?? categorias[0].id_categoria));
+      } else if (cats.length > 0) {
+        setIdCategoria(String(cats[0].IdCategoria ?? cats[0].id_categoria));
+      } else {
+        setIdCategoria("");
       }
     }
 
@@ -200,7 +252,29 @@ export function useItemForm({
     setEliminarFoto(false);
     setFormError(null);
     setDuplicateWarning(null);
-  }, [isOpen, initialItem, categorias, codigoBarrasInicial]);
+  }, [isOpen, initialItem, codigoBarrasInicial]);
+
+  // Si al abrir en creación aún no habían llegado las categorías, preseleccionar al llegar solo si sigue vacío
+  useEffect(() => {
+    if (!isOpen || initialItem || idCategoria || categorias.length === 0) return;
+    const primeraAuto = categorias.find((c) =>
+      (c.Clasificacion || c.clasificacion || "").toLowerCase().includes("automotriz")
+    );
+    if (primeraAuto) {
+      setIdCategoria(String(primeraAuto.IdCategoria ?? primeraAuto.id_categoria));
+    } else {
+      setIdCategoria(String(categorias[0].IdCategoria ?? categorias[0].id_categoria));
+    }
+  }, [isOpen, initialItem, categorias, idCategoria]);
+
+  useEffect(() => {
+    return () => {
+      if (avisoTimerRef.current) {
+        clearTimeout(avisoTimerRef.current);
+        avisoTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Al cambiar de pestaña en modo creación, preseleccionar categoría afín
   const handleTabChange = useCallback(
@@ -294,6 +368,9 @@ export function useItemForm({
           : [];
         setCompatibilidades(mapeadas);
         setCompatCargadoId(editItemId);
+        if (mapeadas.length > 0 && !masDetallesEditadoPorUsuarioRef.current) {
+          setMasDetallesAbierto(true);
+        }
         const marcasUnicas = [...new Set(mapeadas.map((m) => m.marca).filter(Boolean))];
         marcasUnicas.forEach((m) => cargarModelosDeMarca(m));
       })
@@ -415,10 +492,149 @@ export function useItemForm({
   // Verificación de duplicado en vivo (con debounce de 400ms)
   useDuplicadoNombre({ effectiveName, initialItem, setDuplicateWarning, setIsCheckingDuplicate });
 
-  // Manejador de Guardado
-  async function handleSubmit(e) {
-    e.preventDefault();
+  const handleToggleMasDetalles = useCallback(() => {
+    masDetallesEditadoPorUsuarioRef.current = true;
+    setMasDetallesAbierto((prev) => !prev);
+  }, []);
+
+  const resumenMasDetalles = useMemo(() => {
+    const partes = [];
+    if (activeTab !== "SERVICIO" && compatibilidades.length > 0) {
+      partes.push(
+        `${compatibilidades.length} ${compatibilidades.length === 1 ? "vehículo" : "vehículos"}`
+      );
+    }
+    const tieneFoto =
+      Boolean(uploadFile) ||
+      Boolean(remoteImageUrl.trim()) ||
+      Boolean(currentImageUrl && !eliminarFoto);
+    if (tieneFoto) {
+      partes.push("foto");
+    }
+    if (descripcion.trim()) {
+      partes.push("descripción");
+    }
+    return partes.length > 0 ? partes.join(" · ") : "Vacío";
+  }, [
+    activeTab,
+    compatibilidades.length,
+    uploadFile,
+    remoteImageUrl,
+    currentImageUrl,
+    eliminarFoto,
+    descripcion,
+  ]);
+
+  const limpiarAvisoGuardadoOtro = useCallback(() => {
+    if (avisoTimerRef.current) {
+      clearTimeout(avisoTimerRef.current);
+      avisoTimerRef.current = null;
+    }
+    setAvisoGuardadoOtro(null);
+  }, []);
+
+  // Ocultar el aviso verde en cuanto el usuario edite cualquier campo
+  useEffect(() => {
+    if (!avisoGuardadoOtro) {
+      avisoSnapshotRef.current = null;
+      return;
+    }
+    const firmaActual = JSON.stringify([
+      activeTab,
+      isManualNameEdit,
+      manualName,
+      autoSubtipo,
+      autoMarca,
+      autoModelo,
+      autoBotones,
+      autoForja,
+      autoChip,
+      autoFrecuencia,
+      resTipo,
+      resForja,
+      servicioNombre,
+      kitComponentes,
+      compatibilidades,
+      idCategoria,
+      precioVenta,
+      costoReferencia,
+      codigoUbicacion,
+      codigoBarras,
+      descripcion,
+      activo,
+      alertaStock,
+      stockActual,
+      stockMinimo,
+      Boolean(uploadFile),
+      remoteImageUrl,
+      eliminarFoto,
+    ]);
+    if (avisoSnapshotRef.current === null) {
+      avisoSnapshotRef.current = firmaActual;
+      return;
+    }
+    if (avisoSnapshotRef.current !== firmaActual) {
+      limpiarAvisoGuardadoOtro();
+    }
+  }, [
+    avisoGuardadoOtro,
+    limpiarAvisoGuardadoOtro,
+    activeTab,
+    isManualNameEdit,
+    manualName,
+    autoSubtipo,
+    autoMarca,
+    autoModelo,
+    autoBotones,
+    autoForja,
+    autoChip,
+    autoFrecuencia,
+    resTipo,
+    resForja,
+    servicioNombre,
+    kitComponentes,
+    compatibilidades,
+    idCategoria,
+    precioVenta,
+    costoReferencia,
+    codigoUbicacion,
+    codigoBarras,
+    descripcion,
+    activo,
+    alertaStock,
+    stockActual,
+    stockMinimo,
+    uploadFile,
+    remoteImageUrl,
+    eliminarFoto,
+  ]);
+
+  const handleToggleImprimirEtiqueta = useCallback((checked) => {
+    const val = Boolean(checked);
+    setImprimirEtiquetaAlGuardar(val);
+    try {
+      localStorage.setItem(LS_IMPRIMIR_ETIQUETA_KEY, val ? "true" : "false");
+    } catch {
+      // Ignorar si localStorage no está disponible
+    }
+  }, []);
+
+  const mostrarGuardarYOtro = Boolean(!initialItem && !stockLoRecibe);
+  const mostrarImprimirAlGuardar = Boolean(
+    !initialItem && activeTab !== "SERVICIO" && typeof onImprimirEtiqueta === "function"
+  );
+
+  // Manejador de Guardado ("cerrar" por defecto, "otro" para guardar y registrar siguiente)
+  async function handleSubmit(e, modo = "cerrar") {
+    if (e && typeof e.preventDefault === "function") {
+      e.preventDefault();
+    }
     setFormError(null);
+
+    if (activeTab === "AUTOMOTRIZ" && !isManualNameEdit && !String(autoSubtipo || "").trim()) {
+      setFormError("Elige el subtipo (carcasa, control, llave…).");
+      return;
+    }
 
     const nombreFinal = effectiveName;
     if (!nombreFinal) {
@@ -427,6 +643,10 @@ export function useItemForm({
     }
     if (!idCategoria) {
       setFormError("Por favor selecciona una categoría.");
+      return;
+    }
+    if (String(precioVenta).trim() === "") {
+      setFormError("El precio de venta es obligatorio.");
       return;
     }
     const precio = Number(precioVenta);
@@ -444,20 +664,24 @@ export function useItemForm({
         const f = compatibilidades[i];
         const marcaLimpia = String(f.marca || "").trim();
         if (!marcaLimpia) {
+          setMasDetallesAbierto(true);
           setFormError(`La fila #${i + 1} de compatibilidad requiere una marca vehicular.`);
           return;
         }
         const desde = String(f.anioDesde || "").trim() ? Number(f.anioDesde) : null;
         const hasta = String(f.anioHasta || "").trim() ? Number(f.anioHasta) : null;
         if (desde !== null && (!Number.isInteger(desde) || desde < ANIO_MINIMO_VEHICULO || desde > anioMax)) {
+          setMasDetallesAbierto(true);
           setFormError(`El año desde en la fila #${i + 1} debe estar entre ${ANIO_MINIMO_VEHICULO} y ${anioMax}.`);
           return;
         }
         if (hasta !== null && (!Number.isInteger(hasta) || hasta < ANIO_MINIMO_VEHICULO || hasta > anioMax)) {
+          setMasDetallesAbierto(true);
           setFormError(`El año hasta en la fila #${i + 1} debe estar entre ${ANIO_MINIMO_VEHICULO} y ${anioMax}.`);
           return;
         }
         if (desde !== null && hasta !== null && desde > hasta) {
+          setMasDetallesAbierto(true);
           setFormError(`En la fila #${i + 1} de compatibilidad, el año desde (${desde}) no puede ser mayor al año hasta (${hasta}).`);
           return;
         }
@@ -471,6 +695,7 @@ export function useItemForm({
     }
 
     setIsSaving(true);
+    setSavingMode(modo);
     try {
       // Armar compatibilidad de marca para automotriz (mantiene compatibilidad con columna legada)
       let marcaComp = null;
@@ -574,13 +799,57 @@ export function useItemForm({
       }
 
       if (onSaveSuccess) await onSaveSuccess(targetId);
+
+      if (modo === "otro") {
+        // Preparar formulario para la siguiente variante conservando atributos base
+        createdItemIdRef.current = null;
+        setCreatedItemId(null);
+        setCodigoBarras("");
+        setCodigoUbicacion("");
+        setStockActual("0");
+        setUploadFile(null);
+        setRemoteImageUrl("");
+        setCurrentImageUrl(null);
+        setEliminarFoto(false);
+        setDescripcion("");
+        setKitComponentes([]);
+        setIsManualNameEdit(false);
+        setManualName("");
+        setFormError(null);
+        setDuplicateWarning(null);
+        setBarcodeError(null);
+        setCodigoGeneradoPorId({});
+        setRegistradosEnSesion((n) => n + 1);
+
+        avisoSnapshotRef.current = null;
+        setAvisoGuardadoOtro(
+          `Guardado: ${nombreFinal}. Cambia lo que sea distinto y guarda el siguiente.`
+        );
+        if (avisoTimerRef.current) {
+          clearTimeout(avisoTimerRef.current);
+        }
+        avisoTimerRef.current = setTimeout(() => {
+          setAvisoGuardadoOtro(null);
+          avisoTimerRef.current = null;
+        }, 6000);
+
+        if (bodyRef.current) {
+          bodyRef.current.scrollTop = 0;
+        }
+        return;
+      }
+
       setCodigoGeneradoPorId({});
       setBarcodeError(null);
       onClose();
+      if (mostrarImprimirAlGuardar && imprimirEtiquetaAlGuardar && targetId) {
+        onImprimirEtiqueta(Number(targetId));
+      }
     } catch (err) {
       setFormError(err?.message || "Ocurrió un error al guardar el elemento.");
     } finally {
       setIsSaving(false);
+      setSavingMode(null);
     }
   }
 
@@ -652,9 +921,20 @@ export function useItemForm({
     eliminarFoto,
     setEliminarFoto,
     isSaving,
+    savingMode,
     formError,
     duplicateWarning,
     isCheckingDuplicate,
+    bodyRef,
+    masDetallesAbierto,
+    handleToggleMasDetalles,
+    resumenMasDetalles,
+    avisoGuardadoOtro,
+    registradosEnSesion,
+    mostrarGuardarYOtro,
+    mostrarImprimirAlGuardar,
+    imprimirEtiquetaAlGuardar,
+    handleToggleImprimirEtiqueta,
     ubicacionesExistentes,
     marcasDisponibles,
     modelosSugeridos,

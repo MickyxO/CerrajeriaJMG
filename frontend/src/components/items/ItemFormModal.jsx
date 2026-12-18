@@ -1,3 +1,4 @@
+import { CheckCircle2 } from "lucide-react";
 import { useItemForm } from "./itemForm/useItemForm";
 import ItemFormHeader from "./itemForm/ItemFormHeader";
 import ItemFormTabs from "./itemForm/ItemFormTabs";
@@ -6,9 +7,8 @@ import SeccionResidencial from "./itemForm/SeccionResidencial";
 import SeccionServicio from "./itemForm/SeccionServicio";
 import NombreCanonicoCard from "./itemForm/NombreCanonicoCard";
 import CategoriaPreciosSection from "./itemForm/CategoriaPreciosSection";
-import CompatibilidadSection from "./itemForm/CompatibilidadSection";
 import StockSection from "./itemForm/StockSection";
-import FotoSection from "./itemForm/FotoSection";
+import MasDetallesSection from "./itemForm/MasDetallesSection";
 import ItemFormFooter from "./itemForm/ItemFormFooter";
 
 export default function ItemFormModal({
@@ -36,7 +36,21 @@ export default function ItemFormModal({
     codigoBarrasInicial,
     stockLoRecibe,
   });
-  const { activeTab, handleTabChange, handleSubmit, isSaving, formError } = form;
+  const {
+    activeTab,
+    handleTabChange,
+    handleSubmit,
+    isSaving,
+    savingMode,
+    formError,
+    bodyRef,
+    avisoGuardadoOtro,
+    registradosEnSesion,
+    mostrarGuardarYOtro,
+    mostrarImprimirAlGuardar,
+    imprimirEtiquetaAlGuardar,
+    handleToggleImprimirEtiqueta,
+  } = form;
 
   if (!isOpen) return null;
 
@@ -49,9 +63,23 @@ export default function ItemFormModal({
         {/* Pestañas de Familia de Producto Pinned */}
         <ItemFormTabs activeTab={activeTab} handleTabChange={handleTabChange} />
 
-        <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+        <form onSubmit={(e) => handleSubmit(e, "cerrar")} className="flex-1 flex flex-col min-h-0 overflow-hidden">
           {/* Cuerpo scrolleable del formulario */}
-          <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 flex flex-col gap-4 text-xs">
+          <div
+            ref={bodyRef}
+            className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 flex flex-col gap-4 text-xs"
+          >
+            {/* Aviso de guardado exitoso en modo "Guardar y registrar otro" */}
+            {avisoGuardadoOtro && (
+              <div
+                role="status"
+                className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-bold text-emerald-800 animate-in fade-in duration-150"
+              >
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                <span>{avisoGuardadoOtro}</span>
+              </div>
+            )}
+
             {/* 1. SECCIÓN GUIADA SEGÚN LA PESTAÑA SELECCIONADA */}
             {activeTab === "AUTOMOTRIZ" && <SeccionAutomotriz form={form} />}
             {activeTab === "RESIDENCIAL" && <SeccionResidencial form={form} />}
@@ -63,25 +91,11 @@ export default function ItemFormModal({
             {/* 3. CATEGORÍA, PRECIOS Y COORDENADA DE GAVETA */}
             <CategoriaPreciosSection form={form} />
 
-            {/* 4. COMPATIBILIDAD VEHICULAR (PRODUCTOS FÍSICOS) */}
-            {activeTab !== "SERVICIO" && (
-              <CompatibilidadSection
-                compatibilidades={form.compatibilidades}
-                cargandoCompatibilidad={form.cargandoCompatibilidad}
-                marcasVehiculo={form.marcasVehiculo}
-                cargarModelosDeMarca={form.cargarModelosDeMarca}
-                obtenerModelosSugeridos={form.obtenerModelosSugeridos}
-                onAgregarFila={form.handleAgregarFilaCompatibilidad}
-                onActualizarFila={form.handleActualizarFilaCompatibilidad}
-                onQuitarFila={form.handleQuitarFilaCompatibilidad}
-              />
-            )}
-
-            {/* 5. CONTROL DE STOCK (SOLO PARA FÍSICOS) */}
+            {/* 4. CONTROL DE STOCK (SOLO PARA FÍSICOS) */}
             {activeTab !== "SERVICIO" && <StockSection form={form} />}
 
-            {/* 5. FOTOGRAFÍA */}
-            <FotoSection form={form} />
+            {/* 5. MÁS DETALLES (OPCIONAL): COMPATIBILIDAD, FOTO Y DESCRIPCIÓN */}
+            <MasDetallesSection form={form} />
 
             {/* Errores */}
             {formError && (
@@ -92,7 +106,18 @@ export default function ItemFormModal({
           </div>
 
           {/* Botones de acción Pinned en el pie */}
-          <ItemFormFooter initialItem={initialItem} onClose={onClose} isSaving={isSaving} />
+          <ItemFormFooter
+            initialItem={initialItem}
+            onClose={onClose}
+            isSaving={isSaving}
+            savingMode={savingMode}
+            mostrarGuardarYOtro={mostrarGuardarYOtro}
+            onGuardarYOtro={(e) => handleSubmit(e, "otro")}
+            registradosEnSesion={registradosEnSesion}
+            mostrarImprimirAlGuardar={mostrarImprimirAlGuardar}
+            imprimirEtiquetaAlGuardar={imprimirEtiquetaAlGuardar}
+            onToggleImprimirEtiqueta={handleToggleImprimirEtiqueta}
+          />
         </form>
       </div>
     </div>
