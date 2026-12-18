@@ -1,6 +1,11 @@
-import { useState, useRef, useEffect, useMemo } from "react";
-import { round2 } from "../../../utils/formato";
+import { useState, useRef, useEffect, useMemo, useCallback } from "react";
+import { round2, formatMoney } from "../../../utils/formato";
 import { generarClaveIdempotencia } from "../utils/formato";
+import {
+  calcularSubtotalConDescuento,
+  formatearMotivoAjuste,
+  calcularFaltanteEfectivo,
+} from "../utils/descuento";
 import { ventasService } from "../../../services/ventas.service";
 
 export function usePosCobro({ lines, setPrice, totals, user, setCatalogo, reloadCatalog, clear }) {
@@ -8,10 +13,8 @@ export function usePosCobro({ lines, setPrice, totals, user, setCatalogo, reload
   const [editingPriceKey, setEditingPriceKey] = useState(null);
   const [editingPriceVal, setEditingPriceVal] = useState("");
 
-  // Subtotal editable manualmente
-  const [subtotalEditado, setSubtotalEditado] = useState(null);
-  // Motivo opcional del ajuste (diferencia entre el subtotal editado y la suma de líneas)
-  const [motivoAjuste, setMotivoAjuste] = useState("");
+  // Descuento o precio final aplicado al ticket: null | { modo: "pct" | "monto" | "final", valor: number, motivo: string }
+  const [descuento, setDescuento] = useState(null);
   // Clave de idempotencia del intento de cobro en curso: se reutiliza en reintentos del mismo carrito.
   const intentoCobroRef = useRef({ firma: null, clave: null });
 
@@ -25,13 +28,28 @@ export function usePosCobro({ lines, setPrice, totals, user, setCatalogo, reload
   const [isCharging, setIsCharging] = useState(false);
   const [chargeError, setChargeError] = useState("");
 
-  // Si se vacía el carrito, restablecer el subtotal editado
+  // Si se vacía el carrito, limpiar el descuento aplicado
   useEffect(() => {
     if (lines.length === 0) {
-      setSubtotalEditado(null);
-      setMotivoAjuste("");
+      setDescuento(null);
     }
   }, [lines.length]);
+
+  const aplicarDescuento = useCallback((nuevoDescuento) => {
+    if (!nuevoDescuento) {
+      setDescuento(null);
+      return;
+    }
+    setDescuento({
+      modo: nuevoDescuento.modo,
+      valor: round2(Number(nuevoDescuento.valor)),
+      motivo: String(nuevoDescuento.motivo || "").trim().slice(0, 80),
+    });
+  }, []);
+
+  const quitarDescuento = useCallback(() => {
+    setDescuento(null);
+  }, []);
 
   // Modal de Venta Exitosa
   const [successModal, setSuccessModal] = useState(null);
@@ -60,16 +78,15 @@ export function usePosCobro({ lines, setPrice, totals, user, setCatalogo, reload
   // Subtotal base calculado desde las líneas del carrito
   const subtotalCalculado = totals.total;
 
-  // Subtotal efectivo (editado manualmente o calculado de productos)
+  // Subtotal efectivo tras aplicar el descuento (si existe)
   const subtotalEfectivo = useMemo(() => {
-    if (subtotalEditado !== null && subtotalEditado !== "") {
-      const parsed = Number(subtotalEditado);
-      if (Number.isFinite(parsed) && parsed >= 0) {
-        return round2(parsed);
-      }
-    }
-    return subtotalCalculado;
-  }, [subtotalEditado, subtotalCalculado]);
+    return calcularSubtotalConDescuento(subtotalCalculado, descuento);
+  }, [subtotalCalculado, descuento]);
+
+  // Monto descontado (positivo si rebaja, negativo si precio final supera la suma)
+  const montoDescuento = useMemo(() => {
+    return round2(subtotalCalculado - subtotalEfectivo);
+  }, [subtotalCalculado, subtotalEfectivo]);
 
   // IVA calculado: si requiereFactura está activo, 16% sobre el subtotal efectivo
   const montoIva = useMemo(() => {
@@ -93,9 +110,16 @@ export function usePosCobro({ lines, setPrice, totals, user, setCatalogo, reload
   // Cálculo del cambio
   const cambio = useMemo(() => {
     if (metodoPago !== "Efectivo") return 0;
-    const recibido = Number(montoRecibido);
+    const texto = String(montoRecibido ?? "").trim();
+    if (texto === "") return 0;
+    const recibido = Number(texto);
     if (!Number.isFinite(recibido) || recibido < totalPagar) return 0;
     return round2(recibido - totalPagar);
+  }, [metodoPago, montoRecibido, totalPagar]);
+
+  // Faltante de efectivo cuando el monto recibido es menor al total a pagar
+  const faltante = useMemo(() => {
+    return calcularFaltanteEfectivo(metodoPago, montoRecibido, totalPagar);
   }, [metodoPago, montoRecibido, totalPagar]);
 
   // Ejecutar Cobro
@@ -125,17 +149,24 @@ export function usePosCobro({ lines, setPrice, totals, user, setCatalogo, reload
       setEditingPriceVal("");
     }
 
-    if (totalPagar <= 0) {
+    const sumaLineas = round2(effectiveLines.reduce((acc, l) => acc + round2(l.cantidad * l.precio), 0));
+    const finalSubtotal = calcularSubtotalConDescuento(sumaLineas, descuento);
+    const finalIva = requiereFactura ? round2(finalSubtotal * 0.16) : 0;
+    const totalVenta = round2(finalSubtotal + finalIva);
+
+    if (totalVenta <= 0) {
       setChargeError("El total de la venta debe ser mayor a $0.");
       return;
     }
 
-    const finalSubtotal = subtotalEfectivo;
-    const finalIva = montoIva;
-    const totalVenta = totalPagar;
-    const sumaLineas = round2(effectiveLines.reduce((acc, l) => acc + round2(l.cantidad * l.precio), 0));
+    const faltanteActual = calcularFaltanteEfectivo(metodoPago, montoRecibido, totalVenta);
+    if (faltanteActual > 0) {
+      setChargeError(`El efectivo recibido no alcanza: faltan ${formatMoney(faltanteActual)}.`);
+      return;
+    }
+
     const finalAjuste = round2(finalSubtotal - sumaLineas);
-    const finalMotivoAjuste = finalAjuste !== 0 ? motivoAjuste.trim() : "";
+    const finalMotivoAjuste = formatearMotivoAjuste(descuento, finalAjuste);
 
     setIsCharging(true);
     try {
@@ -221,15 +252,11 @@ export function usePosCobro({ lines, setPrice, totals, user, setCatalogo, reload
       // Refrescar silenciosamente el catálogo desde la base de datos en segundo plano
       reloadCatalog(false).catch(() => {});
 
-      clear();
-      setNombreCliente("");
-      setNotas("");
-      setRequiereFactura(false);
-      setMontoRecibido("");
-
+      const textoRecibido = String(montoRecibido ?? "").trim();
+      const recibidoNum = textoRecibido !== "" ? Number(textoRecibido) : NaN;
       const calcCambio =
-        metodoPago === "Efectivo" && Number(montoRecibido) >= totalVenta
-          ? round2(Number(montoRecibido) - totalVenta)
+        metodoPago === "Efectivo" && Number.isFinite(recibidoNum) && recibidoNum >= totalVenta
+          ? round2(recibidoNum - totalVenta)
           : 0;
 
       const snapshotLines = effectiveLines.map((l) => ({
@@ -243,11 +270,10 @@ export function usePosCobro({ lines, setPrice, totals, user, setCatalogo, reload
 
       const snapshotCliente = nombreCliente.trim() || "Mostrador";
       const snapshotNotas = notas.trim();
-      const snapshotMontoRecibido = Number(montoRecibido) || totalVenta;
+      const snapshotMontoRecibido = Number.isFinite(recibidoNum) && recibidoNum > 0 ? recibidoNum : totalVenta;
 
       clear();
-      setSubtotalEditado(null);
-      setMotivoAjuste("");
+      setDescuento(null);
       setNombreCliente("");
       setNotas("");
       setRequiereFactura(false);
@@ -284,5 +310,43 @@ export function usePosCobro({ lines, setPrice, totals, user, setCatalogo, reload
     }
   };
 
-  return { editingPriceKey, setEditingPriceKey, editingPriceVal, setEditingPriceVal, subtotalEditado, setSubtotalEditado, motivoAjuste, setMotivoAjuste, intentoCobroRef, metodoPago, setMetodoPago, montoRecibido, setMontoRecibido, nombreCliente, setNombreCliente, notas, setNotas, requiereFactura, setRequiereFactura, showExtraDetails, setShowExtraDetails, isCharging, setIsCharging, chargeError, setChargeError, successModal, setSuccessModal, handleInlinePriceChange, handleSaveInlinePrice, subtotalCalculado, subtotalEfectivo, montoIva, totalPagar, suggestedBills, cambio, handleCobrar };
+  return {
+    editingPriceKey,
+    setEditingPriceKey,
+    editingPriceVal,
+    setEditingPriceVal,
+    descuento,
+    aplicarDescuento,
+    quitarDescuento,
+    montoDescuento,
+    intentoCobroRef,
+    metodoPago,
+    setMetodoPago,
+    montoRecibido,
+    setMontoRecibido,
+    nombreCliente,
+    setNombreCliente,
+    notas,
+    setNotas,
+    requiereFactura,
+    setRequiereFactura,
+    showExtraDetails,
+    setShowExtraDetails,
+    isCharging,
+    setIsCharging,
+    chargeError,
+    setChargeError,
+    successModal,
+    setSuccessModal,
+    handleInlinePriceChange,
+    handleSaveInlinePrice,
+    subtotalCalculado,
+    subtotalEfectivo,
+    montoIva,
+    totalPagar,
+    suggestedBills,
+    cambio,
+    faltante,
+    handleCobrar,
+  };
 }

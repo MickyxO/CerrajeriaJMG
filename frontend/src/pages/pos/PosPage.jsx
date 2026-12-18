@@ -112,10 +112,10 @@ export default function PosPage() {
     setEditingPriceKey,
     editingPriceVal,
     setEditingPriceVal,
-    subtotalEditado,
-    setSubtotalEditado,
-    motivoAjuste,
-    setMotivoAjuste,
+    descuento,
+    aplicarDescuento,
+    quitarDescuento,
+    montoDescuento,
     metodoPago,
     setMetodoPago,
     montoRecibido,
@@ -136,11 +136,11 @@ export default function PosPage() {
     handleInlinePriceChange,
     handleSaveInlinePrice,
     subtotalCalculado,
-    subtotalEfectivo,
     montoIva,
     totalPagar,
     suggestedBills,
     cambio,
+    faltante,
     handleCobrar,
   } = usePosCobro({ lines, setPrice, totals, user, setCatalogo, reloadCatalog, clear: handleClearTicket });
   const { handleAddQuickService, handleAddItemWithLinkedPart } = useAgregarAlTicket({ catalogo, setChargeError, addItem, setEditingPriceKey, setEditingPriceVal, setAddedFeedback });
@@ -436,13 +436,11 @@ export default function PosPage() {
           inc={inc}
           remove={remove}
           setQty={setQty}
-          subtotalEditado={subtotalEditado}
-          setSubtotalEditado={setSubtotalEditado}
-          totals={totals}
-          subtotalEfectivo={subtotalEfectivo}
           subtotalCalculado={subtotalCalculado}
-          motivoAjuste={motivoAjuste}
-          setMotivoAjuste={setMotivoAjuste}
+          descuento={descuento}
+          montoDescuento={montoDescuento}
+          aplicarDescuento={aplicarDescuento}
+          quitarDescuento={quitarDescuento}
           requiereFactura={requiereFactura}
           montoIva={montoIva}
           totalPagar={totalPagar}
@@ -450,6 +448,7 @@ export default function PosPage() {
           setMetodoPago={setMetodoPago}
           metodoPago={metodoPago}
           cambio={cambio}
+          faltante={faltante}
           setMontoRecibido={setMontoRecibido}
           suggestedBills={suggestedBills}
           montoRecibido={montoRecibido}

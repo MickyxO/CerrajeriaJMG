@@ -23,13 +23,11 @@ export default function TicketPanel({
   inc,
   remove,
   setQty,
-  subtotalEditado,
-  setSubtotalEditado,
-  totals,
-  subtotalEfectivo,
   subtotalCalculado,
-  motivoAjuste,
-  setMotivoAjuste,
+  descuento,
+  montoDescuento,
+  aplicarDescuento,
+  quitarDescuento,
   requiereFactura,
   montoIva,
   totalPagar,
@@ -37,6 +35,7 @@ export default function TicketPanel({
   setMetodoPago,
   metodoPago,
   cambio,
+  faltante,
   setMontoRecibido,
   suggestedBills,
   montoRecibido,
@@ -99,13 +98,11 @@ export default function TicketPanel({
 
   {/* C. TOTALES DEL TICKET */}
       <TicketTotales
-        subtotalEditado={subtotalEditado}
-        setSubtotalEditado={setSubtotalEditado}
-        totals={totals}
-        subtotalEfectivo={subtotalEfectivo}
         subtotalCalculado={subtotalCalculado}
-        motivoAjuste={motivoAjuste}
-        setMotivoAjuste={setMotivoAjuste}
+        descuento={descuento}
+        montoDescuento={montoDescuento}
+        aplicarDescuento={aplicarDescuento}
+        quitarDescuento={quitarDescuento}
         requiereFactura={requiereFactura}
         montoIva={montoIva}
         totalPagar={totalPagar}
@@ -122,6 +119,7 @@ export default function TicketPanel({
       {metodoPago === "Efectivo" && totalPagar > 0 && (
         <FastTender
           cambio={cambio}
+          faltante={faltante}
           setMontoRecibido={setMontoRecibido}
           totalPagar={totalPagar}
           suggestedBills={suggestedBills}
@@ -152,6 +150,7 @@ export default function TicketPanel({
         isCharging={isCharging}
         lines={lines}
         totalPagar={totalPagar}
+        faltante={faltante}
       />
     </section>
   );
