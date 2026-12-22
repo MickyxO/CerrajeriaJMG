@@ -21,8 +21,9 @@ export function useAgregarAlTicket({ catalogo, setChargeError, addItem, setEditi
     setChargeError("");
     const serviceKey = `SERVICE:${Date.now()}`;
     addItem(servItem, 1, serviceKey);
+    const precioInicial = Number(servItem.PrecioVenta);
     setEditingPriceKey(serviceKey);
-    setEditingPriceVal("");
+    setEditingPriceVal(Number.isFinite(precioInicial) && precioInicial > 0 ? String(precioInicial) : "");
   };
 
   // Agregar producto o servicio al ticket.
@@ -61,7 +62,7 @@ export function useAgregarAlTicket({ catalogo, setChargeError, addItem, setEditi
         for (const comp of componentes) {
           const compId = Number(comp.IdItem ?? comp.IdItemHijo);
           if (!compId) continue;
-          const cantConfig = Math.max(1, Number(comp.Cantidad) || 1);
+          const cantConfig = Math.max(1, Math.floor(Number(comp.Cantidad) || 1));
           const compQty = cantConfig * cantidad;
           const matchedPart = catalogo.articulos.find((a) => Number(a.IdItem) === compId);
 
@@ -76,6 +77,7 @@ export function useAgregarAlTicket({ catalogo, setChargeError, addItem, setEditi
                 PrecioVenta: 0.0,
                 nota: notaComponente,
                 refaccionDeKey: parentKey,
+                piezasPorServicio: cantConfig,
               }
             : {
                 IdItem: compId,
@@ -86,6 +88,7 @@ export function useAgregarAlTicket({ catalogo, setChargeError, addItem, setEditi
                 CodigoUbicacion: comp.CodigoUbicacion || null,
                 nota: notaComponente,
                 refaccionDeKey: parentKey,
+                piezasPorServicio: cantConfig,
               };
 
           addItem(partPayload, compQty, `REFACCION:${parentKey}:${compId}`);

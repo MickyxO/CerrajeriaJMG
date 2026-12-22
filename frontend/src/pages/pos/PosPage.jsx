@@ -35,7 +35,7 @@ import { useAtajosTecladoPos } from "./hooks/useAtajosTecladoPos";
 export default function PosPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { lines, totals, addItem, setQty, setPrice, setLineNote, inc, dec, remove, clear } = useCart();
+  const { lines, addItem, setQty, setPrice, setLineNote, inc, dec, remove, clear } = useCart();
 
   const [addedFeedback, setAddedFeedback] = useState(null);
   const [avisoEscaner, setAvisoEscaner] = useState(null);
@@ -135,14 +135,16 @@ export default function PosPage() {
     setSuccessModal,
     handleInlinePriceChange,
     handleSaveInlinePrice,
+    lineasEfectivas,
     subtotalCalculado,
     montoIva,
     totalPagar,
     suggestedBills,
     cambio,
     faltante,
+    empezarVentaNueva,
     handleCobrar,
-  } = usePosCobro({ lines, setPrice, totals, user, setCatalogo, reloadCatalog, clear: handleClearTicket });
+  } = usePosCobro({ lines, setPrice, user, setCatalogo, reloadCatalog, clear: handleClearTicket });
   const { handleAddQuickService, handleAddItemWithLinkedPart } = useAgregarAlTicket({ catalogo, setChargeError, addItem, setEditingPriceKey, setEditingPriceVal, setAddedFeedback });
 
   const handleCodigoBarrasDetectado = useCallback(
@@ -315,13 +317,34 @@ export default function PosPage() {
     mostrarAvisoEscaner,
   ]);
 
-  // Remover línea del carrito y cualquier refacción vinculada a ella
-  const handleRemoveLine = (key) => {
-    remove(key);
-    // Eliminar también cualquier refacción vinculada a este servicio
-    const linked = lines.filter((l) => l.refaccionDeKey === key);
-    linked.forEach((l) => remove(l.key));
-  };
+  // Remover línea del carrito y cualquier refacción vinculada a ella; si queda vacío, iniciar venta nueva
+  const handleRemoveLine = useCallback(
+    (key) => {
+      const restantes = lines.filter((l) => l.key !== key && l.refaccionDeKey !== key);
+      if (restantes.length === 0) {
+        empezarVentaNueva();
+      } else {
+        remove(key);
+      }
+    },
+    [lines, empezarVentaNueva, remove]
+  );
+
+  // Decrementar cantidad; si al quitar el último renglón queda vacío, iniciar venta nueva
+  const handleDecLine = useCallback(
+    (key) => {
+      const target = lines.find((l) => l.key === key);
+      if (target && target.cantidad <= 1) {
+        const restantes = lines.filter((l) => l.key !== key && l.refaccionDeKey !== key);
+        if (restantes.length === 0) {
+          empezarVentaNueva();
+          return;
+        }
+      }
+      dec(key);
+    },
+    [lines, empezarVentaNueva, dec]
+  );
 
   return (
     <div className="posFastContainer flex flex-col gap-3 pb-8 w-full max-w-full overflow-x-hidden">
@@ -421,8 +444,8 @@ export default function PosPage() {
 
         <TicketPanel
           mobileView={mobileView}
-          lines={lines}
-          clear={handleClearTicket}
+          lines={lineasEfectivas}
+          clear={empezarVentaNueva}
           editingPriceKey={editingPriceKey}
           editingPriceVal={editingPriceVal}
           handleInlinePriceChange={handleInlinePriceChange}
@@ -432,7 +455,7 @@ export default function PosPage() {
           handleRemoveLine={handleRemoveLine}
           setLineNote={setLineNote}
           handleOpenVincularRefaccion={handleOpenVincularRefaccion}
-          dec={dec}
+          dec={handleDecLine}
           inc={inc}
           remove={remove}
           setQty={setQty}

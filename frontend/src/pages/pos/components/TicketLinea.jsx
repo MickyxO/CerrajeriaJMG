@@ -1,4 +1,13 @@
+import { useEffect, useRef, useState } from "react";
 import { formatMoney } from "../../../utils/formato";
+
+function parsearCantidadValida(texto) {
+  const limpio = String(texto ?? "").trim();
+  if (!/^\d+$/.test(limpio)) return null;
+  const num = Number(limpio);
+  if (!Number.isInteger(num) || num < 1 || num > 9999) return null;
+  return num;
+}
 
 export default function TicketLinea({
   editingPriceKey,
@@ -21,6 +30,85 @@ export default function TicketLinea({
   const isServiceLine = line.esServicio || line.key?.startsWith("SERVICE:");
   const linkedParts = lines.filter((l) => l.refaccionDeKey === line.key);
 
+  const priceInputRef = useRef(null);
+  const priceSkipBlurRef = useRef(false);
+
+  const [qtyDraft, setQtyDraft] = useState(null);
+  const qtyOriginalRef = useRef(null);
+  const qtySkipBlurRef = useRef(false);
+  const qtyJustFocusedRef = useRef(false);
+
+  useEffect(() => {
+    if (isEditingThisPrice && priceInputRef.current) {
+      priceSkipBlurRef.current = false;
+      priceInputRef.current.focus();
+      priceInputRef.current.select();
+    }
+  }, [isEditingThisPrice]);
+
+  const handleQtyFocus = (e) => {
+    qtySkipBlurRef.current = false;
+    qtyJustFocusedRef.current = true;
+    qtyOriginalRef.current = line.cantidad;
+    setQtyDraft(String(line.cantidad));
+    e.target.select();
+  };
+
+  const handleQtyMouseUp = (e) => {
+    if (qtyJustFocusedRef.current) {
+      qtyJustFocusedRef.current = false;
+      e.preventDefault();
+    }
+  };
+
+  const handleQtyChange = (e) => {
+    const val = e.target.value;
+    setQtyDraft(val);
+    const parsed = parsearCantidadValida(val);
+    if (parsed !== null) {
+      setQty(line.key, parsed);
+    }
+  };
+
+  const handleQtyBlur = () => {
+    qtyJustFocusedRef.current = false;
+    if (qtySkipBlurRef.current) {
+      qtySkipBlurRef.current = false;
+      return;
+    }
+    const parsed = parsearCantidadValida(qtyDraft);
+    if (parsed !== null) {
+      setQty(line.key, parsed);
+    } else if (qtyOriginalRef.current != null) {
+      setQty(line.key, qtyOriginalRef.current);
+    }
+    setQtyDraft(null);
+  };
+
+  const handleQtyKeyDown = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      qtySkipBlurRef.current = true;
+      const parsed = parsearCantidadValida(qtyDraft);
+      if (parsed !== null) {
+        setQty(line.key, parsed);
+      } else if (qtyOriginalRef.current != null) {
+        setQty(line.key, qtyOriginalRef.current);
+      }
+      setQtyDraft(null);
+      e.currentTarget.blur();
+    }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      qtySkipBlurRef.current = true;
+      if (qtyOriginalRef.current != null) {
+        setQty(line.key, qtyOriginalRef.current);
+      }
+      setQtyDraft(null);
+      e.currentTarget.blur();
+    }
+  };
+
   return (
     <div
       key={line.key}
@@ -33,23 +121,38 @@ export default function TicketLinea({
           </strong>
 
           {/* PRECIO UNITARIO EDITABLE INLINE */}
-          <div className="mt-1 flex items-center gap-2">
+          <div className="mt-1 flex h-8 items-center gap-2">
             <span className="text-[11px] font-semibold text-slate-500">Precio c/u:</span>
             {isEditingThisPrice ? (
-              <div className="inline-flex items-center gap-1.5">
+              <div className="inline-flex h-8 items-center gap-1.5">
                 <span className="text-sm font-black text-slate-700">$</span>
                 <input
+                  ref={priceInputRef}
                   type="number"
                   step="any"
                   min="0"
                   onFocus={(e) => e.target.select()}
-                  className="w-24 rounded-xl border-2 border-blue-500 bg-white px-2.5 py-1 text-sm font-black text-blue-700 focus:outline-none shadow-xs"
+                  className="h-8 w-24 rounded-xl border-2 border-blue-500 bg-white px-2.5 text-sm font-black text-blue-700 focus:outline-none shadow-xs"
                   value={editingPriceVal}
                   onChange={(e) => handleInlinePriceChange(line.key, e.target.value)}
-                  onBlur={() => handleSaveInlinePrice(line.key, line.precio)}
+                  onBlur={() => {
+                    if (priceSkipBlurRef.current) {
+                      priceSkipBlurRef.current = false;
+                      return;
+                    }
+                    handleSaveInlinePrice(line.key);
+                  }}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") handleSaveInlinePrice(line.key, line.precio);
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      priceSkipBlurRef.current = true;
+                      e.currentTarget.blur();
+                      handleSaveInlinePrice(line.key);
+                    }
                     if (e.key === "Escape") {
+                      e.preventDefault();
+                      priceSkipBlurRef.current = true;
+                      e.currentTarget.blur();
                       setEditingPriceKey(null);
                       setEditingPriceVal("");
                     }
@@ -58,7 +161,10 @@ export default function TicketLinea({
                 <button
                   type="button"
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleSaveInlinePrice(line.key, line.precio)}
+                  onClick={() => {
+                    priceSkipBlurRef.current = true;
+                    handleSaveInlinePrice(line.key);
+                  }}
                   className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-600 text-white hover:bg-blue-700 active:scale-95 cursor-pointer shadow-xs"
                   title="Confirmar precio"
                 >
@@ -74,7 +180,7 @@ export default function TicketLinea({
                   setEditingPriceKey(line.key);
                   setEditingPriceVal(String(line.precio));
                 }}
-                className="group inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50/90 px-3 py-1 text-xs sm:text-sm font-black text-blue-700 shadow-2xs transition-all hover:bg-blue-100 hover:border-blue-400 active:scale-95 cursor-pointer"
+                className="group inline-flex h-8 items-center gap-2 rounded-xl border border-blue-200 bg-blue-50/90 px-3 text-xs sm:text-sm font-black text-blue-700 shadow-2xs transition-all hover:bg-blue-100 hover:border-blue-400 active:scale-95 cursor-pointer"
                 title="Toca para modificar el precio de este producto"
               >
                 <span>{formatMoney(line.precio)}</span>
@@ -226,10 +332,16 @@ export default function TicketLinea({
             -
           </button>
           <input
-            type="number"
-            className="w-10 text-center text-xs font-bold text-slate-800 focus:outline-none"
-            value={line.cantidad}
-            onChange={(e) => setQty(line.key, e.target.value)}
+            type="text"
+            inputMode="numeric"
+            data-pos-qty-input="true"
+            className="w-12 text-center text-xs font-bold text-slate-800 focus:outline-none"
+            value={qtyDraft !== null ? qtyDraft : String(line.cantidad)}
+            onFocus={handleQtyFocus}
+            onMouseUp={handleQtyMouseUp}
+            onChange={handleQtyChange}
+            onBlur={handleQtyBlur}
+            onKeyDown={handleQtyKeyDown}
           />
           <button
             type="button"

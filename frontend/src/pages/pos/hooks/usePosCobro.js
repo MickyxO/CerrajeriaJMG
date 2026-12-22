@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo, useCallback } from "react";
+import { useState, useRef, useMemo, useCallback } from "react";
 import { round2, formatMoney } from "../../../utils/formato";
 import { generarClaveIdempotencia } from "../utils/formato";
 import {
@@ -8,7 +8,15 @@ import {
 } from "../utils/descuento";
 import { ventasService } from "../../../services/ventas.service";
 
-export function usePosCobro({ lines, setPrice, totals, user, setCatalogo, reloadCatalog, clear }) {
+function parsearPrecioBorrador(valor) {
+  const texto = String(valor ?? "").trim();
+  if (texto === "") return null;
+  const num = Number(texto);
+  if (!Number.isFinite(num) || num < 0) return null;
+  return round2(num);
+}
+
+export function usePosCobro({ lines, setPrice, user, setCatalogo, reloadCatalog, clear }) {
   // Edición inline de precio en el carrito
   const [editingPriceKey, setEditingPriceKey] = useState(null);
   const [editingPriceVal, setEditingPriceVal] = useState("");
@@ -28,13 +36,6 @@ export function usePosCobro({ lines, setPrice, totals, user, setCatalogo, reload
   const [isCharging, setIsCharging] = useState(false);
   const [chargeError, setChargeError] = useState("");
 
-  // Si se vacía el carrito, limpiar el descuento aplicado
-  useEffect(() => {
-    if (lines.length === 0) {
-      setDescuento(null);
-    }
-  }, [lines.length]);
-
   const aplicarDescuento = useCallback((nuevoDescuento) => {
     if (!nuevoDescuento) {
       setDescuento(null);
@@ -51,32 +52,59 @@ export function usePosCobro({ lines, setPrice, totals, user, setCatalogo, reload
     setDescuento(null);
   }, []);
 
+  // Reinicia carrito y estado completo del formulario para comenzar una venta limpia
+  const empezarVentaNueva = useCallback(() => {
+    clear();
+    setRequiereFactura(false);
+    setMetodoPago("Efectivo");
+    setMontoRecibido("");
+    setNombreCliente("");
+    setNotas("");
+    setDescuento(null);
+    setShowExtraDetails(false);
+    setChargeError("");
+    setEditingPriceKey(null);
+    setEditingPriceVal("");
+    intentoCobroRef.current = { firma: null, clave: null };
+  }, [clear]);
+
   // Modal de Venta Exitosa
   const [successModal, setSuccessModal] = useState(null);
 
-  // Cambio en tiempo real de precio inline mientras el usuario escribe
-  const handleInlinePriceChange = (key, val) => {
+  // Al teclear solo actualiza el borrador; el precio real se aplica al confirmar o salir
+  const handleInlinePriceChange = useCallback((_key, val) => {
     setEditingPriceVal(val);
-    const n = Number(val);
-    if (val !== "" && Number.isFinite(n) && n >= 0) {
-      setPrice(key, n);
-    }
-  };
+  }, []);
 
-  // Confirmar y salir de la edición de precio
-  const handleSaveInlinePrice = (key, fallbackPrice = 0) => {
-    const n = Number(editingPriceVal);
-    if (editingPriceVal !== "" && Number.isFinite(n) && n >= 0) {
-      setPrice(key, n);
-    } else {
-      setPrice(key, Number(fallbackPrice || 0));
-    }
-    setEditingPriceKey(null);
-    setEditingPriceVal("");
-  };
+  // Confirmar y salir de la edición de precio (vacío o inválido conserva el original)
+  const handleSaveInlinePrice = useCallback(
+    (key) => {
+      const precioValido = parsearPrecioBorrador(editingPriceVal);
+      if (precioValido !== null) {
+        setPrice(key, precioValido);
+      }
+      setEditingPriceKey(null);
+      setEditingPriceVal("");
+    },
+    [editingPriceVal, setPrice]
+  );
 
-  // Subtotal base calculado desde las líneas del carrito
-  const subtotalCalculado = totals.total;
+  // Líneas efectivas: reflejan el borrador de precio válido mientras se escribe sin mutar el carrito
+  const lineasEfectivas = useMemo(() => {
+    if (!editingPriceKey) return lines;
+    const precioValido = parsearPrecioBorrador(editingPriceVal);
+    if (precioValido === null) return lines;
+    return lines.map((l) =>
+      l.key === editingPriceKey ? { ...l, precio: precioValido } : l
+    );
+  }, [lines, editingPriceKey, editingPriceVal]);
+
+  // Subtotal base calculado desde las líneas efectivas
+  const subtotalCalculado = useMemo(() => {
+    return round2(
+      lineasEfectivas.reduce((acc, l) => acc + round2(l.cantidad * l.precio), 0)
+    );
+  }, [lineasEfectivas]);
 
   // Subtotal efectivo tras aplicar el descuento (si existe)
   const subtotalEfectivo = useMemo(() => {
@@ -135,18 +163,36 @@ export function usePosCobro({ lines, setPrice, totals, user, setCatalogo, reload
       return;
     }
 
-    // Resolver líneas efectivas garantizando que cualquier edición de precio abierta se aplique de inmediato
-    let effectiveLines = lines;
+    // Si el foco está en un input de cantidad (p. ej. al pulsar F12), evitar cobrar con borrador inválido
+    const activeEl = document.activeElement;
+    if (activeEl?.dataset?.posQtyInput === "true") {
+      const textoQty = String(activeEl.value ?? "").trim();
+      const numQty = Number(textoQty);
+      if (!/^\d+$/.test(textoQty) || !Number.isInteger(numQty) || numQty < 1 || numQty > 9999) {
+        setChargeError("La cantidad debe ser un entero entre 1 y 9999.");
+        return;
+      }
+    }
+
+    // Usar las líneas efectivas ya calculadas y confirmar en carrito si había edición abierta
+    const effectiveLines = lineasEfectivas;
     if (editingPriceKey) {
-      const n = Number(editingPriceVal);
-      if (editingPriceVal !== "" && Number.isFinite(n) && n >= 0) {
-        setPrice(editingPriceKey, n);
-        effectiveLines = lines.map((l) =>
-          l.key === editingPriceKey ? { ...l, precio: n } : l
-        );
+      const precioValido = parsearPrecioBorrador(editingPriceVal);
+      if (precioValido !== null) {
+        setPrice(editingPriceKey, precioValido);
       }
       setEditingPriceKey(null);
       setEditingPriceVal("");
+    }
+
+    const lineaSinPrecio = effectiveLines.find(
+      (l) => !l.refaccionDeKey && Number(l.precio) <= 0
+    );
+    if (lineaSinPrecio) {
+      setChargeError(`Falta el precio de ${lineaSinPrecio.nombre}.`);
+      setEditingPriceKey(lineaSinPrecio.key);
+      setEditingPriceVal("");
+      return;
     }
 
     const sumaLineas = round2(effectiveLines.reduce((acc, l) => acc + round2(l.cantidad * l.precio), 0));
@@ -271,13 +317,10 @@ export function usePosCobro({ lines, setPrice, totals, user, setCatalogo, reload
       const snapshotCliente = nombreCliente.trim() || "Mostrador";
       const snapshotNotas = notas.trim();
       const snapshotMontoRecibido = Number.isFinite(recibidoNum) && recibidoNum > 0 ? recibidoNum : totalVenta;
+      const snapshotMetodoPago = metodoPago;
+      const snapshotRequiereFactura = Boolean(requiereFactura);
 
-      clear();
-      setDescuento(null);
-      setNombreCliente("");
-      setNotas("");
-      setRequiereFactura(false);
-      setMontoRecibido("");
+      empezarVentaNueva();
 
       setSuccessModal({
         idVenta,
@@ -286,10 +329,10 @@ export function usePosCobro({ lines, setPrice, totals, user, setCatalogo, reload
         ajuste: finalAjuste,
         motivoAjuste: finalMotivoAjuste,
         iva: finalIva,
-        requiereFactura: Boolean(requiereFactura),
+        requiereFactura: snapshotRequiereFactura,
         total: totalVenta,
         cambio: calcCambio > 0 ? calcCambio : 0,
-        metodoPago,
+        metodoPago: snapshotMetodoPago,
         montoRecibido: snapshotMontoRecibido,
         nombreCliente: snapshotCliente,
         vendedor: user?.NombreCompleto || user?.Username || "Cajero",
@@ -340,6 +383,7 @@ export function usePosCobro({ lines, setPrice, totals, user, setCatalogo, reload
     setSuccessModal,
     handleInlinePriceChange,
     handleSaveInlinePrice,
+    lineasEfectivas,
     subtotalCalculado,
     subtotalEfectivo,
     montoIva,
@@ -347,6 +391,7 @@ export function usePosCobro({ lines, setPrice, totals, user, setCatalogo, reload
     suggestedBills,
     cambio,
     faltante,
+    empezarVentaNueva,
     handleCobrar,
   };
 }
