@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../hooks/useAuth";
+import LimiteError from "../common/LimiteError";
 
 function BrandMarkLogo({ className = "" }) {
   return (
@@ -411,7 +412,9 @@ export default function AppLayout() {
           {/* Contenido — padding-bottom extra en mobile para el bottom nav */}
           <main className="flex-1 p-3 pb-[5.5rem] sm:p-4 sm:pb-4 lg:p-6">
             <div key={location.pathname} className="motion-safe:animate-page-enter">
-              <Outlet />
+              <LimiteError>
+                <Outlet />
+              </LimiteError>
             </div>
           </main>
         </div>
