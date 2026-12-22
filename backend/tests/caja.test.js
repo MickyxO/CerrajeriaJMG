@@ -174,6 +174,80 @@ describe("Módulo de Caja - Integración, Concurrencia y Arqueo (MASTER_DOC 6.6)
       expect(res.body.success).toBe(false);
       expect(res.body.error).toBe("No hay caja abierta para cerrar.");
     });
+
+    it.each([
+      ["cadena vacía", { idUsuario: 1, montoFinalFisico: "" }],
+      ["solo espacios", { idUsuario: 1, montoFinalFisico: "   " }],
+      ["null", { idUsuario: 1, montoFinalFisico: null }],
+      ["ausente", { idUsuario: 1 }],
+      ["no numérico", { idUsuario: 1, montoFinalFisico: "abc" }],
+      ["negativo", { idUsuario: 1, montoFinalFisico: -10 }],
+    ])("Debe responder HTTP 400 sin ejecutar UPDATE cuando montoFinalFisico es %s", async (_caso, body) => {
+      const res = await request(app)
+        .post("/postcerrarcaja").set(AUTH_HEADER)
+        .send(body)
+        .set("Content-Type", "application/json");
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+      expect(res.body.message).toBeTruthy();
+
+      const consultas = mockPool.query.mock.calls.map((c) => (typeof c[0] === "string" ? c[0] : c[0]?.text || ""));
+      expect(consultas.some((q) => /UPDATE\s+caja/i.test(q))).toBe(false);
+    });
+
+    it.each([
+      ["número 0", 0],
+      ['cadena "0"', "0"],
+    ])("Debe permitir cerrar la caja cuando montoFinalFisico es %s", async (_caso, valor) => {
+      mockPool.query.mockImplementation(async (sql) => {
+        const sqlText = typeof sql === "string" ? sql : sql?.text || "";
+
+        if (sqlText.includes("FROM caja c") && sqlText.includes("c.estado = 'ABIERTA'")) {
+          return {
+            rows: [
+              {
+                id_caja: 8,
+                fecha_apertura: "2026-10-04",
+                hora_apertura: "08:30:00",
+                monto_inicial: 0,
+                monto_actual: 0,
+                estado: "ABIERTA",
+                id_usuario_apertura: 1,
+              },
+            ],
+            rowCount: 1,
+          };
+        }
+
+        if (sqlText.includes("UPDATE caja") && sqlText.includes("SET estado = 'CERRADA'")) {
+          return {
+            rows: [
+              {
+                id_caja: 8,
+                estado: "CERRADA",
+                monto_inicial: 0,
+                monto_actual: 0,
+                monto_final: 0,
+                id_usuario_cierre: 1,
+              },
+            ],
+            rowCount: 1,
+          };
+        }
+
+        return { rows: [], rowCount: 0 };
+      });
+
+      const res = await request(app)
+        .post("/postcerrarcaja").set(AUTH_HEADER)
+        .send({ idUsuario: 1, montoFinalFisico: valor })
+        .set("Content-Type", "application/json");
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(Number(res.body.data.monto_final)).toBe(0);
+    });
   });
 
   describe("Fórmula única del efectivo en caja (GET /getcajaestado y /getresumencaja)", () => {

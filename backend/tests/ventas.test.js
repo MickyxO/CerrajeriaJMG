@@ -211,4 +211,190 @@ describe("POST /postventa - Integración de Ventas y Transacciones (MASTER_DOC 6
     expect(mockClient.query).not.toHaveBeenCalledWith("COMMIT");
     expect(mockClient.release).toHaveBeenCalled();
   });
+
+  it("Con caja cerrada, el INSERT de caja debe ocurrir antes del BEGIN de la venta", async () => {
+    const orden = [];
+
+    mockPool.query.mockImplementation(async (sql) => {
+      const sqlText = typeof sql === "string" ? sql : sql?.text || "";
+
+      if (sqlText.includes("INSERT INTO caja")) {
+        orden.push("INSERT_CAJA");
+        return {
+          rows: [
+            {
+              id_caja: 10,
+              fecha_apertura: "2026-10-04",
+              hora_apertura: "08:00:00",
+              monto_inicial: 0,
+              monto_actual: 0,
+              id_usuario_apertura: 1,
+              estado: "ABIERTA",
+            },
+          ],
+          rowCount: 1,
+        };
+      }
+      if (sqlText.includes("caja") && sqlText.includes("ABIERTA")) {
+        return { rows: [], rowCount: 0 };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+
+    mockClient.query.mockImplementation(async (sql) => {
+      const sqlText = typeof sql === "string" ? sql : sql?.text || "";
+
+      if (sqlText === "BEGIN") {
+        orden.push("BEGIN_VENTA");
+        return { rows: [] };
+      }
+      if (sqlText === "COMMIT") return { rows: [] };
+      if (sqlText.includes("SELECT id_caja FROM caja")) {
+        return { rows: [{ id_caja: 10 }], rowCount: 1 };
+      }
+      if (sqlText.includes("SELECT nombre, es_servicio FROM items")) {
+        return { rows: [{ nombre: "Llave", es_servicio: false }], rowCount: 1 };
+      }
+      if (sqlText.includes("INSERT INTO ventas")) {
+        return {
+          rows: [{ id_venta: 201, fecha_venta: "2026-10-04T08:00:01Z", estado: "COMPLETADA" }],
+          rowCount: 1,
+        };
+      }
+      return { rows: [], rowCount: 1 };
+    });
+
+    const res = await request(app)
+      .post("/postventa").set(AUTH_HEADER)
+      .send({
+        datosVenta: {
+          idUsuario: 1,
+          total: 50,
+          metodoPago: "Efectivo",
+          nombreCliente: "Mostrador",
+          notas: "",
+          requiereFactura: false,
+        },
+        carrito: [{ id: 1, cantidad: 1, precio: 50 }],
+      })
+      .set("Content-Type", "application/json");
+
+    expect(res.status).toBe(201);
+    expect(orden.indexOf("INSERT_CAJA")).toBeGreaterThanOrEqual(0);
+    expect(orden.indexOf("BEGIN_VENTA")).toBeGreaterThanOrEqual(0);
+    expect(orden.indexOf("INSERT_CAJA")).toBeLessThan(orden.indexOf("BEGIN_VENTA"));
+  });
+
+  it("Una clave de idempotencia repetida no debe abrir caja ni iniciar transacción", async () => {
+    mockPool.query.mockImplementation(async () => ({ rows: [], rowCount: 0 }));
+
+    mockClient.query.mockImplementation(async (sql) => {
+      const sqlText = typeof sql === "string" ? sql : sql?.text || "";
+
+      if (sqlText.includes("SELECT id_venta FROM ventas WHERE clave_idempotencia")) {
+        return { rows: [{ id_venta: 555 }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+
+    const res = await request(app)
+      .post("/postventa").set(AUTH_HEADER)
+      .send({
+        datosVenta: {
+          idUsuario: 1,
+          total: 80,
+          metodoPago: "Efectivo",
+          nombreCliente: "Mostrador",
+          notas: "",
+          requiereFactura: false,
+          claveIdempotencia: "clave-repetida-123",
+        },
+        carrito: [{ id: 1, cantidad: 1, precio: 80 }],
+      })
+      .set("Content-Type", "application/json");
+
+    expect([200, 201]).toContain(res.status);
+    expect(res.body.idVenta).toBe(555);
+    const consultasPool = mockPool.query.mock.calls.map((c) => (typeof c[0] === "string" ? c[0] : c[0]?.text || ""));
+    expect(consultasPool.some((q) => q.includes("INSERT INTO caja"))).toBe(false);
+    expect(mockClient.query).not.toHaveBeenCalledWith("BEGIN");
+  });
+
+  it("Si la caja aparece cerrada al bloquearla con FOR UPDATE, hace ROLLBACK y reintenta una vez", async () => {
+    let aperturas = 0;
+    let intentosBloqueo = 0;
+
+    mockPool.query.mockImplementation(async (sql) => {
+      const sqlText = typeof sql === "string" ? sql : sql?.text || "";
+
+      if (sqlText.includes("INSERT INTO caja")) {
+        aperturas += 1;
+        return {
+          rows: [
+            {
+              id_caja: 20 + aperturas,
+              fecha_apertura: "2026-10-04",
+              hora_apertura: "08:00:00",
+              monto_inicial: 0,
+              monto_actual: 0,
+              id_usuario_apertura: 1,
+              estado: "ABIERTA",
+            },
+          ],
+          rowCount: 1,
+        };
+      }
+      if (sqlText.includes("caja") && sqlText.includes("ABIERTA")) {
+        return { rows: [], rowCount: 0 };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+
+    mockClient.query.mockImplementation(async (sql) => {
+      const sqlText = typeof sql === "string" ? sql : sql?.text || "";
+
+      if (sqlText === "BEGIN" || sqlText === "COMMIT" || sqlText === "ROLLBACK") {
+        return { rows: [] };
+      }
+      if (sqlText.includes("SELECT id_caja FROM caja")) {
+        intentosBloqueo += 1;
+        if (intentosBloqueo === 1) {
+          return { rows: [], rowCount: 0 };
+        }
+        return { rows: [{ id_caja: 22 }], rowCount: 1 };
+      }
+      if (sqlText.includes("SELECT nombre, es_servicio FROM items")) {
+        return { rows: [{ nombre: "Llave", es_servicio: false }], rowCount: 1 };
+      }
+      if (sqlText.includes("INSERT INTO ventas")) {
+        return {
+          rows: [{ id_venta: 202, fecha_venta: "2026-10-04T08:00:02Z", estado: "COMPLETADA" }],
+          rowCount: 1,
+        };
+      }
+      return { rows: [], rowCount: 1 };
+    });
+
+    const res = await request(app)
+      .post("/postventa").set(AUTH_HEADER)
+      .send({
+        datosVenta: {
+          idUsuario: 1,
+          total: 60,
+          metodoPago: "Efectivo",
+          nombreCliente: "Mostrador",
+          notas: "",
+          requiereFactura: false,
+        },
+        carrito: [{ id: 1, cantidad: 1, precio: 60 }],
+      })
+      .set("Content-Type", "application/json");
+
+    expect(res.status).toBe(201);
+    expect(res.body.idVenta).toBe(202);
+    expect(aperturas).toBe(2);
+    expect(intentosBloqueo).toBe(2);
+    expect(mockClient.query).toHaveBeenCalledWith("ROLLBACK");
+    expect(mockClient.query).toHaveBeenCalledWith("COMMIT");
+  });
 });

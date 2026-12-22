@@ -57,6 +57,11 @@ export default function useCajaCierre({ userId, estado, efectivoEnCaja, refresh 
     setShowCerrarModal(true);
   }
 
+  function actualizarMontoFinalFisico(valor) {
+    setMontoFinalFisico(valor);
+    if (cerrarError) setCerrarError(null);
+  }
+
   async function handleCerrarCajaDefinitivo() {
     setCerrarError(null);
     if (!userId) {
@@ -68,7 +73,13 @@ export default function useCajaCierre({ userId, estado, efectivoEnCaja, refresh 
       return;
     }
 
-    const n = Number(montoFinalFisico);
+    const texto = String(montoFinalFisico ?? "").trim();
+    if (texto === "") {
+      setCerrarError("Escribe cuánto efectivo contaste. Si no hay, escribe 0.");
+      return;
+    }
+
+    const n = Number(texto);
     if (!Number.isFinite(n) || n < 0) {
       setCerrarError("Ingresa el monto final físico en efectivo.");
       return;
@@ -99,7 +110,7 @@ export default function useCajaCierre({ userId, estado, efectivoEnCaja, refresh 
     showCerrarModal,
     setShowCerrarModal,
     montoFinalFisico,
-    setMontoFinalFisico,
+    setMontoFinalFisico: actualizarMontoFinalFisico,
     cerrarError,
     isClosing,
     openCerrarModal,

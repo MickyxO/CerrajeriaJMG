@@ -182,6 +182,17 @@ module.exports = {
     },
 
     async cerrarCaja(idUsuario, montoFinalFisico) {
+        const esCadenaNoVacia = typeof montoFinalFisico === "string" && montoFinalFisico.trim() !== "";
+        const montoValidado = (typeof montoFinalFisico === "number" || esCadenaNoVacia)
+            ? Number(montoFinalFisico)
+            : NaN;
+
+        if (!Number.isFinite(montoValidado) || montoValidado < 0) {
+            const err = new Error("El monto final físico es obligatorio y debe ser un número mayor o igual a 0.");
+            err.status = 400;
+            throw err;
+        }
+
         try {
             const caja = await this.getCajaAbierta();
             if (!caja) throw new Error("No hay caja abierta para cerrar.");
@@ -197,7 +208,7 @@ module.exports = {
                 RETURNING *
             `;
             // Se persiste aquí el efectivo que el sistema esperaba (para calcular la diferencia del arqueo).
-            const { rows } = await pool.query(query, [montoFinalFisico, idUsuario, caja.IdCaja, caja.MontoActual]);
+            const { rows } = await pool.query(query, [montoValidado, idUsuario, caja.IdCaja, caja.MontoActual]);
             return rows[0];
 
         } catch (err) {

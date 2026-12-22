@@ -106,16 +106,36 @@ class VentaService {
                 if (previa) return { idVenta: previa, duplicada: true };
             }
 
-            await client.query('BEGIN'); 
-
             // ---------------------------------------------------------
             // PASO A: ASEGURAR CAJA ABIERTA (Solo si es Efectivo)
+            // Se asegura ANTES de BEGIN porque getOrCreateCajaAbierta usa otra conexión
+            // y en PostgreSQL now() toma la hora del BEGIN; si se abriera después, fecha_venta
+            // quedaría antes de hora_apertura y la primera venta no contaría en el corte.
             // ---------------------------------------------------------
             let idCajaActual = null;
             if (datosVenta.metodoPago === 'Efectivo') {
-                const cajaActual = await CajaService.getOrCreateCajaAbierta(datosVenta.idUsuario);
-                idCajaActual = cajaActual.IdCaja;
-                await client.query("SELECT id_caja FROM caja WHERE id_caja = $1 FOR UPDATE", [idCajaActual]);
+                for (let intento = 0; intento < 2; intento++) {
+                    const cajaActual = await CajaService.getOrCreateCajaAbierta(datosVenta.idUsuario);
+                    idCajaActual = cajaActual.IdCaja;
+
+                    await client.query('BEGIN');
+                    const resCaja = await client.query(
+                        "SELECT id_caja FROM caja WHERE id_caja = $1 AND estado = 'ABIERTA' FOR UPDATE",
+                        [idCajaActual]
+                    );
+                    if (resCaja.rows.length > 0) {
+                        break;
+                    }
+
+                    // La caja se cerró entre getOrCreateCajaAbierta y el bloqueo: reintentamos una vez.
+                    if (intento === 0) {
+                        await client.query('ROLLBACK');
+                    } else {
+                        throw this._errorHttp(409, "La caja se cerró durante el registro de la venta. Intenta nuevamente.");
+                    }
+                }
+            } else {
+                await client.query('BEGIN');
             }
 
             // ---------------------------------------------------------

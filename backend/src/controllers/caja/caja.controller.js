@@ -132,13 +132,21 @@ class CajaController {
     // POST: Cerrar caja
     async cerrarCaja(req, res) {
         try {
-            const { montoFinalFisico, idUsuario } = req.body;
+            const { montoFinalFisico, idUsuario } = req.body || {};
 
-            if (montoFinalFisico === undefined) {
-                return res.status(400).json({ success: false, message: "El monto final físico es requerido." });
+            const esCadenaNoVacia = typeof montoFinalFisico === "string" && montoFinalFisico.trim() !== "";
+            const montoValidado = (typeof montoFinalFisico === "number" || esCadenaNoVacia)
+                ? Number(montoFinalFisico)
+                : NaN;
+
+            if (!Number.isFinite(montoValidado) || montoValidado < 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "El monto final físico es obligatorio y debe ser un número mayor o igual a 0.",
+                });
             }
 
-            const cajaCerrada = await CajaService.cerrarCaja(idUsuario, montoFinalFisico);
+            const cajaCerrada = await CajaService.cerrarCaja(idUsuario, montoValidado);
 
             return res.status(200).json({ 
                 success: true, 
@@ -147,6 +155,9 @@ class CajaController {
             });
 
         } catch (err) {
+            if (err.status) {
+                return res.status(err.status).json({ success: false, message: err.message });
+            }
             return res.status(500).json({ success: false, error: err.message });
         }
     }

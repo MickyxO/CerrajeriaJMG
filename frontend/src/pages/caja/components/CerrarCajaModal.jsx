@@ -41,7 +41,7 @@ export default function CerrarCajaModal({
           <div className="text-xs text-slate-600">
             <span>Según sistema (efectivo esperado): </span>
             <strong className="text-slate-800 font-extrabold">{formatMoney(efectivoEnCaja)}</strong>
-            {Number.isFinite(Number(montoFinalFisico)) && (
+            {String(montoFinalFisico ?? "").trim() !== "" && Number.isFinite(Number(montoFinalFisico)) && (
               <div className="mt-1">
                 <span>Diferencia: </span>
                 <strong
