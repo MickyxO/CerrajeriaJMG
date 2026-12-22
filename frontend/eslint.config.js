@@ -3,6 +3,7 @@ import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
+import jsxSinDefinir from './eslint-reglas/jsx-sin-definir.js'
 
 export default defineConfig([
   globalIgnores(['dist']),
@@ -13,6 +14,13 @@ export default defineConfig([
       reactHooks.configs.flat.recommended,
       reactRefresh.configs.vite,
     ],
+    plugins: {
+      local: {
+        rules: {
+          'jsx-sin-definir': jsxSinDefinir,
+        },
+      },
+    },
     languageOptions: {
       ecmaVersion: 2020,
       globals: globals.browser,
@@ -24,6 +32,7 @@ export default defineConfig([
     },
     rules: {
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      'local/jsx-sin-definir': 'error',
     },
   },
 ])

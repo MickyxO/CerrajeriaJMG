@@ -1,4 +1,5 @@
 import { QUICK_EXPENSE_PRESETS } from "../utils/constantes";
+import Select from "../../../components/common/Select";
 
 export default function ModalGasto({
   setShowGastoModal,
