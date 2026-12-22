@@ -29,7 +29,7 @@ export default function CategoriaPreciosSection({ form }) {
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 shrink-0">
         <div className="flex flex-col gap-1">
           <label className="font-bold text-slate-700">Categoría del Sistema *</label>
           <Select
@@ -87,7 +87,7 @@ export default function CategoriaPreciosSection({ form }) {
 
       {/* Código de barras (solo productos físicos; Enter del lector USB no envía el formulario) */}
       {activeTab !== "SERVICIO" && (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5 shrink-0">
           <label className="inline-flex items-center gap-1.5 font-bold text-slate-700">
             <Barcode className="h-3.5 w-3.5 text-slate-600 shrink-0" />
             <span>Código de barras</span>
@@ -147,7 +147,7 @@ export default function CategoriaPreciosSection({ form }) {
       )}
 
       {/* Precios */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 shrink-0">
         <div className="flex flex-col gap-1">
           <label className="font-bold text-slate-700">Precio de Venta ($) *</label>
           <input

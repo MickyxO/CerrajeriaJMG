@@ -16,7 +16,7 @@ export default function SeccionServicio({ form }) {
   } = form;
 
   return (
-    <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-3.5 flex flex-col gap-3">
+    <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-3.5 flex flex-col gap-3 shrink-0">
       <div className="flex items-center gap-2 text-amber-900 font-extrabold">
         <Wrench className="h-4 w-4 text-amber-600 shrink-0" />
         <span>Registro de Servicio / Mano de Obra</span>

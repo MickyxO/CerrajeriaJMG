@@ -23,7 +23,12 @@ export function useConteoFisico({ userId, setItems }) {
 
   async function handleGuardarConteo() {
     if (!countModalItem) return;
-    const n = Number(conteoFisico);
+    const textoLimpio = String(conteoFisico ?? "").trim();
+    if (textoLimpio === "") {
+      setCountError("Escribe cuántas piezas contaste. Si no hay, escribe 0.");
+      return;
+    }
+    const n = Number(textoLimpio);
     if (!Number.isFinite(n) || n < 0 || !Number.isInteger(n)) {
       setCountError("Ingresa un número entero válido (≥ 0).");
       return;

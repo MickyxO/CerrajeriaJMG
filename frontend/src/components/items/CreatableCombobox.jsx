@@ -11,6 +11,7 @@ export default function CreatableCombobox({
   placeholder = "Escribe o selecciona...",
   className = "",
   id,
+  disabled = false,
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState(value || "");
@@ -48,12 +49,14 @@ export default function CreatableCombobox({
   }, [options, query]);
 
   function handleSelect(val) {
+    if (disabled) return;
     setQuery(val);
     onChange(val);
     setIsOpen(false);
   }
 
   function handleInputChange(e) {
+    if (disabled) return;
     const nextVal = e.target.value;
     setQuery(nextVal);
     onChange(nextVal);
@@ -61,6 +64,7 @@ export default function CreatableCombobox({
   }
 
   function handleKeyDown(e) {
+    if (disabled) return;
     if (e.key === "Enter") {
       e.preventDefault();
       const trimmed = query.trim();
@@ -72,6 +76,8 @@ export default function CreatableCombobox({
     }
   }
 
+  const dropdownAbierto = isOpen && !disabled;
+
   return (
     <div ref={containerRef} className={`relative w-full ${className}`}>
       <div className="relative flex items-center">
@@ -80,14 +86,21 @@ export default function CreatableCombobox({
           id={id}
           type="text"
           value={query}
+          disabled={disabled}
           onChange={handleInputChange}
-          onFocus={() => setIsOpen(true)}
+          onFocus={() => {
+            if (!disabled) setIsOpen(true);
+          }}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           autoComplete="off"
-          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 pr-8 text-xs font-bold text-slate-900 transition-all focus:border-blue-500 focus:bg-white focus:outline-none"
+          className={`w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold transition-all focus:outline-none ${
+            disabled
+              ? "bg-slate-100 text-slate-500 cursor-not-allowed pr-3"
+              : "bg-slate-50 pr-8 text-slate-900 focus:border-blue-500 focus:bg-white"
+          }`}
         />
-        {query ? (
+        {!disabled && (query ? (
           <button
             type="button"
             tabIndex={-1}
@@ -113,11 +126,11 @@ export default function CreatableCombobox({
               <polyline points="6 9 12 15 18 9" />
             </svg>
           </button>
-        )}
+        ))}
       </div>
 
       {/* Desplegable de Opciones */}
-      {isOpen && (
+      {dropdownAbierto && (
         <div className="absolute left-0 top-full z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl animate-in fade-in zoom-in-95 duration-100">
           {/* Si escribió algo que no existe en las opciones, dar la opción de crear al vuelo */}
           {!exactMatchExists && query.trim().length > 0 && (

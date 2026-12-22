@@ -33,7 +33,7 @@ export default function NombreCanonicoCard({ form }) {
   );
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 flex flex-col gap-2">
+    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 flex flex-col gap-2 shrink-0">
       {mostrarCopiaDe && (
         <p className="text-[11px] font-medium text-slate-500">
           Copia de «{plantillaItem.Nombre}». Cambia lo que sea distinto.

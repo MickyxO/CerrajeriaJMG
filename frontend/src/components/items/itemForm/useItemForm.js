@@ -54,6 +54,9 @@ export function useItemForm({
   // Compatibilidad vehicular estructurada
   const [compatibilidades, setCompatibilidades] = useState([]);
   const [compatCargadoId, setCompatCargadoId] = useState(null);
+  const [compatCargaError, setCompatCargaError] = useState(false);
+  const compatModificadaRef = useRef(false);
+  const marcaDesdeCampoEditadaRef = useRef(false);
 
   // Campos Comunes
   const [idCategoria, setIdCategoria] = useState("");
@@ -155,6 +158,9 @@ export function useItemForm({
     createdItemIdRef.current = null;
     setCreatedItemId(null);
     masDetallesEditadoPorUsuarioRef.current = false;
+    compatModificadaRef.current = false;
+    marcaDesdeCampoEditadaRef.current = false;
+    setCompatCargaError(false);
     setRegistradosEnSesion(0);
     setAvisoGuardadoOtro(null);
     avisoSnapshotRef.current = null;
@@ -179,6 +185,13 @@ export function useItemForm({
 
       setIsManualNameEdit(true);
       setManualName(initialItem.Nombre || "");
+
+      setAutoSubtipo("");
+      setAutoModelo("");
+      setAutoBotones("");
+      setAutoForja("");
+      setResTipo("CASA");
+      setResForja("");
 
       // Cargar datos existentes
       setServicioNombre(initialItem.Nombre || "");
@@ -326,9 +339,23 @@ export function useItemForm({
     };
   }, []);
 
+  // Cargar kit de refacciones y compatibilidad vehicular al editar o duplicar un artículo
+  const editItemId = isOpen && initialItem ? (initialItem.IdItem ?? initialItem.id_item ?? null) : null;
+  const esEdicion = Boolean(editItemId || createdItemId);
+  const esServicioEditado =
+    esEdicion && (initialItem ? Boolean(initialItem.EsServicio) : activeTab === "SERVICIO");
+  const sourceItem = initialItem || plantillaItem;
+  const sourceItemId = isOpen && sourceItem ? (sourceItem.IdItem ?? sourceItem.id_item ?? null) : null;
+  const esSourceServicio = Boolean(sourceItem?.EsServicio);
+
   // Al cambiar de pestaña en modo creación, preseleccionar categoría afín
   const handleTabChange = useCallback(
     (nextTab) => {
+      if (esEdicion) {
+        if (esServicioEditado && nextTab !== "SERVICIO") return;
+        if (!esServicioEditado && nextTab === "SERVICIO") return;
+      }
+
       setActiveTab(nextTab);
       setDuplicateWarning(null);
 
@@ -354,15 +381,8 @@ export function useItemForm({
         }
       }
     },
-    [categorias, initialItem]
+    [categorias, initialItem, esEdicion, esServicioEditado]
   );
-
-  // Cargar kit de refacciones y compatibilidad vehicular al editar o duplicar un artículo
-  const editItemId = isOpen && initialItem ? (initialItem.IdItem ?? initialItem.id_item ?? null) : null;
-  const esEdicion = Boolean(editItemId || createdItemId);
-  const sourceItem = initialItem || plantillaItem;
-  const sourceItemId = isOpen && sourceItem ? (sourceItem.IdItem ?? sourceItem.id_item ?? null) : null;
-  const esSourceServicio = Boolean(sourceItem?.EsServicio);
 
   useEffect(() => {
     if (!sourceItemId) return undefined;
@@ -419,6 +439,7 @@ export function useItemForm({
             }))
           : [];
         setCompatibilidades(mapeadas);
+        setCompatCargaError(false);
         setCompatCargadoId(sourceItemId);
         if (mapeadas.length > 0 && !masDetallesEditadoPorUsuarioRef.current) {
           setMasDetallesAbierto(true);
@@ -427,7 +448,10 @@ export function useItemForm({
         marcasUnicas.forEach((m) => cargarModelosDeMarca(m));
       })
       .catch(() => {
-        if (!cancelado) setCompatCargadoId(sourceItemId);
+        if (!cancelado) {
+          setCompatCargaError(true);
+          setCompatCargadoId(sourceItemId);
+        }
       });
 
     return () => {
@@ -437,6 +461,8 @@ export function useItemForm({
 
   const cargandoKit = Boolean(sourceItemId && esSourceServicio && kitCargadoId !== sourceItemId);
   const cargandoCompatibilidad = Boolean(sourceItemId && compatCargadoId !== sourceItemId);
+  const puedeGuardarCompatibilidad = !cargandoCompatibilidad && !compatCargaError;
+  const marcaBloqueadaPorCompatibilidad = activeTab === "AUTOMOTRIZ" && compatibilidades.length > 1;
 
   const codigoGuardado =
     (editItemId && codigoGeneradoPorId[editItemId]) ||
@@ -517,8 +543,49 @@ export function useItemForm({
     });
   }, []);
 
-  // Acciones de Compatibilidad vehicular
+  // Acciones de Marca / Modelo y Compatibilidad vehicular
+  const handleAutoMarcaChange = useCallback(
+    (val) => {
+      setAutoMarca(val);
+      marcaDesdeCampoEditadaRef.current = true;
+      if (activeTab !== "AUTOMOTRIZ") return;
+      setCompatibilidades((prev) => {
+        if (prev.length !== 1) return prev;
+        compatModificadaRef.current = true;
+        const fila = prev[0];
+        const marcaAnterior = String(fila.marca || "").trim().toLowerCase();
+        const marcaNueva = String(val || "").trim().toLowerCase();
+        const cambioMarca = marcaNueva !== marcaAnterior;
+        return [
+          {
+            ...fila,
+            marca: val,
+            modelo: cambioMarca ? autoModelo.trim() : fila.modelo,
+          },
+        ];
+      });
+    },
+    [activeTab, autoModelo]
+  );
+
+  const handleAutoModeloChange = useCallback(
+    (val) => {
+      setAutoModelo(val);
+      if (activeTab !== "AUTOMOTRIZ") return;
+      if (compatibilidades.length === 0 && autoMarca.trim()) {
+        marcaDesdeCampoEditadaRef.current = true;
+      } else if (compatibilidades.length === 1 && marcaDesdeCampoEditadaRef.current) {
+        compatModificadaRef.current = true;
+        setCompatibilidades((prev) =>
+          prev.length === 1 ? [{ ...prev[0], modelo: val.trim() }] : prev
+        );
+      }
+    },
+    [activeTab, compatibilidades.length, autoMarca]
+  );
+
   const handleAgregarFilaCompatibilidad = useCallback(() => {
+    compatModificadaRef.current = true;
     setCompatibilidades((prev) => [
       ...prev,
       {
@@ -531,15 +598,37 @@ export function useItemForm({
     ]);
   }, [autoMarca, autoModelo]);
 
-  const handleActualizarFilaCompatibilidad = useCallback((idx, campo, valor) => {
-    setCompatibilidades((prev) =>
-      prev.map((fila, i) => (i === idx ? { ...fila, [campo]: valor } : fila))
-    );
-  }, []);
+  const handleActualizarFilaCompatibilidad = useCallback(
+    (idx, campo, valor) => {
+      compatModificadaRef.current = true;
+      if (campo === "modelo") {
+        marcaDesdeCampoEditadaRef.current = false;
+      }
+      if (compatibilidades.length === 1 && idx === 0 && campo === "marca") {
+        setAutoMarca(valor);
+      }
+      setCompatibilidades((prev) =>
+        prev.map((fila, i) => (i === idx ? { ...fila, [campo]: valor } : fila))
+      );
+    },
+    [compatibilidades.length]
+  );
 
-  const handleQuitarFilaCompatibilidad = useCallback((idx) => {
-    setCompatibilidades((prev) => prev.filter((_, i) => i !== idx));
-  }, []);
+  const handleQuitarFilaCompatibilidad = useCallback(
+    (idx) => {
+      compatModificadaRef.current = true;
+      const siguientes = compatibilidades.filter((_, i) => i !== idx);
+      setCompatibilidades(siguientes);
+      if (activeTab === "AUTOMOTRIZ") {
+        if (siguientes.length === 0) {
+          setAutoMarca("");
+        } else if (siguientes.length === 1) {
+          setAutoMarca(siguientes[0].marca || "");
+        }
+      }
+    },
+    [compatibilidades, activeTab]
+  );
 
   // Verificación de duplicado en vivo (con debounce de 400ms)
   useDuplicadoNombre({ effectiveName, initialItem, setDuplicateWarning, setIsCheckingDuplicate });
@@ -760,22 +849,53 @@ export function useItemForm({
     setIsSaving(true);
     setSavingMode(modo);
     try {
-      // Armar compatibilidad de marca para automotriz (mantiene compatibilidad con columna legada)
-      let marcaComp = null;
-      if (activeTab === "AUTOMOTRIZ") {
-        const marcaTokens = [];
-        if (autoMarca.trim()) marcaTokens.push(autoMarca.trim());
-        if (autoModelo.trim()) marcaTokens.push(autoModelo.trim());
-        marcaComp = marcaTokens.length > 0 ? marcaTokens.join(", ") : null;
-      }
-      if (!marcaComp && compatPayload.length > 0) {
-        marcaComp = [...new Set(compatPayload.map((c) => c.marca))].join(", ").slice(0, 255);
+      // En AUTOMOTRIZ, si no hay filas de compatibilidad pero sí marca escrita, derivar una fila por marca
+      if (
+        activeTab === "AUTOMOTRIZ" &&
+        puedeGuardarCompatibilidad &&
+        compatPayload.length === 0 &&
+        autoMarca.trim()
+      ) {
+        const marcasUnicas = [];
+        const vistas = new Set();
+        for (const parte of autoMarca.split(",")) {
+          const limpia = parte.trim().replace(/\s+/g, " ");
+          if (limpia && !vistas.has(limpia.toLowerCase())) {
+            vistas.add(limpia.toLowerCase());
+            marcasUnicas.push(limpia);
+          }
+        }
+        const modeloForm = autoModelo.trim() || null;
+        for (const m of marcasUnicas) {
+          compatPayload.push({
+            marca: m,
+            modelo: marcasUnicas.length === 1 ? modeloForm : null,
+            anioDesde: null,
+            anioHasta: null,
+          });
+        }
       }
 
       const primerComponente = isService && kitComponentes.length > 0 ? kitComponentes[0] : null;
 
       const itemId = initialItem?.IdItem || initialItem?.id_item || createdItemIdRef.current;
       const esEdicionActual = Boolean(itemId);
+
+      // Armar marca de compatibilidad preservando datos previos si no se puede guardar compatibilidad o al editar en Residencial
+      let marcaComp = null;
+      if (!isService) {
+        if (esEdicionActual && !puedeGuardarCompatibilidad) {
+          marcaComp = initialItem?.CompatibilidadMarca ?? null;
+        } else if (compatPayload.length > 0) {
+          marcaComp = [...new Set(compatPayload.map((c) => c.marca))].join(", ").slice(0, 255);
+        } else if (activeTab === "AUTOMOTRIZ") {
+          marcaComp = autoMarca.trim() ? autoMarca.trim().slice(0, 255) : null;
+        } else if (esEdicionActual) {
+          marcaComp = autoMarca.trim()
+            ? autoMarca.trim().slice(0, 255)
+            : (initialItem?.CompatibilidadMarca ?? null);
+        }
+      }
 
       const payload = {
         Nombre: nombreFinal,
@@ -794,8 +914,18 @@ export function useItemForm({
             }),
         StockMinimo: isService ? 0 : Math.max(0, parseInt(stockMinimo || 2, 10)),
         CompatibilidadMarca: marcaComp,
-        TipoChip: activeTab === "AUTOMOTRIZ" ? autoChip.trim() || null : null,
-        Frecuencia: activeTab === "AUTOMOTRIZ" ? autoFrecuencia.trim() || null : null,
+        TipoChip:
+          activeTab === "AUTOMOTRIZ"
+            ? autoChip.trim() || null
+            : !isService && esEdicionActual
+              ? autoChip.trim() || initialItem?.TipoChip || null
+              : null,
+        Frecuencia:
+          activeTab === "AUTOMOTRIZ"
+            ? autoFrecuencia.trim() || null
+            : !isService && esEdicionActual
+              ? autoFrecuencia.trim() || initialItem?.Frecuencia || null
+              : null,
         Activo: Boolean(activo),
         CodigoUbicacion: !isService && codigoUbicacion.trim() ? codigoUbicacion.trim().toUpperCase() : null,
         CodigoBarras: isService ? null : (codigoBarras.trim() || null),
@@ -834,8 +964,16 @@ export function useItemForm({
         );
       }
 
-      // Guardar compatibilidad vehicular si es producto físico (o si ya existía en edición)
-      if (targetId && !isService && (compatPayload.length > 0 || Boolean(initialItem))) {
+      // Guardar compatibilidad vehicular solo si cargó bien y corresponde actualizarla
+      const debeGuardarCompatibilidad =
+        targetId &&
+        !isService &&
+        puedeGuardarCompatibilidad &&
+        (esEdicionActual
+          ? compatModificadaRef.current || marcaDesdeCampoEditadaRef.current
+          : compatPayload.length > 0);
+
+      if (debeGuardarCompatibilidad) {
         await itemsService.guardarCompatibilidad(targetId, compatPayload);
       }
 
@@ -867,6 +1005,8 @@ export function useItemForm({
         // Preparar formulario para la siguiente variante conservando atributos base
         createdItemIdRef.current = null;
         setCreatedItemId(null);
+        compatModificadaRef.current = false;
+        marcaDesdeCampoEditadaRef.current = false;
         setCodigoBarras("");
         setCodigoUbicacion("");
         setStockActual("0");
@@ -926,8 +1066,10 @@ export function useItemForm({
     setAutoSubtipo,
     autoMarca,
     setAutoMarca,
+    handleAutoMarcaChange,
     autoModelo,
     setAutoModelo,
+    handleAutoModeloChange,
     autoBotones,
     setAutoBotones,
     autoForja,
@@ -950,6 +1092,7 @@ export function useItemForm({
     handleMoverComponenteKit,
     compatibilidades,
     cargandoCompatibilidad,
+    marcaBloqueadaPorCompatibilidad,
     marcasVehiculo,
     cargarModelosDeMarca,
     obtenerModelosSugeridos,
@@ -1010,6 +1153,7 @@ export function useItemForm({
     categoriasFiltradas,
     editItemId,
     esEdicion,
+    esServicioEditado,
     stockLoRecibe: Boolean(stockLoRecibe),
     codigoGuardado,
     isGeneratingBarcode,

@@ -1,6 +1,23 @@
+import { useEffect, useRef } from "react";
 import Select from "../../../components/common/Select";
 
 export default function ConteoModal({ countModalItem, setCountModalItem, conteoFisico, setConteoFisico, conteoMotivo, setConteoMotivo, conteoComentario, setConteoComentario, countError, isSavingCount, handleGuardarConteo }) {
+  const inputConteoRef = useRef(null);
+
+  useEffect(() => {
+    if (!countModalItem) return;
+    const input = inputConteoRef.current;
+    if (!input) return;
+    input.focus();
+    input.select();
+  }, [countModalItem]);
+
+  const conteoTexto = String(conteoFisico ?? "").trim();
+  const conteoNumero = conteoTexto === "" ? NaN : Number(conteoTexto);
+  const diferenciaConteo = Number.isFinite(conteoNumero)
+    ? conteoNumero - Number(countModalItem.StockActual ?? 0)
+    : null;
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
       <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
@@ -62,22 +79,22 @@ export default function ConteoModal({ countModalItem, setCountModalItem, conteoF
             <div>
               <span className="text-[10px] font-bold uppercase text-blue-700">Diferencia</span>
               {(() => {
-                const n = Number(conteoFisico);
-                if (!Number.isFinite(n)) return <div className="text-xl font-black text-slate-400">-</div>;
-                const diff = n - Number(countModalItem.StockActual ?? 0);
-                if (diff === 0) {
+                if (diferenciaConteo === null) return <div className="text-xl font-black text-slate-400">-</div>;
+                if (diferenciaConteo === 0) {
                   return <div className="text-xl font-black text-blue-600">0 (Exacto)</div>;
                 }
                 return (
-                  <div className={`text-xl font-black ${diff > 0 ? "text-emerald-700" : "text-rose-700"}`}>
-                    {diff > 0 ? `+${diff}` : diff} piezas
+                  <div className={`text-xl font-black ${diferenciaConteo > 0 ? "text-emerald-700" : "text-rose-700"}`}>
+                    {diferenciaConteo > 0 ? `+${diferenciaConteo}` : diferenciaConteo} piezas
                   </div>
                 );
               })()}
               <span className="text-[10px] text-slate-400">
-                {Number(conteoFisico) - Number(countModalItem.StockActual ?? 0) < 0
+                {diferenciaConteo === null
+                  ? "Ingresa un conteo"
+                  : diferenciaConteo < 0
                   ? "Faltante / Merma"
-                  : Number(conteoFisico) - Number(countModalItem.StockActual ?? 0) > 0
+                  : diferenciaConteo > 0
                   ? "Excedente / Entrada"
                   : "Sin variación"}
               </span>
@@ -91,6 +108,7 @@ export default function ConteoModal({ countModalItem, setCountModalItem, conteoF
             </label>
             <div className="flex items-center gap-2">
               <input
+                ref={inputConteoRef}
                 type="number"
                 min="0"
                 step="1"
