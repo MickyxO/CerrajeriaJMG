@@ -4,6 +4,14 @@ import { round2 } from "../utils/formato";
 
 export const CartContext = createContext(null);
 
+const MAX_CANTIDAD = 9999;
+
+function clampCantidad(value) {
+	const num = Math.floor(Number(value));
+	if (!Number.isFinite(num) || num < 1) return 1;
+	return Math.min(MAX_CANTIDAD, num);
+}
+
 function normalizePrice(value) {
 	const num = Number(value);
 	return Number.isFinite(num) ? round2(num) : 0;
@@ -30,6 +38,12 @@ function sanitizeLine(raw) {
 	if (typeof raw.key !== "string" || !raw.key) return null;
 	if (!Number.isFinite(cantidad) || cantidad < 1) return null;
 	if (!Number.isFinite(precio) || precio < 0) return null;
+	const refaccionDeKey = typeof raw.refaccionDeKey === "string" ? raw.refaccionDeKey : null;
+	const rawPiezasPorServicio = Number(raw.piezasPorServicio);
+	const piezasPorServicio =
+		refaccionDeKey && Number.isFinite(rawPiezasPorServicio) && rawPiezasPorServicio > 0
+			? rawPiezasPorServicio
+			: null;
 	return {
 		key: raw.key,
 		tipo: typeof raw.tipo === "string" ? raw.tipo : "ITEM",
@@ -37,12 +51,45 @@ function sanitizeLine(raw) {
 		nombre: String(raw.nombre || "(sin nombre)"),
 		imagenUrl: typeof raw.imagenUrl === "string" ? raw.imagenUrl : null,
 		precio: round2(precio),
-		cantidad,
+		cantidad: Math.min(MAX_CANTIDAD, cantidad),
 		esServicio: Boolean(raw.esServicio),
 		nota: String(raw.nota || ""),
-		refaccionDeKey: typeof raw.refaccionDeKey === "string" ? raw.refaccionDeKey : null,
+		refaccionDeKey,
+		piezasPorServicio,
 		codigoUbicacion: typeof raw.codigoUbicacion === "string" ? raw.codigoUbicacion : "",
 	};
+}
+
+function completarPiezasPorServicio(lines) {
+	const porKey = new Map(lines.map((l) => [l.key, l]));
+	return lines.map((l) => {
+		if (!l.refaccionDeKey || (Number.isFinite(l.piezasPorServicio) && l.piezasPorServicio > 0)) {
+			return l;
+		}
+		const padre = porKey.get(l.refaccionDeKey);
+		const cantPadre = padre && padre.cantidad > 0 ? padre.cantidad : 1;
+		return {
+			...l,
+			piezasPorServicio: l.cantidad / cantPadre,
+		};
+	});
+}
+
+function escalarPiezasVinculadas(lines, parentKey, nuevaCantPadre, cantPadreAnterior) {
+	const baseAnterior = cantPadreAnterior > 0 ? cantPadreAnterior : 1;
+	return lines.map((l) => {
+		if (l.refaccionDeKey !== parentKey) return l;
+		const ratio =
+			Number.isFinite(l.piezasPorServicio) && l.piezasPorServicio > 0
+				? l.piezasPorServicio
+				: l.cantidad / baseAnterior;
+		const escalada = Math.min(MAX_CANTIDAD, Math.max(1, Math.round(ratio * nuevaCantPadre)));
+		return {
+			...l,
+			cantidad: escalada,
+			piezasPorServicio: ratio,
+		};
+	});
 }
 
 function loadCart(storageKey) {
@@ -54,7 +101,7 @@ function loadCart(storageKey) {
 			localStorage.removeItem(storageKey);
 			return initialState;
 		}
-		const lines = parsed.lines.map(sanitizeLine).filter(Boolean);
+		const lines = completarPiezasPorServicio(parsed.lines.map(sanitizeLine).filter(Boolean));
 		return lines.length ? { lines } : initialState;
 	} catch {
 		try {
@@ -92,21 +139,44 @@ function cartReducer(state, action) {
 				esServicio = false,
 				nota = "",
 				refaccionDeKey = null,
+				piezasPorServicio = null,
 				codigoUbicacion = "",
 			} = action.payload;
-			const nextQty = Math.max(1, Number(cantidad) || 1);
+			const nextQty = clampCantidad(cantidad);
 			const nextPrice = normalizePrice(precio);
+			const parentKey = refaccionDeKey || null;
+			const padre = parentKey ? state.lines.find((l) => l.key === parentKey) : null;
+			const cantPadre = padre && padre.cantidad > 0 ? padre.cantidad : 1;
 
 			const idx = state.lines.findIndex((l) => l.key === key);
 			if (idx >= 0) {
-				const lines = state.lines.slice();
-				const existing = lines[idx];
-				lines[idx] = {
+				const existing = state.lines[idx];
+				const nuevaCantidad = Math.min(MAX_CANTIDAD, existing.cantidad + nextQty);
+				const updatedLine = {
 					...existing,
-					cantidad: existing.cantidad + nextQty,
+					cantidad: nuevaCantidad,
+					...(existing.refaccionDeKey
+						? {
+								piezasPorServicio: (() => {
+									const p = state.lines.find((l) => l.key === existing.refaccionDeKey);
+									const basePadre = p && p.cantidad > 0 ? p.cantidad : 1;
+									return nuevaCantidad / basePadre;
+								})(),
+							}
+						: {}),
 				};
-				return { ...state, lines };
+				const nextLines = state.lines.map((l, i) => (i === idx ? updatedLine : l));
+				return {
+					...state,
+					lines: escalarPiezasVinculadas(nextLines, key, nuevaCantidad, existing.cantidad),
+				};
 			}
+
+			const ratioInicial = parentKey
+				? Number.isFinite(Number(piezasPorServicio)) && Number(piezasPorServicio) > 0
+					? Number(piezasPorServicio)
+					: nextQty / cantPadre
+				: null;
 
 			return {
 				...state,
@@ -122,7 +192,8 @@ function cartReducer(state, action) {
 						cantidad: nextQty,
 						esServicio: Boolean(esServicio),
 						nota: String(nota || ""),
-						refaccionDeKey: refaccionDeKey || null,
+						refaccionDeKey: parentKey,
+						piezasPorServicio: ratioInicial,
 						codigoUbicacion: String(codigoUbicacion || ""),
 					},
 				],
@@ -131,10 +202,25 @@ function cartReducer(state, action) {
 
 		case "SET_QTY": {
 			const { key, cantidad } = action.payload;
-			const nextQty = Math.max(1, Math.floor(Number(cantidad) || 1));
+			const target = state.lines.find((l) => l.key === key);
+			if (!target) return state;
+			const nextQty = clampCantidad(cantidad);
+			if (target.refaccionDeKey) {
+				const padre = state.lines.find((l) => l.key === target.refaccionDeKey);
+				const cantPadre = padre && padre.cantidad > 0 ? padre.cantidad : 1;
+				return {
+					...state,
+					lines: state.lines.map((l) =>
+						l.key === key
+							? { ...l, cantidad: nextQty, piezasPorServicio: nextQty / cantPadre }
+							: l
+					),
+				};
+			}
+			const updated = state.lines.map((l) => (l.key === key ? { ...l, cantidad: nextQty } : l));
 			return {
 				...state,
-				lines: state.lines.map((l) => (l.key === key ? { ...l, cantidad: nextQty } : l)),
+				lines: escalarPiezasVinculadas(updated, key, nextQty, target.cantidad),
 			};
 		}
 
@@ -157,25 +243,64 @@ function cartReducer(state, action) {
 
 		case "DEC": {
 			const { key } = action.payload;
+			const target = state.lines.find((l) => l.key === key);
+			if (!target) return state;
+			if (target.cantidad <= 1) {
+				return {
+					...state,
+					lines: state.lines.filter((l) => l.key !== key && l.refaccionDeKey !== key),
+				};
+			}
+			const nextQty = target.cantidad - 1;
+			if (target.refaccionDeKey) {
+				const padre = state.lines.find((l) => l.key === target.refaccionDeKey);
+				const cantPadre = padre && padre.cantidad > 0 ? padre.cantidad : 1;
+				return {
+					...state,
+					lines: state.lines.map((l) =>
+						l.key === key
+							? { ...l, cantidad: nextQty, piezasPorServicio: nextQty / cantPadre }
+							: l
+					),
+				};
+			}
+			const updated = state.lines.map((l) => (l.key === key ? { ...l, cantidad: nextQty } : l));
 			return {
 				...state,
-				lines: state.lines
-					.map((l) => (l.key === key ? { ...l, cantidad: l.cantidad - 1 } : l))
-					.filter((l) => l.cantidad > 0),
+				lines: escalarPiezasVinculadas(updated, key, nextQty, target.cantidad),
 			};
 		}
 
 		case "INC": {
 			const { key } = action.payload;
+			const target = state.lines.find((l) => l.key === key);
+			if (!target) return state;
+			const nextQty = Math.min(MAX_CANTIDAD, target.cantidad + 1);
+			if (target.refaccionDeKey) {
+				const padre = state.lines.find((l) => l.key === target.refaccionDeKey);
+				const cantPadre = padre && padre.cantidad > 0 ? padre.cantidad : 1;
+				return {
+					...state,
+					lines: state.lines.map((l) =>
+						l.key === key
+							? { ...l, cantidad: nextQty, piezasPorServicio: nextQty / cantPadre }
+							: l
+					),
+				};
+			}
+			const updated = state.lines.map((l) => (l.key === key ? { ...l, cantidad: nextQty } : l));
 			return {
 				...state,
-				lines: state.lines.map((l) => (l.key === key ? { ...l, cantidad: l.cantidad + 1 } : l)),
+				lines: escalarPiezasVinculadas(updated, key, nextQty, target.cantidad),
 			};
 		}
 
 		case "REMOVE": {
 			const { key } = action.payload;
-			return { ...state, lines: state.lines.filter((l) => l.key !== key) };
+			return {
+				...state,
+				lines: state.lines.filter((l) => l.key !== key && l.refaccionDeKey !== key),
+			};
 		}
 
 		case "CLEAR": {
@@ -215,6 +340,7 @@ function CartStore({ children, storageKey }) {
 				esServicio: Boolean(item.EsServicio),
 				nota: item.nota || "",
 				refaccionDeKey: item.refaccionDeKey || null,
+				piezasPorServicio: item.piezasPorServicio ?? null,
 				codigoUbicacion: item.CodigoUbicacion || item.codigoUbicacion || "",
 			},
 		});
