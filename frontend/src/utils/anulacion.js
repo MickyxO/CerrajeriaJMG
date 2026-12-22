@@ -14,7 +14,7 @@ function claveDia(value) {
 }
 
 // Pista para el usuario: true si la venta es de un día calendario anterior al de hoy (hora local del equipo).
-// La decisión real la toma el backend: también exige administrador si la venta es de un corte ya cerrado.
+// La decisión real la toma el backend según si la venta pertenece al periodo de la caja abierta actual.
 export function esVentaDiaAnterior(fechaVenta) {
   if (!fechaVenta) return false;
   const dia = claveDia(fechaVenta);
@@ -34,8 +34,6 @@ export function textoAnulacion({ diaAnterior, esEfectivo }) {
     ? "La venta es de un corte anterior o ya cerrado: se regresarán las piezas al inventario y se registrará hoy una devolución en efectivo que baja el efectivo de la caja abierta. El corte de aquel día no se modifica."
     : "La venta es de un corte anterior o ya cerrado: se regresarán las piezas al inventario y se registrará hoy una devolución que resta de las ventas netas de hoy (no afecta el efectivo).";
 }
-
-export const MENSAJE_SOLO_ADMIN = "Solo un administrador puede anular ventas de días anteriores o de un corte de caja ya cerrado.";
 
 export function formatoFechaAnulacion(value) {
   if (!value) return null;

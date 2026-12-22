@@ -511,7 +511,7 @@ router.get("/itemporcodigo/:codigo", requireAuth, ItemsController.getPorCodigo);
  *     tags:
  *       - Items
  *     summary: Generar códigos de barras internos EAN-13 para productos físicos activos sin código
- *     description: "Asigna códigos internos (prefijo 20 + id a 10 dígitos + verificador EAN-13) sin reemplazar códigos existentes ni asignar a servicios o inactivos. Con todos=true requiere rol administrador."
+ *     description: "Asigna códigos internos (prefijo 20 + id a 10 dígitos + verificador EAN-13) sin reemplazar códigos existentes ni asignar a servicios o inactivos."
  *     requestBody:
  *       required: true
  *       content:
@@ -542,8 +542,6 @@ router.get("/itemporcodigo/:codigo", requireAuth, ItemsController.getPorCodigo);
  *         description: Solicitud inválida
  *       401:
  *         description: Sesión requerida
- *       403:
- *         description: Solo un administrador puede usar todos:true
  *       500:
  *         description: Error interno del servidor
  */

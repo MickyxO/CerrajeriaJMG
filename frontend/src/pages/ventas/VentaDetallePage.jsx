@@ -6,10 +6,8 @@ import TicketTermico from "../../components/ticket/TicketTermico";
 import { useImpresionTicket } from "../../components/ticket/useImpresionTicket";
 import { formatFechaHoraDetallada, formatMoney } from "../../utils/formato";
 import { esVentaAnulada, normalizeLinea, normalizeVentaDetalle, ventaATicketProps } from "../../utils/ventas";
-import { Ban, AlertTriangle } from "lucide-react";
+import { Ban } from "lucide-react";
 import {
-  MENSAJE_SOLO_ADMIN,
-  esUsuarioAdmin,
   esVentaDiaAnterior,
   formatoFechaAnulacion,
   motivoAnulacionValido,
@@ -56,8 +54,6 @@ export default function VentaDetallePage() {
 
   const diaAnterior = useMemo(() => esVentaDiaAnterior(venta?.FechaVenta), [venta]);
   const esEfectivo = String(venta?.MetodoPago ?? "").toLowerCase() === "efectivo";
-  // Si el rol viene en la sesión y no es admin, se avisa de antemano; si no viene, decide el backend (403).
-  const anulacionBloqueada = diaAnterior && Boolean(user?.rol) && !esUsuarioAdmin(user);
   const fechaAnulacionTxt = formatoFechaAnulacion(venta?.FechaAnulacion);
 
   const { handlePrintTicket } = useImpresionTicket();
@@ -162,12 +158,6 @@ export default function VentaDetallePage() {
           <p className="text-xs text-rose-700 font-medium max-w-xl">
             {textoAnulacion({ diaAnterior, esEfectivo })}
           </p>
-          {anulacionBloqueada && (
-            <div className="flex items-center gap-2 max-w-xl p-3 bg-amber-50 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>{MENSAJE_SOLO_ADMIN}</span>
-            </div>
-          )}
           <input
             type="text"
             value={motivoAnular}
@@ -193,7 +183,7 @@ export default function VentaDetallePage() {
             <button
               type="button"
               onClick={handleAnular}
-              disabled={isAnulando || anulacionBloqueada || !motivoAnulacionValido(motivoAnular)}
+              disabled={isAnulando || !motivoAnulacionValido(motivoAnular)}
               className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-2xl text-xs font-black shadow-md shadow-rose-200 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isAnulando ? "Anulando..." : "Confirmar Anulación Definitiva"}

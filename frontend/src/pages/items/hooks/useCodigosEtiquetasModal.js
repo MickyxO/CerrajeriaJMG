@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { itemsService } from "../../../services/items.service";
-import { esUsuarioAdmin } from "../../../utils/anulacion";
 import {
   FORMATOS_ETIQUETA,
   MAX_ETIQUETAS_IMPRESION,
@@ -33,13 +32,10 @@ function extraerCodigo(item) {
 export function useCodigosEtiquetasModal({
   items = [],
   setItems,
-  user,
   confirm,
   preselectedItemId = null,
   onClose,
 }) {
-  const esAdmin = esUsuarioAdmin(user);
-
   const [busqueda, setBusqueda] = useState("");
   const [filtroCodigo, setFiltroCodigo] = useState("TODOS"); // TODOS | CON_CODIGO | SIN_CODIGO
   const [limiteVisible, setLimiteVisible] = useState(TANDA_VISIBLE);
@@ -308,7 +304,7 @@ export function useCodigosEtiquetasModal({
   );
 
   const handleGenerarFaltantes = useCallback(async () => {
-    if (!esAdmin || resumen.sinCodigo === 0 || isGenerating) return;
+    if (resumen.sinCodigo === 0 || isGenerating) return;
     setErrorMsg(null);
     setResultadoMsg(null);
 
@@ -335,7 +331,7 @@ export function useCodigosEtiquetasModal({
     } finally {
       setIsGenerating(false);
     }
-  }, [esAdmin, resumen.sinCodigo, isGenerating, confirm, aplicarCodigosGenerados]);
+  }, [resumen.sinCodigo, isGenerating, confirm, aplicarCodigosGenerados]);
 
   const handleGenerarSeleccion = useCallback(async () => {
     const ids = seleccionadosDetalle.sinCodigoIds;
@@ -376,7 +372,6 @@ export function useCodigosEtiquetasModal({
   }, [puedeImprimir, imprimirEtiquetas, seleccionadosDetalle.paraImprimir, formato, mostrarPrecio, mostrarUbicacion]);
 
   return {
-    esAdmin,
     busqueda,
     handleBusquedaChange,
     filtroCodigo,

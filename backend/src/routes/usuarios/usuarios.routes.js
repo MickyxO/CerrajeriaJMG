@@ -121,6 +121,10 @@ router.post("/postusuario", requireAuth, requireAdmin, UsuariosController.create
  *     tags:
  *       - Usuarios
  *     summary: Actualizar un usuario existente
+ *     description: >
+ *       Un administrador puede editar a cualquier usuario, pero no puede desactivarse ni quitarse
+ *       el rol de administrador a sí mismo, ni dejar el sistema sin al menos un administrador activo.
+ *       Un empleado solo puede editar su propia ficha, sin cambiar su rol ni desactivarse.
  *     parameters:
  *       - in: path
  *         name: id
@@ -150,7 +154,11 @@ router.post("/postusuario", requireAuth, requireAdmin, UsuariosController.create
  *       200:
  *         description: Usuario actualizado exitosamente
  *       400:
- *         description: Error de validación
+ *         description: Error de validación, intento de autodesactivación/cambio de rol propio o último administrador activo
+ *       403:
+ *         description: Un empleado intentó editar a otro usuario, cambiar su rol o desactivarse
+ *       409:
+ *         description: El username ya está en uso
  *       500:
  *         description: Error interno del servidor
  */
@@ -162,7 +170,8 @@ router.put("/putusuario/:id", requireAuth, UsuariosController.update);
  *   delete:
  *     tags:
  *       - Usuarios
- *     summary: Desactivar (eliminar lógicamente) un usuario por ID
+ *     summary: Desactivar (eliminar lógicamente) un usuario por ID (solo administrador)
+ *     description: No permite desactivar al propio usuario ni dejar el sistema sin al menos un administrador activo.
  *     parameters:
  *       - in: path
  *         name: id
@@ -174,7 +183,9 @@ router.put("/putusuario/:id", requireAuth, UsuariosController.update);
  *       200:
  *         description: Usuario desactivado exitosamente
  *       400:
- *         description: No se puede eliminar
+ *         description: No se puede desactivar (usuario propio o último administrador activo)
+ *       403:
+ *         description: Requiere rol administrador
  *       500:
  *         description: Error interno del servidor
  */

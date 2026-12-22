@@ -73,8 +73,10 @@ export default function UsuariosPage() {
   const isEditing = Boolean(form?.IdUsuario);
   const currentUserId = currentUser?.IdUsuario ?? currentUser?.id_usuario ?? null;
   const isAdmin = esUsuarioAdmin(currentUser);
+  const isEditingSelf = isEditing && currentUserId !== null && form?.IdUsuario === currentUserId;
   // Un administrador puede editar a cualquier usuario; un empleado solo a sí mismo
-  const canEditSelectedUser = isAdmin || (isEditing && currentUserId !== null && form?.IdUsuario === currentUserId);
+  const canEditSelectedUser = isAdmin || isEditingSelf;
+  const canEditRoleAndStatus = isAdmin && canEditSelectedUser && !isEditingSelf;
   const showEmptyState = !isAdmin && !isEditing;
 
   const usuarios = useMemo(() => {
@@ -617,7 +619,7 @@ export default function UsuariosPage() {
                     <Select
                       value={form.Rol}
                       onChange={(e) => setForm((s) => ({ ...s, Rol: e.target.value }))}
-                      disabled={!isAdmin || !canEditSelectedUser}
+                      disabled={!canEditRoleAndStatus}
                       size="lg"
                       options={[
                         { value: "empleado", label: "Empleado" },
@@ -632,14 +634,14 @@ export default function UsuariosPage() {
                     </label>
                     <label
                       className={`flex items-center gap-2.5 p-2.5 bg-slate-50 rounded-2xl border border-slate-200 ${
-                        !isAdmin || !canEditSelectedUser ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
+                        !canEditRoleAndStatus ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
                       }`}
                     >
                       <input
                         type="checkbox"
                         checked={Boolean(form.Activo)}
                         onChange={(e) => setForm((s) => ({ ...s, Activo: e.target.checked }))}
-                        disabled={!isAdmin || !canEditSelectedUser}
+                        disabled={!canEditRoleAndStatus}
                         className="rounded text-indigo-600 focus:ring-indigo-500 w-4 h-4"
                       />
                       <span className="text-xs font-bold text-slate-700">
@@ -648,9 +650,9 @@ export default function UsuariosPage() {
                     </label>
                   </div>
                 </div>
-                {!isAdmin && isEditing && canEditSelectedUser && (
+                {isEditingSelf && (
                   <p className="text-[11px] text-slate-400 font-medium mt-1">
-                    Solo un administrador puede cambiar el rol o el estado.
+                    No puedes desactivarte ni cambiar tu propio rol.
                   </p>
                 )}
               </div>
@@ -704,7 +706,7 @@ export default function UsuariosPage() {
                 <button
                   type="button"
                   onClick={() => void deactivateSelected()}
-                  disabled={isSaving || !canEditSelectedUser}
+                  disabled={isSaving || !canEditSelectedUser || isEditingSelf}
                   className="w-full sm:w-auto px-4 py-3 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-2xl font-black text-sm transition-all border border-rose-200 disabled:opacity-50"
                 >
                   Desactivar
