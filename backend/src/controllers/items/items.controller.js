@@ -1,6 +1,5 @@
 const ItemsService = require("../../services/items/items.service");
 const CodigosBarrasService = require("../../services/items/codigosBarras.service");
-const SesionService = require("../../services/auth/sesion.service");
 const { MAX_ID_ITEM } = require("../../utils/codigoInterno");
 const MAX_PG_INT = 2147483647;
 const ItemComponentesService = require("../../services/items/itemComponentes.service");
@@ -215,12 +214,6 @@ class ItemsController {
             if (tieneTodos) {
                 if (body.todos !== true) {
                     return res.status(400).json({ error: "El campo todos debe ser true." });
-                }
-                if (!SesionService.esAdmin(req.user)) {
-                    return res.status(403).json({
-                        error: "Solo un administrador puede generar códigos para todos los productos.",
-                        code: "FORBIDDEN",
-                    });
                 }
                 const resultado = await CodigosBarrasService.generarCodigosBarras({ todos: true });
                 return res.status(200).json(resultado);

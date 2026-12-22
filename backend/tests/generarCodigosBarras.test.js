@@ -85,7 +85,7 @@ describe("POST /generarcodigosbarras - autenticación, roles y validaciones", ()
         expect(res.status).toBe(401);
     });
 
-    test("todos: true devuelve 403 a empleado y 200 a admin y administrador", async () => {
+    test("todos: true devuelve 200 a empleado, admin y administrador", async () => {
         sesionSpy.mockRestore();
         sesionSpy = mockSesion(USUARIO_EMPLEADO);
 
@@ -93,7 +93,8 @@ describe("POST /generarcodigosbarras - autenticación, roles y validaciones", ()
             .post("/generarcodigosbarras")
             .set(AUTH_HEADER)
             .send({ todos: true });
-        expect(resEmp.status).toBe(403);
+        expect(resEmp.status).toBe(200);
+        expect(resEmp.body).toEqual({ generados: [], omitidos: [] });
 
         // Con rol "admin"
         sesionSpy.mockRestore();

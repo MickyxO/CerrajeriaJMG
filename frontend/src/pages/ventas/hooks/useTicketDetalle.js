@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { ventasService } from "../../../services/ventas.service";
 import { normalizeLinea, esVentaAnulada } from "../../../utils/ventas";
 import { useImpresionTicket } from "../../../components/ticket/useImpresionTicket";
-import { esUsuarioAdmin, esVentaDiaAnterior, formatoFechaAnulacion } from "../../../utils/anulacion";
+import { esVentaDiaAnterior, formatoFechaAnulacion } from "../../../utils/anulacion";
 
 export default function useTicketDetalle({ user, loadVentas }) {
   // Estado del modal de detalle de ticket
@@ -44,7 +44,7 @@ export default function useTicketDetalle({ user, loadVentas }) {
     setShowAnularModal(false);
   }
 
-  // Anular ticket: regresa inventario; si es de un día anterior (solo admin) registra devolución en la caja de hoy
+  // Anular ticket: regresa inventario; si es de un día anterior o corte cerrado registra devolución en la caja de hoy
   async function handleAnularTicket() {
     if (!ticketDetalle?.id_venta && !ticketDetalle?.IdVenta) return;
     const id = ticketDetalle?.IdVenta ?? ticketDetalle?.id_venta;
@@ -81,8 +81,6 @@ export default function useTicketDetalle({ user, loadVentas }) {
   );
   const ticketEsEfectivo =
     String(ticketDetalle?.MetodoPago ?? ticketDetalle?.metodo_pago ?? "").toLowerCase() === "efectivo";
-  // Si el rol viene en la sesión y no es admin, se avisa de antemano; si no viene, decide el backend (403).
-  const anulacionBloqueada = ticketDiaAnterior && Boolean(user?.rol) && !esUsuarioAdmin(user);
   const ticketAnulacionFecha = formatoFechaAnulacion(ticketDetalle?.FechaAnulacion ?? ticketDetalle?.fecha_anulacion);
   const ticketAnulacionMotivo = ticketDetalle?.MotivoAnulacion ?? ticketDetalle?.motivo_anulacion ?? null;
 
@@ -106,7 +104,6 @@ export default function useTicketDetalle({ user, loadVentas }) {
     detalleLineas,
     ticketDiaAnterior,
     ticketEsEfectivo,
-    anulacionBloqueada,
     ticketAnulacionFecha,
     ticketAnulacionMotivo,
     ticketEsAnulado,

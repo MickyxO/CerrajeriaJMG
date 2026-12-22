@@ -450,13 +450,13 @@ class VentaService {
     //      a) SIN devolución: la venta pertenece al periodo de la caja ABIERTA actual. No se registra
     //         movimiento de caja; la venta sale de las ventas y el efectivo calculado baja una sola vez.
     //      b) CON devolución: la venta es de un corte ya cerrado (día anterior, o su caja ya cerró, o no
-    //         hay caja abierta). Solo administrador; se registra hoy un movimiento DEVOLUCION y la venta
-    //         queda con anulada_con_devolucion = TRUE (sigue contando en su día).
+    //         hay caja abierta). Se registra hoy un movimiento DEVOLUCION y la venta queda con
+    //         anulada_con_devolucion = TRUE (sigue contando en su día).
     //    Los montos de la venta NO se ponen en 0; se guarda fecha/usuario/motivo de anulación.
     // =========================================================================
-    async anularVenta(idVenta, { idUsuario, motivo, esAdmin = false } = {}) {
+    async anularVenta(idVenta, { idUsuario, motivo } = {}) {
         const id = Number(idVenta);
-        if (!Number.isFinite(id) || id <= 0) throw this._errorHttp(400, "ID de venta inválido.");
+        if (!Number.isInteger(id) || id <= 0 || id > 2147483647) throw this._errorHttp(400, "ID de venta inválido.");
 
         const motivoTxt = (motivo ?? '').toString().trim();
         if (motivoTxt.length < 3) {
@@ -493,10 +493,6 @@ class VentaService {
             const cajaAbierta = resCaja.rows[0] ?? null;
             const sinDevolucion = Boolean(cajaAbierta && cajaAbierta.en_periodo);
             const conDevolucion = !sinDevolucion;
-
-            if (conDevolucion && !esAdmin) {
-                throw this._errorHttp(403, "Solo un administrador puede anular ventas de días anteriores o de un corte de caja ya cerrado.");
-            }
 
             const total = Number(venta.total ?? 0);
             const metodoPago = (venta.metodo_pago ?? '').toString();

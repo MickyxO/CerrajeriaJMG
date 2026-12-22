@@ -119,22 +119,33 @@ describe("POST /anularventa/:id - Anulación de ventas (mismo día y devolucione
     expect(consultas()).not.toContain("BEGIN");
   });
 
-  it("Día anterior como empleado: HTTP 403, rollback y sin cambios de stock ni caja", async () => {
-    prepararVenta({ idVenta: 103, esHoy: false });
+  it("Día anterior como empleado (Efectivo): HTTP 200, revierte stock y registra DEVOLUCION a nombre del empleado", async () => {
+    prepararVenta({ idVenta: 103, total: 350, metodo: "Efectivo", esHoy: false });
     mockSesion(USUARIO_EMPLEADO);
 
     const res = await request(app)
       .post("/anularventa/103").set(AUTH_HEADER)
-      .send({ idUsuario: 2, motivo: "Cliente se arrepintió" });
+      .send({ idUsuario: 999, motivo: "Cliente se arrepintió" });
 
-    expect(res.status).toBe(403);
-    expect(res.body.error).toContain("administrador");
+    expect(res.status).toBe(200);
+    expect(res.body.result).toMatchObject({ idVenta: 103, yaAnulada: false, devolucionRegistrada: true });
 
     const queries = consultas();
-    expect(queries).toContain("ROLLBACK");
-    expect(queries).not.toContain("COMMIT");
-    expect(queries.find((q) => q.includes("UPDATE items"))).toBeUndefined();
-    expect(queries.find((q) => q.includes("INSERT INTO movimientos_caja"))).toBeUndefined();
+    expect(queries).toContain("BEGIN");
+    expect(queries).toContain("COMMIT");
+    expect(queries).not.toContain("ROLLBACK");
+    expect(queries.find((q) => q.includes("stock_actual + s.qty"))).toBeDefined();
+
+    // La devolución y la anulación quedan a nombre del empleado de la sesión (id 2), no del body
+    const mov = mockClient.query.mock.calls.find((c) => textoSql(c[0]).includes("INSERT INTO movimientos_caja"));
+    expect(mov).toBeDefined();
+    expect(textoSql(mov[0])).toContain("'DEVOLUCION'");
+    expect(mov[1]).toEqual([1, 350, "Devolución venta #103", USUARIO_EMPLEADO.id_usuario, "Efectivo", 103]);
+
+    const upd = mockClient.query.mock.calls.find((c) => textoSql(c[0]).includes("UPDATE ventas"));
+    expect(upd).toBeDefined();
+    expect(upd[1][0]).toBe(USUARIO_EMPLEADO.id_usuario);
+    expect(upd[1][4]).toBe(true);
   });
 
   it("Día anterior como admin (Efectivo): exige caja abierta y registra DEVOLUCION en efectivo ligada a la venta", async () => {
@@ -189,31 +200,22 @@ describe("POST /anularventa/:id - Anulación de ventas (mismo día y devolucione
     expect(consultas().find((q) => q.includes("UPDATE caja"))).toBeUndefined();
   });
 
-  it("Mismo día pero con su caja ya cerrada (hay otra caja abierta): empleado 403; admin registra DEVOLUCION y marca anulada_con_devolucion", async () => {
+  it("Mismo día pero con su caja ya cerrada (hay otra caja abierta): empleado registra DEVOLUCION a su nombre y marca anulada_con_devolucion", async () => {
     // La venta es de hoy, pero anterior a la apertura de la caja abierta actual (en_periodo = false)
     prepararVenta({ idVenta: 109, total: 250, metodo: "Efectivo", esHoy: false });
     mockSesion(USUARIO_EMPLEADO);
 
-    const denegado = await request(app)
-      .post("/anularventa/109").set(AUTH_HEADER)
-      .send({ idUsuario: 2, motivo: "Error de captura" });
-    expect(denegado.status).toBe(403);
-    expect(denegado.body.error).toContain("corte");
-    expect(consultas().find((q) => q.includes("INSERT INTO movimientos_caja"))).toBeUndefined();
-
-    jest.clearAllMocks();
-    prepararVenta({ idVenta: 109, total: 250, metodo: "Efectivo", esHoy: false });
-    mockSesion(USUARIO_ADMIN);
-
     const res = await request(app)
       .post("/anularventa/109").set(AUTH_HEADER)
-      .send({ idUsuario: 1, motivo: "Error de captura" });
+      .send({ idUsuario: 2, motivo: "Error de captura" });
     expect(res.status).toBe(200);
     expect(res.body.result.devolucionRegistrada).toBe(true);
 
     const mov = mockClient.query.mock.calls.find((c) => textoSql(c[0]).includes("INSERT INTO movimientos_caja"));
-    expect(mov[1]).toEqual([1, 250, "Devolución venta #109", 1, "Efectivo", 109]);
+    expect(mov).toBeDefined();
+    expect(mov[1]).toEqual([1, 250, "Devolución venta #109", USUARIO_EMPLEADO.id_usuario, "Efectivo", 109]);
     const upd = mockClient.query.mock.calls.find((c) => textoSql(c[0]).includes("UPDATE ventas"));
+    expect(upd[1][0]).toBe(USUARIO_EMPLEADO.id_usuario);
     expect(upd[1][4]).toBe(true);
   });
 

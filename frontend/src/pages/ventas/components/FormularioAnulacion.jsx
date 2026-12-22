@@ -1,10 +1,8 @@
-import { AlertTriangle } from "lucide-react";
-import { MENSAJE_SOLO_ADMIN, motivoAnulacionValido, textoAnulacion } from "../../../utils/anulacion";
+import { motivoAnulacionValido, textoAnulacion } from "../../../utils/anulacion";
 
 export default function FormularioAnulacion({
   ticketDiaAnterior,
   ticketEsEfectivo,
-  anulacionBloqueada,
   motivoAnular,
   setMotivoAnular,
   isAnulando,
@@ -25,12 +23,6 @@ export default function FormularioAnulacion({
                 <p className="text-xs text-rose-700 font-medium">
                   {textoAnulacion({ diaAnterior: ticketDiaAnterior, esEfectivo: ticketEsEfectivo })}
                 </p>
-                {anulacionBloqueada && (
-                  <div className="flex items-center gap-1.5 p-2 bg-amber-50 text-amber-800 border border-amber-200 rounded-lg text-xs font-bold">
-                    <AlertTriangle className="h-4 w-4 shrink-0" />
-                    <span>{MENSAJE_SOLO_ADMIN}</span>
-                  </div>
-                )}
                 <input
                   type="text"
                   value={motivoAnular}
@@ -58,7 +50,7 @@ export default function FormularioAnulacion({
                   <button
                     type="button"
                     onClick={handleAnularTicket}
-                    disabled={isAnulando || anulacionBloqueada || !motivoAnulacionValido(motivoAnular)}
+                    disabled={isAnulando || !motivoAnulacionValido(motivoAnular)}
                     className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isAnulando ? "Anulando..." : "Confirmar Anulación"}

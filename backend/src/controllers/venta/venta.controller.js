@@ -1,5 +1,4 @@
 const VentaService = require("../../services/venta/venta.service");
-const SesionService = require("../../services/auth/sesion.service");
 
 class VentaController {
 
@@ -151,7 +150,7 @@ class VentaController {
 		}
 	}
 
-	// POST: Anular venta (revierte inventario; las de días anteriores generan devolución en la caja de hoy, solo admin)
+	// POST: Anular venta (revierte inventario; las de días anteriores o de corte cerrado generan devolución en la caja de hoy)
 	async anular(req, res) {
 		try {
 			const id = req.params.id;
@@ -159,9 +158,7 @@ class VentaController {
 			const idUsuario = body.idUsuario ?? body.IdUsuario;
 			const motivo = body.motivo ?? body.Motivo;
 
-			const esAdmin = SesionService.esAdmin(req.user);
-
-			const result = await VentaService.anularVenta(id, { idUsuario, motivo, esAdmin });
+			const result = await VentaService.anularVenta(id, { idUsuario, motivo });
 			return res.status(200).json({ message: result.yaAnulada ? "Venta ya estaba anulada." : "Venta anulada.", result });
 		} catch (err) {
 			return res.status(err.status || 400).json({ error: err.message });

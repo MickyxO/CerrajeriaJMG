@@ -84,6 +84,204 @@ describe("Autenticación por sesión", () => {
     const rol = await request(app).put("/putusuario/2").set(AUTH_HEADER).send({ Rol: "admin" });
     expect(rol.status).toBe(403);
   });
+
+  it("Un empleado no puede crear ni desactivar usuarios (403)", async () => {
+    validarSpy = jest.spyOn(SesionService, "validar").mockResolvedValue(USUARIO_EMPLEADO);
+
+    const crear = await request(app)
+      .post("/postusuario")
+      .set(AUTH_HEADER)
+      .send({ NombreCompleto: "Nuevo", Username: "nuevo", PinAcceso: "clave1.", Rol: "empleado" });
+    expect(crear.status).toBe(403);
+
+    const desactivarOtro = await request(app).delete("/deleteusuario/1").set(AUTH_HEADER);
+    expect(desactivarOtro.status).toBe(403);
+
+    const desactivarPropio = await request(app).put("/putusuario/2").set(AUTH_HEADER).send({ Activo: false });
+    expect(desactivarPropio.status).toBe(403);
+  });
+
+  it("Un administrador no puede desactivarse ni quitarse el rol de administrador (400)", async () => {
+    validarSpy = jest.spyOn(SesionService, "validar").mockResolvedValue(USUARIO_ADMIN);
+
+    const desactivar = await request(app)
+      .put("/putusuario/1")
+      .set(AUTH_HEADER)
+      .send({ Activo: false });
+    expect(desactivar.status).toBe(400);
+    expect(desactivar.body.error).toMatch(/desactivar/i);
+
+    const quitarRol = await request(app)
+      .put("/putusuario/1")
+      .set(AUTH_HEADER)
+      .send({ Rol: "empleado" });
+    expect(quitarRol.status).toBe(400);
+    expect(quitarRol.body.error).toMatch(/rol/i);
+
+    const borrarPropio = await request(app).delete("/deleteusuario/1").set(AUTH_HEADER);
+    expect(borrarPropio.status).toBe(400);
+  });
+
+  it("No se puede dejar cero administradores activos al actualizar o desactivar (400 con bloqueo FOR UPDATE)", async () => {
+    validarSpy = jest.spyOn(SesionService, "validar").mockResolvedValue(USUARIO_ADMIN);
+
+    const consultas = [];
+    mockClient.query.mockImplementation(async (sql) => {
+      const text = sqlDe(sql);
+      consultas.push(text);
+      if (text.includes("FROM usuarios") && text.includes("FOR UPDATE")) {
+        // Solo queda el usuario 5 como administrador activo
+        return { rows: [{ id_usuario: 5 }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+
+    const resQuitarRol = await request(app)
+      .put("/putusuario/5")
+      .set(AUTH_HEADER)
+      .send({ Rol: "empleado" });
+    expect(resQuitarRol.status).toBe(400);
+    expect(resQuitarRol.body.error).toMatch(/administrador activo/i);
+    expect(consultas).toContain("BEGIN");
+    expect(consultas).toContain("ROLLBACK");
+    expect(consultas.some((q) => q.includes("FOR UPDATE"))).toBe(true);
+    expect(consultas.some((q) => q.includes("UPDATE usuarios"))).toBe(false);
+
+    consultas.length = 0;
+    const resDesactivar = await request(app)
+      .put("/putusuario/5")
+      .set(AUTH_HEADER)
+      .send({ Activo: false });
+    expect(resDesactivar.status).toBe(400);
+    expect(resDesactivar.body.error).toMatch(/administrador activo/i);
+    expect(consultas).toContain("ROLLBACK");
+
+    consultas.length = 0;
+    const resDelete = await request(app).delete("/deleteusuario/5").set(AUTH_HEADER);
+    expect(resDelete.status).toBe(400);
+    expect(resDelete.body.error).toMatch(/administrador activo/i);
+    expect(consultas).toContain("BEGIN");
+    expect(consultas).toContain("ROLLBACK");
+    expect(consultas.some((q) => q.includes("FOR UPDATE"))).toBe(true);
+    expect(consultas.some((q) => q.includes("UPDATE usuarios"))).toBe(false);
+  });
+
+  it("Permite degradar o desactivar a otro administrador cuando queda al menos otro activo (200)", async () => {
+    validarSpy = jest.spyOn(SesionService, "validar").mockResolvedValue(USUARIO_ADMIN);
+
+    mockClient.query.mockImplementation(async (sql) => {
+      const text = sqlDe(sql);
+      if (text.includes("FROM usuarios") && text.includes("FOR UPDATE")) {
+        return { rows: [{ id_usuario: 1 }, { id_usuario: 5 }], rowCount: 2 };
+      }
+      if (text.includes("UPDATE usuarios SET")) {
+        return {
+          rows: [{ id_usuario: 5, nombre_completo: "Otro Admin", username: "otro", rol: "empleado", activo: true }],
+          rowCount: 1,
+        };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+
+    const resUpdate = await request(app)
+      .put("/putusuario/5")
+      .set(AUTH_HEADER)
+      .send({ Rol: "empleado" });
+    expect(resUpdate.status).toBe(200);
+    expect(mockClient.query).toHaveBeenCalledWith("COMMIT");
+
+    const resDelete = await request(app).delete("/deleteusuario/5").set(AUTH_HEADER);
+    expect(resDelete.status).toBe(200);
+  });
+
+  it("Rechaza ID fuera del rango INTEGER con 400 en PUT y DELETE de usuarios", async () => {
+    validarSpy = jest.spyOn(SesionService, "validar").mockResolvedValue(USUARIO_ADMIN);
+
+    const resPut = await request(app)
+      .put("/putusuario/2147483648")
+      .set(AUTH_HEADER)
+      .send({ NombreCompleto: "X" });
+    expect(resPut.status).toBe(400);
+
+    const resDel = await request(app).delete("/deleteusuario/2147483648").set(AUTH_HEADER);
+    expect(resDel.status).toBe(400);
+  });
+
+  it.each([false, "false", "FALSE", " false ", 0, "0"])(
+    "Rechaza autodesactivación con Activo=%j (400 admin, 403 empleado) sin ejecutar UPDATE",
+    async (activo) => {
+      jest.clearAllMocks();
+      validarSpy = jest.spyOn(SesionService, "validar").mockResolvedValue(USUARIO_ADMIN);
+
+      const resAdmin = await request(app)
+        .put("/putusuario/1")
+        .set(AUTH_HEADER)
+        .send({ Activo: activo });
+      expect(resAdmin.status).toBe(400);
+      expect(resAdmin.body.error).toMatch(/desactivar/i);
+      expect(
+        mockClient.query.mock.calls.some(([sql]) => sqlDe(sql).includes("UPDATE usuarios"))
+      ).toBe(false);
+      expect(
+        mockPool.query.mock.calls.some(([sql]) => sqlDe(sql).includes("UPDATE usuarios"))
+      ).toBe(false);
+
+      validarSpy.mockRestore();
+      jest.clearAllMocks();
+      validarSpy = jest.spyOn(SesionService, "validar").mockResolvedValue(USUARIO_EMPLEADO);
+
+      const resEmp = await request(app)
+        .put("/putusuario/2")
+        .set(AUTH_HEADER)
+        .send({ Activo: activo });
+      expect(resEmp.status).toBe(403);
+      expect(resEmp.body.error).toMatch(/desactivar/i);
+      expect(
+        mockClient.query.mock.calls.some(([sql]) => sqlDe(sql).includes("UPDATE usuarios"))
+      ).toBe(false);
+      expect(
+        mockPool.query.mock.calls.some(([sql]) => sqlDe(sql).includes("UPDATE usuarios"))
+      ).toBe(false);
+    }
+  );
+
+  it.each([null, {}, "quizas"])(
+    "Rechaza Activo inválido=%j con 400 sin ejecutar UPDATE",
+    async (activo) => {
+      jest.clearAllMocks();
+      validarSpy = jest.spyOn(SesionService, "validar").mockResolvedValue(USUARIO_ADMIN);
+
+      const resAdmin = await request(app)
+        .put("/putusuario/1")
+        .set(AUTH_HEADER)
+        .send({ Activo: activo });
+      expect(resAdmin.status).toBe(400);
+      expect(resAdmin.body.error).toBe("El valor de Activo no es válido.");
+      expect(
+        mockClient.query.mock.calls.some(([sql]) => sqlDe(sql).includes("UPDATE usuarios"))
+      ).toBe(false);
+      expect(
+        mockPool.query.mock.calls.some(([sql]) => sqlDe(sql).includes("UPDATE usuarios"))
+      ).toBe(false);
+
+      validarSpy.mockRestore();
+      jest.clearAllMocks();
+      validarSpy = jest.spyOn(SesionService, "validar").mockResolvedValue(USUARIO_EMPLEADO);
+
+      const resEmp = await request(app)
+        .put("/putusuario/2")
+        .set(AUTH_HEADER)
+        .send({ Activo: activo });
+      expect(resEmp.status).toBe(400);
+      expect(resEmp.body.error).toBe("El valor de Activo no es válido.");
+      expect(
+        mockClient.query.mock.calls.some(([sql]) => sqlDe(sql).includes("UPDATE usuarios"))
+      ).toBe(false);
+      expect(
+        mockPool.query.mock.calls.some(([sql]) => sqlDe(sql).includes("UPDATE usuarios"))
+      ).toBe(false);
+    }
+  );
 });
 
 describe("POST /login", () => {

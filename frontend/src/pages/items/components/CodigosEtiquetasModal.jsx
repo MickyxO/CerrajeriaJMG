@@ -22,13 +22,11 @@ import { useCodigosEtiquetasModal } from "../hooks/useCodigosEtiquetasModal";
 export default function CodigosEtiquetasModal({
   items,
   setItems,
-  user,
   confirm,
   preselectedItemId = null,
   onClose,
 }) {
   const {
-    esAdmin,
     busqueda,
     handleBusquedaChange,
     filtroCodigo,
@@ -69,7 +67,6 @@ export default function CodigosEtiquetasModal({
   } = useCodigosEtiquetasModal({
     items,
     setItems,
-    user,
     confirm,
     preselectedItemId,
     onClose,
@@ -103,7 +100,7 @@ export default function CodigosEtiquetasModal({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              {esAdmin && resumen.sinCodigo > 0 && (
+              {resumen.sinCodigo > 0 && (
                 <button
                   type="button"
                   onClick={handleGenerarFaltantes}
@@ -129,7 +126,7 @@ export default function CodigosEtiquetasModal({
           </div>
 
           {/* Botón masivo en móvil */}
-          {esAdmin && resumen.sinCodigo > 0 && (
+          {resumen.sinCodigo > 0 && (
             <div className="sm:hidden border-b border-slate-100 px-4 py-2.5 bg-slate-50/60">
               <button
                 type="button"
