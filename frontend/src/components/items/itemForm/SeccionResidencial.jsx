@@ -11,7 +11,7 @@ export default function SeccionResidencial({ form }) {
   } = form;
 
   return (
-    <div className="rounded-2xl border border-emerald-100 bg-emerald-50/40 p-3.5 flex flex-col gap-3">
+    <div className="rounded-2xl border border-emerald-100 bg-emerald-50/40 p-3.5 flex flex-col gap-3 shrink-0">
       <span className="font-extrabold text-emerald-950 flex items-center justify-between">
         <span>Catálogo de Forjas y Cerrajería Tradicional:</span>
         <span className="text-[10px] text-emerald-700 font-semibold">Atajos rápidos Alba, Yale, Tover</span>

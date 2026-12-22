@@ -14,9 +14,11 @@ export default function SeccionAutomotriz({ form }) {
     setAutoSubtipo,
     marcasDisponibles,
     autoMarca,
-    setAutoMarca,
+    handleAutoMarcaChange,
     autoModelo,
-    setAutoModelo,
+    handleAutoModeloChange,
+    compatibilidades,
+    marcaBloqueadaPorCompatibilidad,
     modelosSugeridos,
     autoBotones,
     setAutoBotones,
@@ -28,8 +30,12 @@ export default function SeccionAutomotriz({ form }) {
     setAutoFrecuencia,
   } = form;
 
+  const valorMarcaMostrada = marcaBloqueadaPorCompatibilidad
+    ? [...new Set(compatibilidades.map((c) => String(c.marca || "").trim()).filter(Boolean))].join(", ")
+    : autoMarca;
+
   return (
-    <div className="rounded-2xl border border-blue-100 bg-blue-50/40 p-3.5 flex flex-col gap-3">
+    <div className="rounded-2xl border border-blue-100 bg-blue-50/40 p-3.5 flex flex-col gap-3 shrink-0">
       <span className="font-extrabold text-blue-900 flex items-center gap-1.5">
         <span>Atributos Automotrices:</span>
         <span className="text-[10px] text-blue-600 font-semibold">(Generación canónica sin errores ortográficos)</span>
@@ -51,11 +57,17 @@ export default function SeccionAutomotriz({ form }) {
         <div className="flex flex-col gap-1">
           <label className="font-bold text-slate-700">Marca Vehicular *</label>
           <CreatableCombobox
-            value={autoMarca}
-            onChange={(val) => setAutoMarca(val)}
+            value={valorMarcaMostrada}
+            onChange={(val) => handleAutoMarcaChange(val)}
             options={marcasDisponibles}
             placeholder="Ej. Honda, Volkswagen, Chevrolet..."
+            disabled={marcaBloqueadaPorCompatibilidad}
           />
+          {marcaBloqueadaPorCompatibilidad && (
+            <p className="text-[11px] font-medium text-slate-500">
+              La marca se cambia en Más detalles › Compatibilidad
+            </p>
+          )}
         </div>
       </div>
 
@@ -65,7 +77,7 @@ export default function SeccionAutomotriz({ form }) {
           <label className="font-bold text-slate-700">Modelo / Línea</label>
           <CreatableCombobox
             value={autoModelo}
-            onChange={(val) => setAutoModelo(val)}
+            onChange={(val) => handleAutoModeloChange(val)}
             options={modelosSugeridos}
             placeholder="Ej. City, Jetta, Aveo..."
           />

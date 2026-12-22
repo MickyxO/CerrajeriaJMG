@@ -13,7 +13,7 @@ export default function MasDetallesSection({ form }) {
   } = form;
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+    <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shrink-0">
       <button
         type="button"
         onClick={handleToggleMasDetalles}

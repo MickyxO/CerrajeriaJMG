@@ -14,7 +14,7 @@ export default function StockSection({ form }) {
   const stockActualNum = Number.isFinite(Number(stockActual)) ? Number(stockActual) : 0;
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+    <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 shrink-0">
       <label className="flex items-start gap-2.5 cursor-pointer select-none">
         <input
           type="checkbox"

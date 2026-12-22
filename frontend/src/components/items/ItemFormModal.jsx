@@ -44,6 +44,8 @@ export default function ItemFormModal({
   });
   const {
     activeTab,
+    esEdicion,
+    esServicioEditado,
     handleTabChange,
     handleSubmit,
     isSaving,
@@ -67,7 +69,12 @@ export default function ItemFormModal({
         <ItemFormHeader initialItem={initialItem} plantillaItem={plantillaItem} onClose={onClose} />
 
         {/* Pestañas de Familia de Producto Pinned */}
-        <ItemFormTabs activeTab={activeTab} handleTabChange={handleTabChange} />
+        <ItemFormTabs
+          activeTab={activeTab}
+          handleTabChange={handleTabChange}
+          esEdicion={esEdicion}
+          esServicioEditado={esServicioEditado}
+        />
 
         <form onSubmit={(e) => handleSubmit(e, "cerrar")} className="flex-1 flex flex-col min-h-0 overflow-hidden">
           {/* Cuerpo scrolleable del formulario */}
@@ -79,7 +86,7 @@ export default function ItemFormModal({
             {avisoGuardadoOtro && (
               <div
                 role="status"
-                className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-bold text-emerald-800 animate-in fade-in duration-150"
+                className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-bold text-emerald-800 animate-in fade-in duration-150 shrink-0"
               >
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
                 <span>{avisoGuardadoOtro}</span>
@@ -105,7 +112,7 @@ export default function ItemFormModal({
 
             {/* Errores */}
             {formError && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs font-bold text-rose-700">
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs font-bold text-rose-700 shrink-0">
                 {formError}
               </div>
             )}
