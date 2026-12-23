@@ -5,6 +5,10 @@ export const reportesService = {
     return apiRequest("/reportes/resumen-general", { params: { range } });
   },
 
+  compararMeses({ mesA, mesB, mismosDias = true } = {}) {
+    return apiRequest("/reportes/comparar-meses", { params: { mesA, mesB, mismosDias } });
+  },
+
   getBestSellers({ range = "7d", limit = 10, orden = "ingresos" } = {}) {
     return apiRequest("/reportes/best-sellers", { params: { range, limit, orden } });
   },

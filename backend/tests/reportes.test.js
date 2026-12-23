@@ -275,3 +275,59 @@ describe("GET /reportes/stock-estancado - Reporte de Inventario con Menos Movimi
   });
 });
 
+describe("GET /reportes/comparar-meses", () => {
+  const AHORA = new Date("2026-12-24T02:30:00.000Z"); // 23 de diciembre, 20:30 en México
+  let consultas;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    consultas = [];
+    mockPool.query.mockImplementation(async (sql, params) => {
+      const q = typeof sql === "string" ? sql : sql?.text || "";
+      if (q.includes('AS "PrimerMes"')) return { rows: [{ PrimerMes: "2026-10" }], rowCount: 1 };
+      if (q.includes('AS "Tickets"')) {
+        consultas.push({ q, params });
+        const esDiciembre = params[0].toISOString().startsWith("2026-12");
+        return { rows: [{ Ventas: esDiciembre ? 1200 : 1000, Tickets: esDiciembre ? 4 : 5 }], rowCount: 1 };
+      }
+      if (q.includes('AS "Devoluciones"')) return { rows: [{ Gastos: 100, Devoluciones: 50 }], rowCount: 1 };
+      return { rows: [], rowCount: 0 };
+    });
+  });
+
+  it("por defecto compara el mes en curso con el anterior hasta el mismo día", async () => {
+    const r = await ReportesService.compararMeses({}, AHORA);
+
+    expect(r.diaCorte).toBe(23);
+    expect(r.meses).toEqual(["2026-12", "2026-11", "2026-10"]);
+    expect(r.mesA).toEqual({
+      mes: "2026-12", ultimoDia: 23, ventas: 1200, tickets: 4, ticketPromedio: 300,
+      devoluciones: 50, gastos: 100, ventasMenosGastos: 1050,
+    });
+    expect(r.mesB.mes).toBe("2026-11");
+    // Noviembre: del día 1 al 23 inclusive, a medianoche de México
+    expect(consultas[1].params.map((d) => d.toISOString())).toEqual(["2026-11-01T06:00:00.000Z", "2026-11-24T06:00:00.000Z"]);
+    expect(consultas[0].q).toContain("ANULADA");
+  });
+
+  it("con mismosDias=false cuenta los meses completos", async () => {
+    const r = await ReportesService.compararMeses({ mesA: "2026-12", mesB: "2026-11", mismosDias: false }, AHORA);
+    expect(r.diaCorte).toBeNull();
+    expect(consultas[1].params[1].toISOString()).toBe("2026-12-01T06:00:00.000Z");
+    expect(consultas[0].params[1].toISOString()).toBe("2027-01-01T06:00:00.000Z");
+  });
+
+  it("entre meses pasados no recorta y ajusta los días de un mes corto", async () => {
+    const pasados = await ReportesService.compararMeses({ mesA: "2026-11", mesB: "2026-10" }, AHORA);
+    expect(pasados.diaCorte).toBeNull();
+    const corto = await ReportesService.compararMeses({ mesA: "2026-03", mesB: "2026-02" }, new Date("2026-03-31T18:00:00Z"));
+    expect(corto.mesB.ultimoDia).toBe(28);
+  });
+
+  it("rechaza meses inválidos o futuros con 400", async () => {
+    for (const mes of ["2026-13", "diciembre", "2999-01"]) {
+      const res = await request(app).get(`/reportes/comparar-meses?mesA=${mes}`).set(AUTH_HEADER);
+      expect(res.status).toBe(400);
+    }
+  });
+});

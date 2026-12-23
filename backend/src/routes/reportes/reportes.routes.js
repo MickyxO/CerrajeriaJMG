@@ -29,6 +29,40 @@ router.get("/reportes/resumen-general", requireAuth, ReportesController.resumenG
 
 /**
  * @swagger
+ * /reportes/comparar-meses:
+ *   get:
+ *     tags:
+ *       - Reportes
+ *     summary: Compara ventas, tickets, devoluciones y gastos de dos meses calendario
+ *     parameters:
+ *       - in: query
+ *         name: mesA
+ *         schema:
+ *           type: string
+ *           example: "2026-12"
+ *         description: Mes AAAA-MM. Por defecto, el mes en curso.
+ *       - in: query
+ *         name: mesB
+ *         schema:
+ *           type: string
+ *           example: "2026-11"
+ *         description: Mes AAAA-MM. Por defecto, el anterior a mesA.
+ *       - in: query
+ *         name: mismosDias
+ *         schema:
+ *           type: boolean
+ *           default: true
+ *         description: Si uno de los meses es el actual, cuenta ambos solo hasta el dia de hoy.
+ *     responses:
+ *       200:
+ *         description: Totales de mesA y mesB, diaCorte y lista de meses con historial.
+ *       400:
+ *         description: Mes invalido o futuro.
+ */
+router.get("/reportes/comparar-meses", requireAuth, ReportesController.compararMeses);
+
+/**
+ * @swagger
  * /reportes/best-sellers:
  *   get:
  *     tags:

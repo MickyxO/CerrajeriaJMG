@@ -86,7 +86,123 @@ function rangeStartDate(rangeObj, now = new Date(), timeZone = BUSINESS_TZ) {
   );
 }
 
+function errorSolicitud(mensaje) {
+  const err = new Error(mensaje);
+  err.status = 400;
+  return err;
+}
+
+function parseMes(valor) {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(valor ?? "").trim());
+  if (!m) throw errorSolicitud("Mes inválido. Usa el formato AAAA-MM.");
+  return { year: Number(m[1]), month: Number(m[2]) };
+}
+
+function claveMes({ year, month }) {
+  return `${year}-${String(month).padStart(2, "0")}`;
+}
+
+function sumarMeses({ year, month }, n) {
+  const d = new Date(Date.UTC(year, month - 1 + n, 1));
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1 };
+}
+
+function diasDelMes({ year, month }) {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
 class ReportesService {
+  /**
+   * Compara dos meses calendario. Si uno es el mes en curso y `mismosDias` está activo,
+   * ambos se cuentan solo hasta el día de hoy para que la comparación sea pareja.
+   */
+  async compararMeses({ mesA, mesB, mismosDias = true } = {}, now = new Date()) {
+    const hoy = getDatePartsInTz(now);
+    const actual = { year: hoy.year, month: hoy.month };
+    const a = mesA ? parseMes(mesA) : actual;
+    const b = mesB ? parseMes(mesB) : sumarMeses(a, -1);
+
+    const claveActual = claveMes(actual);
+    if (claveMes(a) > claveActual || claveMes(b) > claveActual) {
+      throw errorSolicitud("No se puede comparar un mes que todavía no empieza.");
+    }
+
+    const incluyeActual = claveMes(a) === claveActual || claveMes(b) === claveActual;
+    const diaCorte = incluyeActual && mismosDias ? hoy.day : null;
+
+    const [periodoA, periodoB, primerMes] = await Promise.all([
+      this._totalesDelMes(a, diaCorte),
+      this._totalesDelMes(b, diaCorte),
+      this._primerMesConVentas(),
+    ]);
+
+    const meses = [];
+    for (let m = actual; claveMes(m) >= (primerMes || claveActual) && meses.length < 120; m = sumarMeses(m, -1)) {
+      meses.push(claveMes(m));
+    }
+
+    return { mesA: periodoA, mesB: periodoB, incluyeMesActual: incluyeActual, diaCorte, meses };
+  }
+
+  async _primerMesConVentas() {
+    const { rows } = await pool.query(
+      `SELECT to_char(timezone($1, MIN(fecha_venta) AT TIME ZONE 'UTC'), 'YYYY-MM') AS "PrimerMes" FROM ventas`,
+      [BUSINESS_TZ]
+    );
+    return rows[0]?.PrimerMes || null;
+  }
+
+  async _totalesDelMes(mes, diaCorte) {
+    const ultimoDia = Math.min(diaCorte ?? 31, diasDelMes(mes));
+    const siguiente = new Date(Date.UTC(mes.year, mes.month - 1, ultimoDia + 1));
+    const params = [
+      zonedMidnightToUtc(mes.year, mes.month, 1),
+      zonedMidnightToUtc(siguiente.getUTCFullYear(), siguiente.getUTCMonth() + 1, siguiente.getUTCDate()),
+    ];
+
+    // Mismas reglas que el resumen general: ventas vigentes, gastos operativos y devoluciones aparte.
+    const [ventasRes, movimientosRes] = await Promise.all([
+      pool.query(
+        `
+          SELECT COALESCE(SUM(v.total), 0) AS "Ventas", COUNT(v.id_venta) AS "Tickets"
+          FROM ventas v
+          WHERE v.fecha_venta >= ($1::timestamptz AT TIME ZONE 'UTC')
+            AND v.fecha_venta < ($2::timestamptz AT TIME ZONE 'UTC')
+            AND ${sqlVentaVigente("v")}
+            AND COALESCE(v.total, 0) <> 0
+        `,
+        params
+      ),
+      pool.query(
+        `
+          SELECT
+            COALESCE(SUM(m.monto) FILTER (WHERE ${sqlGastoOperativo("m")}), 0) AS "Gastos",
+            COALESCE(SUM(m.monto) FILTER (WHERE m.tipo_movimiento = 'DEVOLUCION'), 0) AS "Devoluciones"
+          FROM movimientos_caja m
+          WHERE m.fecha_hora >= ($1::timestamptz AT TIME ZONE 'UTC')
+            AND m.fecha_hora < ($2::timestamptz AT TIME ZONE 'UTC')
+            AND COALESCE(m.monto, 0) > 0
+        `,
+        params
+      ),
+    ]);
+
+    const ventas = round2(ventasRes.rows[0]?.Ventas || 0);
+    const tickets = Number(ventasRes.rows[0]?.Tickets || 0);
+    const gastos = round2(movimientosRes.rows[0]?.Gastos || 0);
+    const devoluciones = round2(movimientosRes.rows[0]?.Devoluciones || 0);
+    return {
+      mes: claveMes(mes),
+      ultimoDia,
+      ventas,
+      tickets,
+      ticketPromedio: tickets > 0 ? round2(ventas / tickets) : 0,
+      devoluciones,
+      gastos,
+      ventasMenosGastos: round2(ventas - devoluciones - gastos),
+    };
+  }
+
   rangeStartDate(rangeObj, now = new Date(), timeZone = BUSINESS_TZ) {
     return rangeStartDate(rangeObj, now, timeZone);
   }

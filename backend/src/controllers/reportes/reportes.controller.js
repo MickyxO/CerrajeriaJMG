@@ -11,6 +11,16 @@ class ReportesController {
     }
   }
 
+  async compararMeses(req, res) {
+    try {
+      const { mesA, mesB, mismosDias } = req.query || {};
+      const result = await ReportesService.compararMeses({ mesA, mesB, mismosDias: mismosDias !== "false" });
+      return res.status(200).json({ success: true, ...result });
+    } catch (err) {
+      return res.status(err.status || 500).json({ success: false, error: err.message });
+    }
+  }
+
   async bestSellers(req, res) {
     try {
       const { range, limit, orden } = req.query || {};
