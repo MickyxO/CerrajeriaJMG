@@ -28,8 +28,50 @@ export default function CategoriaPreciosSection({ form }) {
     setCostoReferencia,
   } = form;
 
+  const precios = (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 shrink-0">
+      <div className="flex flex-col gap-1">
+        <label className="font-bold text-slate-700">Precio de Venta ($) *</label>
+        <input
+          type="number"
+          step="0.01"
+          min="0"
+          required
+          placeholder="0.00"
+          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-black text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+          value={precioVenta}
+          onChange={(e) => setPrecioVenta(e.target.value)}
+        />
+      </div>
+
+      {activeTab !== "SERVICIO" && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor="item-costo-referencia" className="font-bold text-slate-700">
+            Costo (opcional)
+          </label>
+          <input
+            id="item-costo-referencia"
+            type="number"
+            step="0.01"
+            min="0"
+            placeholder="Sin costo"
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:bg-white focus:outline-none"
+            value={costoReferencia}
+            onChange={(e) => setCostoReferencia(e.target.value)}
+          />
+          <p className="text-[12px] font-medium text-slate-500">
+            Déjalo vacío si no lo sabes.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <>
+      {/* Al editar, el precio va primero: es lo que más se cambia */}
+      {editItemId && precios}
+
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 shrink-0">
         <div className="flex flex-col gap-1">
           <label className="font-bold text-slate-700">Categoría del Sistema *</label>
@@ -111,7 +153,7 @@ export default function CategoriaPreciosSection({ form }) {
                   e.preventDefault();
                 }
               }}
-              className="flex-1 min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+              className="min-w-0 basis-full sm:flex-1 sm:basis-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
             />
 
             <BotonCamara
@@ -158,43 +200,7 @@ export default function CategoriaPreciosSection({ form }) {
         </div>
       )}
 
-      {/* Precios */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 shrink-0">
-        <div className="flex flex-col gap-1">
-          <label className="font-bold text-slate-700">Precio de Venta ($) *</label>
-          <input
-            type="number"
-            step="0.01"
-            min="0"
-            required
-            placeholder="0.00"
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-black text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-            value={precioVenta}
-            onChange={(e) => setPrecioVenta(e.target.value)}
-          />
-        </div>
-
-        {activeTab !== "SERVICIO" && (
-          <div className="flex flex-col gap-1">
-            <label htmlFor="item-costo-referencia" className="font-bold text-slate-700">
-              Costo (opcional)
-            </label>
-            <input
-              id="item-costo-referencia"
-              type="number"
-              step="0.01"
-              min="0"
-              placeholder="Sin costo"
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:bg-white focus:outline-none"
-              value={costoReferencia}
-              onChange={(e) => setCostoReferencia(e.target.value)}
-            />
-            <p className="text-[12px] font-medium text-slate-500">
-              Déjalo vacío si no lo sabes.
-            </p>
-          </div>
-        )}
-      </div>
+      {!editItemId && precios}
     </>
   );
 }

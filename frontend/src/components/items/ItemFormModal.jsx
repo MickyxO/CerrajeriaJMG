@@ -6,6 +6,8 @@ import ItemFormTabs from "./itemForm/ItemFormTabs";
 import SeccionAutomotriz from "./itemForm/SeccionAutomotriz";
 import SeccionResidencial from "./itemForm/SeccionResidencial";
 import SeccionServicio from "./itemForm/SeccionServicio";
+import DatosVehiculoSection from "./itemForm/DatosVehiculoSection";
+import RearmarNombreSection from "./itemForm/RearmarNombreSection";
 import NombreCanonicoCard from "./itemForm/NombreCanonicoCard";
 import CategoriaPreciosSection from "./itemForm/CategoriaPreciosSection";
 import StockSection from "./itemForm/StockSection";
@@ -95,19 +97,36 @@ export default function ItemFormModal({
               </div>
             )}
 
-            {/* 1. SECCIÓN GUIADA SEGÚN LA PESTAÑA SELECCIONADA */}
-            {activeTab === "AUTOMOTRIZ" && <SeccionAutomotriz form={form} />}
-            {activeTab === "RESIDENCIAL" && <SeccionResidencial form={form} />}
-            {activeTab === "SERVICIO" && <SeccionServicio form={form} />}
+            {initialItem ? (
+              <>
+                {/* Al editar: primero lo que se guarda; armar el nombre de nuevo queda aparte */}
+                <NombreCanonicoCard form={form} />
+                <CategoriaPreciosSection form={form} />
+                {activeTab !== "SERVICIO" && <StockSection form={form} />}
+                {activeTab === "AUTOMOTRIZ" && <DatosVehiculoSection form={form} />}
+                {activeTab === "SERVICIO" ? (
+                  <SeccionServicio form={form} />
+                ) : (
+                  <RearmarNombreSection form={form} />
+                )}
+              </>
+            ) : (
+              <>
+                {/* 1. SECCIÓN GUIADA SEGÚN LA PESTAÑA SELECCIONADA */}
+                {activeTab === "AUTOMOTRIZ" && <SeccionAutomotriz form={form} />}
+                {activeTab === "RESIDENCIAL" && <SeccionResidencial form={form} />}
+                {activeTab === "SERVICIO" && <SeccionServicio form={form} />}
 
-            {/* 2. TARJETA EN VIVO: NOMBRE FINAL & AVISO DE DUPLICADOS */}
-            <NombreCanonicoCard form={form} />
+                {/* 2. TARJETA EN VIVO: NOMBRE FINAL & AVISO DE DUPLICADOS */}
+                <NombreCanonicoCard form={form} />
 
-            {/* 3. CATEGORÍA, PRECIOS Y COORDENADA DE GAVETA */}
-            <CategoriaPreciosSection form={form} />
+                {/* 3. CATEGORÍA, PRECIOS Y COORDENADA DE GAVETA */}
+                <CategoriaPreciosSection form={form} />
 
-            {/* 4. CONTROL DE STOCK (SOLO PARA FÍSICOS) */}
-            {activeTab !== "SERVICIO" && <StockSection form={form} />}
+                {/* 4. CONTROL DE STOCK (SOLO PARA FÍSICOS) */}
+                {activeTab !== "SERVICIO" && <StockSection form={form} />}
+              </>
+            )}
 
             {/* 5. MÁS DETALLES (OPCIONAL): COMPATIBILIDAD, FOTO Y DESCRIPCIÓN */}
             <MasDetallesSection form={form} />
