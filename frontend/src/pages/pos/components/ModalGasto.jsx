@@ -20,7 +20,7 @@ export default function ModalGasto({
       onCerrar={() => setShowGastoModal(false)}
       ocupado={isSavingGasto}
       avisarCambios
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm"
     >
       <div className="flex w-full max-w-md flex-col rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">

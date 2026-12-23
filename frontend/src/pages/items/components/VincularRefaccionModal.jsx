@@ -45,9 +45,9 @@ export default function VincularRefaccionModal({
       etiqueta="Vincular refacción"
       onCerrar={() => setVincularServicio(null)}
       ocupado={isSavingRefaccion}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs"
     >
-      <div className="flex flex-col w-full max-w-lg max-h-[90vh] rounded-3xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="flex flex-col w-full max-w-lg max-h-full rounded-3xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header Pinned */}
         <div className="flex items-center justify-between border-b border-slate-100 bg-white px-5 sm:px-6 py-3.5 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -289,18 +289,6 @@ export default function VincularRefaccionModal({
               />
             </div>
 
-            {/* Mensajes de error o éxito */}
-            {refaccionError && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs font-bold text-rose-700">
-                {refaccionError}
-              </div>
-            )}
-            {refaccionSuccess && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-bold text-emerald-700">
-                {refaccionSuccess}
-              </div>
-            )}
-
             {/* Acción secundaria opcional: Salida puntual inmediata */}
             {refaccionSeleccionada && (
               <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[12px]">
@@ -316,6 +304,18 @@ export default function VincularRefaccionModal({
               </div>
             )}
           </div>
+
+          {/* Mensajes de error o éxito, siempre a la vista junto a los botones */}
+          {refaccionError && (
+            <div role="alert" className="shrink-0 border-t border-rose-200 bg-rose-50 px-5 py-3 text-sm font-bold text-rose-700 sm:px-6">
+              {refaccionError}
+            </div>
+          )}
+          {refaccionSuccess && (
+            <div role="status" className="shrink-0 border-t border-emerald-200 bg-emerald-50 px-5 py-3 text-sm font-bold text-emerald-700 sm:px-6">
+              {refaccionSuccess}
+            </div>
+          )}
 
           {/* Footer Pinned */}
           <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/80 px-5 sm:px-6 py-3 shrink-0">

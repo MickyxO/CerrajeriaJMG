@@ -123,6 +123,23 @@
     pointer-events: none;
   }
 
+  /* Ventanas (components/common/Ventana.jsx): siempre dejan aire arriba y abajo, también con las
+     barras del navegador del teléfono, que hacen que 100vh mida más de lo que se ve. */
+  .ventana-centrada {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: max(20px, calc(env(safe-area-inset-top) + 8px)) 14px max(24px, calc(env(safe-area-inset-bottom) + 12px));
+  }
+
+  .ventana-centrada > * {
+    margin-block: auto;
+  }
+
+  .ventana-completa {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
   .panel {
     @apply border shadow-soft backdrop-blur-sm;
     border-color: rgba(7, 27, 74, 0.24);
@@ -221,6 +238,15 @@
 
   .row:hover {
     transform: translateY(-1px);
+  }
+}
+
+/* Safari en iPhone acerca la página al tocar un campo con letra menor de 16px y ya no la regresa */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [class*="text-lg"], [class*="text-xl"], [class*="text-2xl"], [class*="text-3xl"], [class*="text-4xl"]),
+  select,
+  textarea {
+    font-size: 16px !important;
   }
 }
 

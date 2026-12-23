@@ -186,7 +186,7 @@ export default function BotonCamara({ onCodigo, continuo = false, titulo = "Leer
           <Ventana
             etiqueta={titulo}
             onCerrar={cerrar}
-            className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/80 p-4"
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/80"
           >
             <div className="flex w-full max-w-md flex-col gap-3 rounded-3xl bg-white p-4 shadow-2xl">
               <div className="flex items-center justify-between gap-3">

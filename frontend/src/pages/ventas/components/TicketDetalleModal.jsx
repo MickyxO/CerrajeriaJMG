@@ -28,10 +28,10 @@ export default function TicketDetalleModal({
         ocupado={isAnulando}
         avisarCambios={showAnularModal}
         cerrarAlFondo
-        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs"
       >
         <div
-          className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full overflow-hidden my-8"
+          className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full overflow-hidden"
         >
           {/* Cabecera del Modal */}
           <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">

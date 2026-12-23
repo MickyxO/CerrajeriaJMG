@@ -7,10 +7,10 @@ export default function LightboxImagen({ setPreviewImage, previewImage, handleAd
       etiqueta="Vista previa de la imagen"
       onCerrar={() => setPreviewImage(null)}
       cerrarAlFondo
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md"
     >
       <div
-        className="relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-slate-700/60 bg-slate-900 text-white shadow-2xl"
+        className="relative flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-slate-700/60 bg-slate-900 text-white shadow-2xl"
       >
         {/* Header del Lightbox */}
         <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">

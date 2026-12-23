@@ -92,6 +92,7 @@ export default function RecibirMercanciaModal({
         etiqueta="Recepción de mercancía"
         onCerrar={intentarCerrar}
         ocupado={isSaving}
+        pantallaCompleta
         className="fixed inset-0 z-50 flex flex-col bg-white text-slate-900 overflow-hidden"
       >
         {/* CABECERA */}

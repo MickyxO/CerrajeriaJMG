@@ -44,7 +44,7 @@ export default function AbrirCajaModal({ userId, textoBoton = "Abrir y continuar
       etiqueta="Abrir caja"
       onCerrar={onCancelar}
       ocupado={abriendo}
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm"
     >
       <form
         onSubmit={handleSubmit}

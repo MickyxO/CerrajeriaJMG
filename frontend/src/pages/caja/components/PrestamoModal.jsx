@@ -19,7 +19,7 @@ export default function PrestamoModal({
       onCerrar={() => setShowPrestamoModal(false)}
       ocupado={isSavingPrestamo}
       avisarCambios
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-150"
     >
       <div className="flex w-full max-w-md flex-col rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl">
         {/* Cabecera */}

@@ -7,9 +7,9 @@ export default function CategoriaPickerModal({ items, categorias, categoriasPara
     <Ventana
       etiqueta="Seleccionar categoría"
       onCerrar={() => setShowCatPickerModal(false)}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs"
     >
-      <div className="flex flex-col w-full max-w-4xl max-h-[88vh] rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="flex flex-col w-full max-w-4xl max-h-full rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 bg-slate-50/70">
           <div>

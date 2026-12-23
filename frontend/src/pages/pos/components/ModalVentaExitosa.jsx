@@ -13,7 +13,7 @@ export default function ModalVentaExitosa({ successModal, handlePrintTicket, set
     <Ventana
       etiqueta="Venta registrada"
       onCerrar={empezarNueva}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm"
     >
       <div className="flex w-full max-w-sm flex-col items-center rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-2xl">
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">

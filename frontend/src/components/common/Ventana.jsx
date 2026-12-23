@@ -18,6 +18,9 @@ function actualizarBloqueoDeFondo() {
  * - Con `avisarCambios`, si ya se escribió algo pide confirmar antes de cerrar.
  *   `claveCambios`: al cambiar de valor se olvida lo escrito (p. ej. tras «guardar y registrar otro»).
  * - `ocupado` impide cerrar mientras se guarda.
+ * - El margen con el borde y el alto máximo los pone la base (.ventana-centrada en index.css). Si el
+ *   contenido tiene su propia zona desplazable, lleva `max-h-full`; si no, se desplaza toda la ventana.
+ * - `pantallaCompleta` ocupa todo y solo respeta las orillas del teléfono.
  * - `cerrarAlFondo` cierra al tocar fuera del contenido.
  * Para enfocar algo en particular al abrir: `autoFocus` o `data-foco-inicial`.
  */
@@ -27,6 +30,7 @@ export default function Ventana({
   claveCambios,
   ocupado = false,
   cerrarAlFondo = false,
+  pantallaCompleta = false,
   etiqueta,
   className = "",
   children,
@@ -146,7 +150,7 @@ export default function Ventana({
         aria-modal="true"
         aria-label={etiqueta}
         tabIndex={-1}
-        className={`${className} focus:outline-none`}
+        className={`${pantallaCompleta ? "ventana-completa" : "ventana-centrada"} ${className} focus:outline-none`}
         onClick={alHacerClic}
         onInput={marcarCambios}
         onChange={marcarCambios}

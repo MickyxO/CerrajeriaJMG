@@ -30,9 +30,9 @@ export default function ModalDesperdicio({
       onCerrar={cerrar}
       ocupado={isSavingDesperdicio}
       avisarCambios
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-150"
     >
-      <div className="flex w-full max-w-lg flex-col rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl max-h-[92vh] overflow-hidden">
+      <div className="flex w-full max-w-lg flex-col rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl max-h-full overflow-hidden">
         {/* Cabecera */}
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2.5">
@@ -247,12 +247,13 @@ export default function ModalDesperdicio({
             </div>
           )}
 
-          {desperdicioError && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs font-semibold text-rose-700">
-              {desperdicioError}
-            </div>
-          )}
         </div>
+
+        {desperdicioError && (
+          <div role="alert" className="mt-3 shrink-0 rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-sm font-bold text-rose-700">
+            {desperdicioError}
+          </div>
+        )}
 
         {/* Footer / Acciones */}
         <div className="mt-4 flex items-center justify-end gap-2 border-t border-slate-100 pt-3">

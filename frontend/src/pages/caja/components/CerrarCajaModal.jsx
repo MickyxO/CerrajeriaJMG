@@ -16,7 +16,7 @@ export default function CerrarCajaModal({
       onCerrar={() => setShowCerrarModal(false)}
       ocupado={isClosing}
       avisarCambios
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs"
     >
       <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-center gap-2.5">

@@ -1,4 +1,4 @@
-import { CheckCircle2 } from "lucide-react";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import Ventana from "../common/Ventana";
 import { useItemForm } from "./itemForm/useItemForm";
 import ItemFormHeader from "./itemForm/ItemFormHeader";
@@ -70,9 +70,9 @@ export default function ItemFormModal({
       ocupado={isSaving}
       avisarCambios
       claveCambios={registradosEnSesion}
-      className={`fixed inset-0 ${zIndexClase} flex items-center justify-center bg-slate-950/60 p-3 sm:p-4 backdrop-blur-xs`}
+      className={`fixed inset-0 ${zIndexClase} flex items-center justify-center bg-slate-950/60 backdrop-blur-xs`}
     >
-      <div className="flex flex-col w-full max-w-2xl max-h-[92vh] sm:max-h-[90vh] rounded-3xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="flex flex-col w-full max-w-2xl max-h-full rounded-3xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Cabecera Pinned */}
         <ItemFormHeader initialItem={initialItem} plantillaItem={plantillaItem} />
 
@@ -84,7 +84,7 @@ export default function ItemFormModal({
           esServicioEditado={esServicioEditado}
         />
 
-        <form onSubmit={(e) => handleSubmit(e, "cerrar")} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+        <form noValidate onSubmit={(e) => handleSubmit(e, "cerrar")} className="flex-1 flex flex-col min-h-0 overflow-hidden">
           {/* Cuerpo scrolleable del formulario */}
           <div
             ref={bodyRef}
@@ -117,14 +117,18 @@ export default function ItemFormModal({
 
             {/* 5. MÁS DETALLES (OPCIONAL): COMPATIBILIDAD, FOTO Y DESCRIPCIÓN */}
             <MasDetallesSection form={form} />
-
-            {/* Errores */}
-            {formError && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs font-bold text-rose-700 shrink-0">
-                {formError}
-              </div>
-            )}
           </div>
+
+          {/* Error siempre a la vista, junto al botón de guardar */}
+          {formError && (
+            <div
+              role="alert"
+              className="flex shrink-0 items-start gap-2 border-t border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700 sm:px-6"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 break-words">No se guardó. {formError}</span>
+            </div>
+          )}
 
           {/* Botones de acción Pinned en el pie */}
           <ItemFormFooter

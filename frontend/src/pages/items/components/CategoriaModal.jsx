@@ -10,7 +10,7 @@ export default function CategoriaModal({ catForm, setCatForm, catFormError, isSa
       onCerrar={() => setShowCatModal(false)}
       ocupado={isSavingCat}
       avisarCambios
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs"
     >
       <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">

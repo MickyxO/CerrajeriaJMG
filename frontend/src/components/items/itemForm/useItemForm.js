@@ -188,7 +188,18 @@ export function useItemForm({
         (initialItem.Nombre || "").toLowerCase().includes("carcasa") ||
         (initialItem.Nombre || "").toLowerCase().includes("chip");
 
-      const tab = esServ ? "SERVICIO" : isAuto ? "AUTOMOTRIZ" : "RESIDENCIAL";
+      // Manda la categoría del producto; los datos de vehículo solo deciden si la categoría no lo dice
+      const categoria = categoriasRef.current.find(
+        (cat) => Number(cat.IdCategoria ?? cat.id_categoria) === Number(initialItem.IdCategoria)
+      );
+      const clasificacion = String(categoria?.Clasificacion ?? categoria?.clasificacion ?? "").toLowerCase();
+      const esAutomotriz = clasificacion.includes("automotriz")
+        ? true
+        : clasificacion.includes("residencial")
+          ? false
+          : isAuto;
+
+      const tab = esServ ? "SERVICIO" : esAutomotriz ? "AUTOMOTRIZ" : "RESIDENCIAL";
       setActiveTab(tab);
 
       setIsManualNameEdit(true);

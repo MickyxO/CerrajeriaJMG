@@ -78,9 +78,9 @@ export default function CodigosEtiquetasModal({
         etiqueta="Códigos y etiquetas"
         onCerrar={onClose}
         ocupado={isGenerating}
-        className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-2 sm:p-4 backdrop-blur-xs"
+        className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs"
       >
-        <div className="flex flex-col w-full max-w-5xl max-h-[94vh] sm:max-h-[90vh] rounded-3xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="flex flex-col w-full max-w-5xl max-h-full rounded-3xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
           {/* Cabecera */}
           <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 sm:px-6 py-4 bg-white">
             <div className="min-w-0">
