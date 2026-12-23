@@ -31,37 +31,53 @@ export default function FastTender({
 
   return (
     <div
-      className={`flex flex-col gap-2 rounded-2xl border p-3 transition-colors ${
+      className={`flex flex-col gap-1.5 rounded-xl border p-2.5 lg:p-2 transition-colors ${
         hayFaltante
           ? "border-rose-300 bg-rose-50"
           : "border-emerald-200 bg-emerald-50/60"
       }`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Fila 1: monto recibido + cambio o faltante */}
+      <div className="flex flex-wrap items-center gap-1.5">
         <span
-          className={`text-xs font-extrabold uppercase tracking-wider ${
-            hayFaltante ? "text-rose-900" : "text-emerald-900"
+          className={`shrink-0 text-xs font-bold ${
+            hayFaltante ? "text-rose-800" : "text-emerald-800"
           }`}
         >
-          Pago en Efectivo
+          Recibido $
         </span>
+        <input
+          type="text"
+          inputMode="decimal"
+          placeholder="Vacío = pago exacto"
+          title="Vacío = pago exacto"
+          aria-label="Efectivo recibido (vacío = pago exacto)"
+          className={`min-h-[44px] lg:min-h-0 lg:h-9 min-w-[88px] flex-1 rounded-lg border bg-white px-2.5 py-1 text-sm font-bold text-slate-800 placeholder:text-xs placeholder:font-medium placeholder:text-slate-400 focus:outline-none ${
+            hayFaltante
+              ? "border-rose-400 focus:border-rose-600"
+              : "border-emerald-300 focus:border-emerald-500"
+          }`}
+          value={montoRecibido}
+          onChange={handleRecibidoChange}
+          onBlur={handleRecibidoBlur}
+        />
         {hayFaltante ? (
-          <span className="rounded-md bg-rose-600 px-2 py-0.5 text-xs font-black text-white">
+          <span className="shrink-0 rounded-lg bg-rose-600 px-2 py-1 text-xs font-black tabular-nums text-white">
             Faltan {formatMoney(faltante)}
           </span>
         ) : cambio > 0 ? (
-          <span className="rounded-md bg-emerald-600 px-2 py-0.5 text-xs font-black text-white">
+          <span className="shrink-0 rounded-lg bg-emerald-600 px-2 py-1 text-xs font-black tabular-nums text-white">
             Cambio: {formatMoney(cambio)}
           </span>
         ) : null}
       </div>
 
-      {/* Botones rápidos de billetes */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      {/* Fila 2: Exacto y billetes sugeridos */}
+      <div className="flex flex-wrap items-center gap-1">
         <button
           type="button"
           onClick={() => setMontoRecibido(String(totalPagar))}
-          className="min-h-[44px] rounded-lg border border-emerald-300 bg-white px-3 py-1 text-xs font-bold text-emerald-800 shadow-xs hover:bg-emerald-100 cursor-pointer"
+          className="min-h-[44px] lg:min-h-0 lg:h-[30px] rounded-lg border border-emerald-300 bg-white px-2.5 py-0.5 text-xs font-bold tabular-nums text-emerald-800 shadow-2xs hover:bg-emerald-100 cursor-pointer"
         >
           Exacto ({formatMoney(totalPagar)})
         </button>
@@ -70,38 +86,11 @@ export default function FastTender({
             key={bill}
             type="button"
             onClick={() => setMontoRecibido(String(bill))}
-            className="min-h-[44px] rounded-lg border border-emerald-300 bg-white px-3 py-1 text-xs font-bold text-emerald-800 shadow-xs hover:bg-emerald-100 cursor-pointer"
+            className="min-h-[44px] lg:min-h-0 lg:h-[30px] rounded-lg border border-emerald-300 bg-white px-2.5 py-0.5 text-xs font-bold tabular-nums text-emerald-800 shadow-2xs hover:bg-emerald-100 cursor-pointer"
           >
             ${bill}
           </button>
         ))}
-      </div>
-
-      {/* Input de monto recibido */}
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <span
-            className={`shrink-0 text-xs font-semibold ${
-              hayFaltante ? "text-rose-800" : "text-emerald-800"
-            }`}
-          >
-            Recibido: $
-          </span>
-          <input
-            type="text"
-            inputMode="decimal"
-            placeholder="0.00"
-            className={`min-h-[44px] w-full rounded-xl border bg-white px-3 py-1.5 text-sm font-bold text-slate-800 focus:outline-none ${
-              hayFaltante
-                ? "border-rose-400 focus:border-rose-600"
-                : "border-emerald-300 focus:border-emerald-500"
-            }`}
-            value={montoRecibido}
-            onChange={handleRecibidoChange}
-            onBlur={handleRecibidoBlur}
-          />
-        </div>
-        <p className="text-[11px] text-slate-500">Vacío = pago exacto.</p>
       </div>
     </div>
   );

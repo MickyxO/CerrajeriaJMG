@@ -8,6 +8,7 @@ import EncabezadoPos from "./components/EncabezadoPos";
 import TabsMovil from "./components/TabsMovil";
 import CatalogoPanel from "./components/CatalogoPanel";
 import TicketPanel from "./components/TicketPanel";
+import BarraCobroMovil from "./components/BarraCobroMovil";
 import ModalVentaExitosa from "./components/ModalVentaExitosa";
 import TicketTermico from "../../components/ticket/TicketTermico";
 import { successModalATicketProps } from "./utils/ticket";
@@ -246,6 +247,10 @@ export default function PosPage() {
       previewImage
   );
 
+  // En celular y tablet: en el catálogo solo con productos; en el ticket siempre, porque ahí vive Cobrar
+  const mostrarBarraCobro =
+    !hayModalAbierto && (mobileView === "ticket" || lineasEfectivas.length > 0);
+
   const handleEntradaRegistrada = useCallback(
     (result) => {
       const lineasRes = Array.isArray(result?.lineas) ? result.lineas : [];
@@ -347,7 +352,11 @@ export default function PosPage() {
   );
 
   return (
-    <div className="posFastContainer flex flex-col gap-3 pb-8 w-full max-w-full overflow-x-hidden">
+    <div
+      className={`posFastContainer flex flex-col gap-3 w-full max-w-full overflow-x-clip lg:pb-8 ${
+        mobileView === "ticket" || lineasEfectivas.length > 0 ? "pb-20 sm:pb-32" : "pb-8 sm:pb-16"
+      }`}
+    >
       {/* Aviso breve del lector de código de barras */}
       {avisoEscaner && (
         <div
@@ -486,6 +495,19 @@ export default function PosPage() {
           isCharging={isCharging}
         />
       </div>
+
+      {/* Total y Cobrar fijos en celular y tablet */}
+      {mostrarBarraCobro && (
+        <BarraCobroMovil
+          mobileView={mobileView}
+          setMobileView={setMobileView}
+          lines={lineasEfectivas}
+          totalPagar={totalPagar}
+          faltante={faltante}
+          handleCobrar={handleCobrar}
+          isCharging={isCharging}
+        />
+      )}
 
       {/* ===================== 3. MODAL DE VENTA COMPLETADA ===================== */}
       {successModal && (

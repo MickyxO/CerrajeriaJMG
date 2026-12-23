@@ -2,11 +2,11 @@
 
 export default function DetallesExtraTicket({ setShowExtraDetails, showExtraDetails, nombreCliente, setNombreCliente, notas, setNotas }) {
   return (
-    <div className="border-t border-slate-100 pt-2">
+    <div className="border-t border-slate-100 pt-1.5">
       <button
         type="button"
         onClick={() => setShowExtraDetails(!showExtraDetails)}
-        className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+        className="flex min-h-[44px] lg:min-h-0 items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
       >
         <svg className="h-3.5 w-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           {showExtraDetails ? (

@@ -126,7 +126,7 @@ export default function PanelDescuento({
           <button
             type="button"
             onClick={quitarDescuento}
-            className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 active:scale-98 cursor-pointer"
+            className="inline-flex min-h-[44px] lg:min-h-[32px] items-center gap-1 rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 active:scale-98 cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
             <span>Quitar</span>
@@ -146,16 +146,16 @@ export default function PanelDescuento({
           type="button"
           onClick={mostrarPanel ? handleCancelar : handleAbrir}
           disabled={subtotalCalculado <= 0}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-700 shadow-2xs transition-colors hover:border-blue-600 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+          className="inline-flex min-h-[44px] lg:min-h-[34px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 shadow-2xs transition-colors hover:border-blue-600 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
         >
-          <Percent className="h-4 w-4" />
+          <Percent className="h-3.5 w-3.5" />
           <span>Descuento</span>
         </button>
       </div>
 
       {/* Panel desplegable de descuento */}
       {mostrarPanel && (
-        <div className="flex flex-col gap-2.5 rounded-2xl border border-blue-600 bg-blue-50 p-3">
+        <div className="flex flex-col gap-2 rounded-2xl border border-blue-600 bg-blue-50 p-2.5">
           {/* Selector de 3 segmentos */}
           <div
             role="tablist"
@@ -171,7 +171,7 @@ export default function PanelDescuento({
                   role="tab"
                   aria-selected={activo}
                   onClick={() => handleCambiarModo(item.id)}
-                  className={`min-h-[44px] rounded-lg px-2 text-xs font-extrabold transition-colors cursor-pointer ${
+                  className={`min-h-[44px] lg:min-h-[34px] rounded-lg px-2 text-xs font-extrabold transition-colors cursor-pointer ${
                     activo
                       ? "bg-blue-600 text-white shadow-2xs"
                       : "text-slate-700 hover:bg-slate-100"
@@ -196,7 +196,7 @@ export default function PanelDescuento({
                       setValorTexto(String(pct));
                       if (error) setError("");
                     }}
-                    className={`min-h-[44px] rounded-xl border text-xs font-extrabold transition-colors cursor-pointer ${
+                    className={`min-h-[44px] lg:min-h-[34px] rounded-xl border text-xs font-extrabold transition-colors cursor-pointer ${
                       seleccionado
                         ? "border-blue-600 bg-blue-600 text-white"
                         : "border-blue-200 bg-white text-blue-700 hover:bg-blue-100/70"
@@ -220,7 +220,7 @@ export default function PanelDescuento({
               onKeyDown={handleKeyDown}
               placeholder={modoActual.placeholder}
               autoFocus
-              className={`min-h-[44px] w-full rounded-xl border bg-white px-3 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 ${
+              className={`min-h-[44px] lg:min-h-[36px] w-full rounded-xl border bg-white px-3 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 ${
                 error
                   ? "border-rose-500 focus:border-rose-600 focus:ring-rose-200"
                   : "border-blue-200 focus:border-blue-600 focus:ring-blue-200"
@@ -239,7 +239,7 @@ export default function PanelDescuento({
             onKeyDown={handleKeyDown}
             maxLength={80}
             placeholder="Motivo (opcional)"
-            className="min-h-[44px] w-full rounded-xl border border-blue-200 bg-white px-3 text-xs font-medium text-slate-800 focus:border-blue-600 focus:ring-2 focus:ring-blue-200 focus:outline-none"
+            className="min-h-[44px] lg:min-h-[36px] w-full rounded-xl border border-blue-200 bg-white px-3 text-xs font-medium text-slate-800 focus:border-blue-600 focus:ring-2 focus:ring-blue-200 focus:outline-none"
           />
 
           {/* Acciones */}
@@ -247,14 +247,14 @@ export default function PanelDescuento({
             <button
               type="button"
               onClick={handleCancelar}
-              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="min-h-[44px] lg:min-h-[36px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="button"
               onClick={handleAplicar}
-              className="min-h-[44px] rounded-xl bg-blue-600 px-3 text-xs font-extrabold text-white hover:bg-blue-700 cursor-pointer"
+              className="min-h-[44px] lg:min-h-[36px] rounded-xl bg-blue-600 px-3 text-xs font-extrabold text-white hover:bg-blue-700 cursor-pointer"
             >
               Aplicar
             </button>
