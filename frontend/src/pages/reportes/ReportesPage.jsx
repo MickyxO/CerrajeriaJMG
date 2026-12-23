@@ -278,9 +278,9 @@ export default function ReportesPage() {
   return (
     <div className="space-y-6 text-slate-800">
       {/* Cabecera Principal */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-sm print:hidden">
-        <div>
-          <div className="flex items-center gap-3">
+      <div className="flex flex-col md:flex-row md:flex-wrap md:items-center md:justify-between gap-4 bg-white p-4 sm:p-6 rounded-3xl border border-slate-200 shadow-sm print:hidden">
+        <div className="min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shadow-xs shrink-0">
               <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="18" y1="20" x2="18" y2="10" />
@@ -288,7 +288,7 @@ export default function ReportesPage() {
                 <line x1="6" y1="20" x2="6" y2="14" />
               </svg>
             </div>
-            <div>
+            <div className="min-w-0">
               <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Inteligencia y Reportes</h1>
               <p className="text-xs sm:text-sm text-slate-500 font-medium">
                 Resumen de ventas, gastos de caja y rendimiento de productos
@@ -298,7 +298,7 @@ export default function ReportesPage() {
         </div>
 
         {/* Acciones Rápidas */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => window.print()}
@@ -338,7 +338,7 @@ export default function ReportesPage() {
       </div>
 
       {/* Selector de Rango Temporal */}
-      <div className="bg-white p-2.5 rounded-3xl border border-slate-200 shadow-sm flex items-center gap-2 overflow-x-auto no-scrollbar print:hidden">
+      <div className="bg-white p-2.5 rounded-3xl border border-slate-200 shadow-sm flex items-center gap-2 overflow-x-auto sm:overflow-visible sm:flex-wrap no-scrollbar print:hidden">
         <span className="text-xs font-black uppercase tracking-wider text-slate-400 px-2 shrink-0">Periodo:</span>
         {RANGE_OPTIONS.map((r) => {
           const active = range === r.key;
@@ -349,12 +349,12 @@ export default function ReportesPage() {
               onClick={() => updateRange(r.key)}
               className={`shrink-0 whitespace-nowrap px-3.5 sm:px-4 py-2 rounded-2xl text-xs sm:text-sm font-black transition-all flex items-center gap-1.5 cursor-pointer ${
                 active
-                  ? "bg-slate-900 text-white shadow-md shadow-slate-200 scale-[1.02]"
+                  ? "bg-slate-900 text-white shadow-md shadow-slate-200"
                   : "bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200"
               }`}
             >
               <span>{r.label}</span>
-              <span className={`text-[10px] sm:text-[11px] font-medium ${active ? "text-slate-300" : "text-slate-400"}`}>
+              <span className={`text-[11px] font-medium ${active ? "text-slate-300" : "text-slate-400"}`}>
                 ({r.sub})
               </span>
             </button>
@@ -381,7 +381,7 @@ export default function ReportesPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {/* 1. Tarjeta Ventas */}
           <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
@@ -393,12 +393,12 @@ export default function ReportesPage() {
                 </svg>
               </div>
             </div>
-            <div className="text-2xl lg:text-3xl font-black text-slate-900 mt-2">
+            <div className="text-2xl 2xl:text-3xl font-black text-slate-900 mt-2 whitespace-nowrap">
               {fmtMoney(kpis.totalVentas)}
             </div>
-            <div className="flex items-center justify-between mt-3 text-xs text-slate-500 font-medium">
+            <div className="flex flex-wrap items-center justify-between gap-1 mt-3 text-xs text-slate-500 font-medium">
               <span>{kpis.totalTickets || 0} tickets emitidos</span>
-              <span className="text-slate-400">Prom: {fmtMoney(kpis.ticketPromedio)}</span>
+              <span className="text-slate-400 whitespace-nowrap">Prom: {fmtMoney(kpis.ticketPromedio)}</span>
             </div>
             {totalDevoluciones > 0 && (
               <div className="mt-2 text-xs font-bold text-rose-600">
@@ -418,7 +418,7 @@ export default function ReportesPage() {
                 </svg>
               </div>
             </div>
-            <div className="text-2xl lg:text-3xl font-black text-rose-600 mt-2">
+            <div className="text-2xl 2xl:text-3xl font-black text-rose-600 mt-2 whitespace-nowrap">
               {fmtMoney(kpis.totalGastos)}
             </div>
             <div className="mt-3 text-xs text-slate-500 font-medium">
@@ -437,7 +437,7 @@ export default function ReportesPage() {
                 </svg>
               </div>
             </div>
-            <div className={`text-2xl lg:text-3xl font-black mt-2 ${saldoVentasMenosGastos.claseColor}`}>
+            <div className={`text-2xl 2xl:text-3xl font-black mt-2 whitespace-nowrap ${saldoVentasMenosGastos.claseColor}`}>
               {fmtMoney(saldoVentasMenosGastos.valor)}
             </div>
             <div className="mt-3 text-xs font-semibold text-slate-500">
@@ -472,7 +472,7 @@ export default function ReportesPage() {
                 </span>
               </button>
             </div>
-            <div className={`text-2xl lg:text-3xl font-black mt-2 ${vistaGananciaEstimada.claseValor}`}>
+            <div className={`text-2xl 2xl:text-3xl font-black mt-2 whitespace-nowrap ${vistaGananciaEstimada.claseValor}`}>
               {vistaGananciaEstimada.valorTexto}
             </div>
             <div className="mt-3 text-xs text-slate-500 font-medium leading-relaxed">
@@ -509,12 +509,12 @@ export default function ReportesPage() {
                 const pct = Number(m.porcentaje || 0);
                 return (
                   <div key={m.metodo} className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
-                    <div className="flex items-center justify-between text-sm">
-                      <div className="flex items-center gap-2">
-                        <span className="font-black text-slate-900">{m.metodo}</span>
-                        <span className="text-xs text-slate-400 font-semibold">({m.tickets} tickets)</span>
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-sm">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-black text-slate-900 break-words">{m.metodo}</span>
+                        <span className="text-xs text-slate-400 font-semibold whitespace-nowrap">({m.tickets} tickets)</span>
                       </div>
-                      <div className="text-right">
+                      <div className="text-right shrink-0 whitespace-nowrap">
                         <span className="font-black text-slate-900">{fmtMoney(m.total)}</span>
                         <span className="text-xs text-slate-500 ml-2 font-bold">{pct.toFixed(1)}%</span>
                       </div>
@@ -560,12 +560,12 @@ export default function ReportesPage() {
                 const pct = Number(v.porcentaje || 0);
                 return (
                   <div key={v.idUsuario ?? v.nombre} className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
-                    <div className="flex items-center justify-between text-sm">
-                      <div className="flex items-center gap-2">
-                        <span className="font-black text-slate-900">{v.nombre}</span>
-                        <span className="text-xs text-slate-400 font-semibold">({v.tickets} ventas)</span>
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-sm">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-black text-slate-900 break-words">{v.nombre}</span>
+                        <span className="text-xs text-slate-400 font-semibold whitespace-nowrap">({v.tickets} ventas)</span>
                       </div>
-                      <div className="text-right">
+                      <div className="text-right shrink-0 whitespace-nowrap">
                         <span className="font-black text-slate-900">{fmtMoney(v.total)}</span>
                         <span className="text-xs text-slate-500 ml-2 font-bold">{pct.toFixed(1)}%</span>
                       </div>
@@ -619,21 +619,21 @@ export default function ReportesPage() {
                 return (
                   <div key={d.fecha} className="p-3.5 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-extrabold text-sm text-slate-900">{fmtDate(d.fecha)}</span>
-                      <span className={`text-sm font-black ${saldoDia.claseColor}`}>
+                      <span className="font-extrabold text-sm text-slate-900 whitespace-nowrap">{fmtDate(d.fecha)}</span>
+                      <span className={`text-sm font-black whitespace-nowrap ${saldoDia.claseColor}`}>
                         {saldoDia.prefijoSigno}{fmtMoney(saldoDia.valor)}
                       </span>
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between text-xs text-slate-500 gap-1.5 font-medium">
-                      <span>Ventas: <strong className="text-slate-800 font-bold">{fmtMoney(d.ventas)}</strong></span>
+                      <span className="whitespace-nowrap">Ventas: <strong className="text-slate-800 font-bold">{fmtMoney(d.ventas)}</strong></span>
                       {devDia > 0 && (
-                        <span>Devoluciones: <strong className="text-rose-600 font-bold">−{fmtMoney(devDia)}</strong></span>
+                        <span className="whitespace-nowrap">Devoluciones: <strong className="text-rose-600 font-bold">−{fmtMoney(devDia)}</strong></span>
                       )}
                       {d.gastos > 0 && (
-                        <span>Gastos: <strong className="text-rose-600 font-bold">−{fmtMoney(d.gastos)}</strong></span>
+                        <span className="whitespace-nowrap">Gastos: <strong className="text-rose-600 font-bold">−{fmtMoney(d.gastos)}</strong></span>
                       )}
-                      <span className="text-slate-400 font-semibold">{d.tickets} {d.tickets === 1 ? "ticket" : "tickets"}</span>
+                      <span className="text-slate-400 font-semibold whitespace-nowrap">{d.tickets} {d.tickets === 1 ? "ticket" : "tickets"}</span>
                     </div>
 
                     {/* Barra de volumen diario */}
@@ -648,20 +648,20 @@ export default function ReportesPage() {
               })}
             </div>
 
-            {/* Vista Desktop: Tabla completa (≥ md) */}
+            {/* Vista Desktop: Tabla completa (≥ md; columna Volumen solo ≥ xl) */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
-                <thead className="bg-slate-100/75 border-b border-slate-200 text-slate-600 font-black text-xs uppercase tracking-wider">
+                <thead className="bg-slate-100/75 border-b border-slate-200 text-slate-600 font-black text-xs uppercase tracking-wide">
                   <tr>
-                    <th className="py-3 px-4">Fecha</th>
-                    <th className="py-3 px-4 text-right">Ventas</th>
+                    <th className="py-3 px-3 whitespace-nowrap">Fecha</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Ventas</th>
                     {hayDevolucionesEnTendencia && (
-                      <th className="py-3 px-4 text-right">Devoluciones</th>
+                      <th className="py-3 px-3 text-right whitespace-nowrap">Devoluciones</th>
                     )}
-                    <th className="py-3 px-4 text-right">Gastos</th>
-                    <th className="py-3 px-4 text-right">Ventas menos gastos</th>
-                    <th className="py-3 px-4 text-right">Tickets</th>
-                    <th className="py-3 px-4 w-1/4">Volumen</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Gastos</th>
+                    <th className="py-3 px-3 text-right leading-tight">Ventas menos gastos</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Tickets</th>
+                    <th className="hidden xl:table-cell py-3 px-3 w-1/5 whitespace-nowrap">Volumen</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -671,21 +671,21 @@ export default function ReportesPage() {
                     const devDia = Number(d.devoluciones || 0);
                     return (
                       <tr key={d.fecha} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="py-3 px-4 font-bold text-slate-900">{fmtDate(d.fecha)}</td>
-                        <td className="py-3 px-4 text-right font-black text-slate-900">{fmtMoney(d.ventas)}</td>
+                        <td className="py-3 px-3 font-bold text-slate-900 whitespace-nowrap">{fmtDate(d.fecha)}</td>
+                        <td className="py-3 px-3 text-right font-black text-slate-900 whitespace-nowrap">{fmtMoney(d.ventas)}</td>
                         {hayDevolucionesEnTendencia && (
-                          <td className="py-3 px-4 text-right font-bold text-rose-600">
+                          <td className="py-3 px-3 text-right font-bold text-rose-600 whitespace-nowrap">
                             {devDia > 0 ? `−${fmtMoney(devDia)}` : "-"}
                           </td>
                         )}
-                        <td className="py-3 px-4 text-right font-bold text-rose-600">
+                        <td className="py-3 px-3 text-right font-bold text-rose-600 whitespace-nowrap">
                           {d.gastos > 0 ? fmtMoney(d.gastos) : "-"}
                         </td>
-                        <td className={`py-3 px-4 text-right font-black ${saldoDia.claseColor}`}>
+                        <td className={`py-3 px-3 text-right font-black whitespace-nowrap ${saldoDia.claseColor}`}>
                           {fmtMoney(saldoDia.valor)}
                         </td>
-                        <td className="py-3 px-4 text-right font-medium text-slate-500">{d.tickets}</td>
-                        <td className="py-3 px-4">
+                        <td className="py-3 px-3 text-right font-medium text-slate-500 whitespace-nowrap">{d.tickets}</td>
+                        <td className="hidden xl:table-cell py-3 px-3">
                           <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
                             <div
                               className="bg-indigo-600 h-2.5 rounded-full"
@@ -766,25 +766,25 @@ export default function ReportesPage() {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
                 <div className="p-3.5 sm:p-4 bg-slate-50 rounded-2xl border border-slate-200">
                   <div className="text-[11px] font-black text-slate-400 uppercase">Unidades</div>
-                  <div className="text-xl sm:text-2xl font-black text-slate-900 mt-1">
+                  <div className="text-lg sm:text-xl xl:text-2xl font-black text-slate-900 mt-1 whitespace-nowrap">
                     {itemReport.resumen?.Unidades ?? 0}
                   </div>
                 </div>
                 <div className="p-3.5 sm:p-4 bg-slate-50 rounded-2xl border border-slate-200">
                   <div className="text-[11px] font-black text-slate-400 uppercase">Ingresos</div>
-                  <div className="text-xl sm:text-2xl font-black text-indigo-600 mt-1">
+                  <div className="text-lg sm:text-xl xl:text-2xl font-black text-indigo-600 mt-1 whitespace-nowrap">
                     {fmtMoney(itemReport.resumen?.Ingresos)}
                   </div>
                 </div>
                 <div className="p-3.5 sm:p-4 bg-slate-50 rounded-2xl border border-slate-200">
                   <div className="text-[11px] font-black text-slate-400 uppercase">Tickets</div>
-                  <div className="text-xl sm:text-2xl font-black text-slate-900 mt-1">
+                  <div className="text-lg sm:text-xl xl:text-2xl font-black text-slate-900 mt-1 whitespace-nowrap">
                     {itemReport.resumen?.Tickets ?? 0}
                   </div>
                 </div>
                 <div className="p-3.5 sm:p-4 bg-slate-50 rounded-2xl border border-slate-200">
                   <div className="text-[11px] font-black text-slate-400 uppercase">Precio Promedio</div>
-                  <div className="text-xl sm:text-2xl font-black text-emerald-600 mt-1">
+                  <div className="text-lg sm:text-xl xl:text-2xl font-black text-emerald-600 mt-1 whitespace-nowrap">
                     {fmtMoney(itemReport.resumen?.PrecioPromedio)}
                   </div>
                 </div>
@@ -802,12 +802,12 @@ export default function ReportesPage() {
                     {/* Vista Móvil: Listado (< sm) */}
                     <div className="sm:hidden divide-y divide-slate-100 bg-white">
                       {itemReport.porDia.map((d) => (
-                        <div key={String(d.Fecha)} className="p-3 flex items-center justify-between">
+                        <div key={String(d.Fecha)} className="p-3 flex items-center justify-between gap-2">
                           <div>
-                            <div className="font-bold text-slate-800 text-xs">{fmtDate(d.Fecha)}</div>
-                            <div className="text-[11px] text-slate-500 font-semibold">{d.Unidades} {d.Unidades === 1 ? "unidad" : "unidades"}</div>
+                            <div className="font-bold text-slate-800 text-xs whitespace-nowrap">{fmtDate(d.Fecha)}</div>
+                            <div className="text-xs text-slate-500 font-semibold">{d.Unidades} {d.Unidades === 1 ? "unidad" : "unidades"}</div>
                           </div>
-                          <div className="font-black text-indigo-700 text-sm">{fmtMoney(d.Ingresos)}</div>
+                          <div className="font-black text-indigo-700 text-sm whitespace-nowrap">{fmtMoney(d.Ingresos)}</div>
                         </div>
                       ))}
                     </div>
@@ -815,19 +815,19 @@ export default function ReportesPage() {
                     {/* Vista Desktop: Tabla (≥ sm) */}
                     <div className="hidden sm:block overflow-x-auto">
                       <table className="w-full text-left border-collapse text-sm">
-                        <thead className="bg-slate-100/75 border-b border-slate-200 text-slate-600 font-black text-xs uppercase tracking-wider">
+                        <thead className="bg-slate-100/75 border-b border-slate-200 text-slate-600 font-black text-xs uppercase tracking-wide">
                           <tr>
-                            <th className="py-2.5 px-4">Fecha</th>
-                            <th className="py-2.5 px-4 text-right">Unidades</th>
-                            <th className="py-2.5 px-4 text-right">Ingresos</th>
+                            <th className="py-2.5 px-3 whitespace-nowrap">Fecha</th>
+                            <th className="py-2.5 px-3 text-right whitespace-nowrap">Unidades</th>
+                            <th className="py-2.5 px-3 text-right whitespace-nowrap">Ingresos</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
                           {itemReport.porDia.map((d) => (
                             <tr key={String(d.Fecha)} className="hover:bg-slate-50/80 transition-colors">
-                              <td className="py-2.5 px-4 font-bold text-slate-800">{fmtDate(d.Fecha)}</td>
-                              <td className="py-2.5 px-4 text-right font-black text-slate-900">{d.Unidades}</td>
-                              <td className="py-2.5 px-4 text-right font-black text-indigo-700">
+                              <td className="py-2.5 px-3 font-bold text-slate-800 whitespace-nowrap">{fmtDate(d.Fecha)}</td>
+                              <td className="py-2.5 px-3 text-right font-black text-slate-900 whitespace-nowrap">{d.Unidades}</td>
+                              <td className="py-2.5 px-3 text-right font-black text-indigo-700 whitespace-nowrap">
                                 {fmtMoney(d.Ingresos)}
                               </td>
                             </tr>
