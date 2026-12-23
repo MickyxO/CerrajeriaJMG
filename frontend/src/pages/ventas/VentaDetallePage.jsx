@@ -221,9 +221,9 @@ export default function VentaDetallePage() {
 
       {/* Comprobante de Ticket Impreso / Vista Detallada */}
       {!isLoading && !error && venta && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           {/* Formato Ticket Recibo (8 columnas) */}
-          <div className="lg:col-span-8 bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm space-y-6">
+          <div className="xl:col-span-8 bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm space-y-6">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <span className="font-black text-slate-900 text-lg">Productos Facturados</span>
               <span
@@ -270,7 +270,7 @@ export default function VentaDetallePage() {
           </div>
 
           {/* Resumen Financiero Lateral (4 columnas) */}
-          <div className="lg:col-span-4 bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+          <div className="xl:col-span-4 bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
             <h3 className="font-black text-slate-900 text-base border-b border-slate-100 pb-3">
               Información de la Transacción
             </h3>
