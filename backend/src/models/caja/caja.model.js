@@ -12,7 +12,8 @@ class Caja {
         UsuarioCierre = null,
         Diferencia = 0,
         UsuarioAperturaNombre = null,
-        UsuarioCierreNombre = null
+        UsuarioCierreNombre = null,
+        CierreAutomatico = false
     ) {
         this.IdCaja = IdCaja;
         this.FechaApertura = FechaApertura;
@@ -27,6 +28,7 @@ class Caja {
         this.Diferencia = Diferencia;
         this.UsuarioAperturaNombre = UsuarioAperturaNombre;
         this.UsuarioCierreNombre = UsuarioCierreNombre;
+        this.CierreAutomatico = Boolean(CierreAutomatico);
     }
 }
 

@@ -12,7 +12,7 @@ export function fmtDate(value) {
 }
 
 export function fmtTime(value) {
-  if (!value) return "-";
+  if (!value) return "—";
   const d = new Date(value);
   if (!Number.isNaN(d.getTime())) {
     return d.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" });
@@ -33,42 +33,35 @@ export function fmtTime(value) {
   return String(value);
 }
 
+export function esCierreAutomatico(corte) {
+  if (!corte) return false;
+  if (typeof corte.cierre_automatico === "boolean") return corte.cierre_automatico;
+  if (typeof corte.CierreAutomatico === "boolean") return corte.CierreAutomatico;
+  const estado = corte.estado ?? corte.Estado;
+  const usuarioCierre = corte.id_usuario_cierre ?? corte.UsuarioCierre;
+  return estado === "CERRADA" && (usuarioCierre === null || usuarioCierre === undefined);
+}
+
 export function fmtHorarioTurno(corte) {
-  if (!corte) return { openStr: "-", closeStr: "-", display: "-" };
+  if (!corte) return { openStr: "—", closeStr: "—", display: "—", isAutoClose: false };
 
-  // 1. Apertura
-  let openStr = "8:00 a.m.";
-  if (corte.hora_apertura) {
-    const dOpen = new Date(corte.hora_apertura);
-    if (!Number.isNaN(dOpen.getTime())) {
-      const h = dOpen.getHours();
-      // Si fue abierto en jornada regular (8am - 9pm), mostramos la hora real.
-      // Si fue apertura automática nocturna / recuperación (antes de 8am o después de 9pm), forzamos 8:00 a.m.
-      if (h >= 8 && h < 21) {
-        openStr = dOpen.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" });
-      } else {
-        openStr = "8:00 a.m.";
-      }
-    }
-  }
+  const horaApertura = corte.hora_apertura ?? corte.HoraApertura;
+  const horaCierre = corte.hora_cierre ?? corte.HoraCierre;
+  const estado = corte.estado ?? corte.Estado;
 
-  // 2. Cierre
-  let closeStr = "";
-  const isAutoClose = corte.estado === "CERRADA" && !corte.id_usuario_cierre;
+  // 1. Apertura: siempre la hora real; si no hay dato, guion largo.
+  const openStr = horaApertura ? fmtTime(horaApertura) : "—";
 
-  if (corte.estado !== "CERRADA") {
+  // 2. Cierre: en curso, cierre automático (sin hora), hora real o guion largo.
+  const isAutoClose = esCierreAutomatico(corte);
+  let closeStr = "—";
+
+  if (estado !== "CERRADA") {
     closeStr = "(En curso)";
   } else if (isAutoClose) {
-    closeStr = "8:00 p.m. (Auto)";
-  } else if (corte.hora_cierre) {
-    const dClose = new Date(corte.hora_cierre);
-    if (!Number.isNaN(dClose.getTime())) {
-      closeStr = dClose.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" });
-    } else {
-      closeStr = "8:00 p.m.";
-    }
-  } else {
-    closeStr = "8:00 p.m.";
+    closeStr = "Cierre automático";
+  } else if (horaCierre) {
+    closeStr = fmtTime(horaCierre);
   }
 
   return {

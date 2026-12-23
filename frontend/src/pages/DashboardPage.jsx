@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { cajaService } from "../services/caja.service";
 import { useAuth } from "../hooks/useAuth";
 import { formatMoney, formatFechaHoraMedia } from "../utils/formato";
+import { tipoMovimientoCaja } from "../utils/movimientosCaja";
 
 function sumByKey(rows, key) {
   if (!Array.isArray(rows)) return 0;
@@ -130,6 +131,15 @@ export default function DashboardPage() {
 
   const ventasTotal = useMemo(() => sumByKey(resumen?.ventas_desglose, "total_ventas"), [resumen]);
   const gastosTotal = useMemo(() => sumByKey(resumen?.gastos_desglose, "total_gastos"), [resumen]);
+  const totalDevoluciones = Number(resumen?.total_devoluciones ?? 0);
+  const ventasMostradas =
+    resumen?.ventas_netas !== undefined && resumen?.ventas_netas !== null
+      ? Number(resumen.ventas_netas)
+      : ventasTotal;
+  const ventasBrutas =
+    resumen?.total_ventas !== undefined && resumen?.total_ventas !== null
+      ? Number(resumen.total_ventas)
+      : ventasTotal;
 
   const ventasEfectivo = useMemo(() => {
     if (Number.isFinite(Number(resumen?.ventas_efectivo))) return Number(resumen.ventas_efectivo);
@@ -187,7 +197,7 @@ export default function DashboardPage() {
               <line x1="12" y1="16" x2="12" y2="12" />
               <line x1="12" y1="8" x2="12.01" y2="8" />
             </svg>
-            <span>{autoCloseNotice.message}{autoCloseNotice?.horaCierre ? ` Último cierre automático: ${formatFechaHoraMedia(autoCloseNotice.horaCierre)}.` : ""}</span>
+            <span>{autoCloseNotice.message}</span>
           </div>
           <button
             type="button"
@@ -312,7 +322,7 @@ export default function DashboardPage() {
 
           <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-3">
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Efectivo en Caja</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Efectivo esperado en caja</span>
               <div className="text-base font-black text-emerald-600 sm:text-lg">
                 {formatMoney(efectivoEnCaja)}
               </div>
@@ -329,10 +339,10 @@ export default function DashboardPage() {
       {/* 2. KPIS DEL DÍA EN TARJETAS LIMPIAS                      */}
       {/* ======================================================== */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {/* Efectivo en Caja */}
+        {/* Efectivo esperado en caja */}
         <div className="flex flex-col justify-between rounded-3xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/70 via-white to-emerald-50/30 p-4 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-800">Efectivo en Caja</span>
+            <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-800">Efectivo esperado en caja</span>
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100/80 text-emerald-700">
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="2" y="6" width="20" height="12" rx="2" />
@@ -345,7 +355,7 @@ export default function DashboardPage() {
             <div className="text-2xl font-black text-emerald-700 sm:text-3xl">
               {formatMoney(efectivoEnCaja)}
             </div>
-            <span className="text-[11px] font-semibold text-emerald-600">Saldo actual en caja física</span>
+            <span className="text-[11px] font-semibold text-emerald-600">Lo que debería haber en el cajón según el sistema.</span>
           </div>
         </div>
 
@@ -363,9 +373,13 @@ export default function DashboardPage() {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-black text-blue-700 sm:text-3xl">
-              {formatMoney(ventasTotal)}
+              {formatMoney(ventasMostradas)}
             </div>
-            <span className="text-[11px] font-semibold text-blue-600">Total cobrado en ventas</span>
+            <span className="text-[11px] font-semibold text-blue-600">
+              {totalDevoluciones > 0
+                ? `Vendido ${formatMoney(ventasBrutas)} menos devoluciones ${formatMoney(totalDevoluciones)}`
+                : "Total cobrado en ventas"}
+            </span>
           </div>
         </div>
 
@@ -504,7 +518,7 @@ export default function DashboardPage() {
           ) : (
             <div className="flex flex-col gap-2">
               {ultimosMovimientos.map((m) => {
-                const isEntrada = m?.tipo === "ENTRADA";
+                const info = tipoMovimientoCaja(m);
                 return (
                   <div
                     key={`${m?.tipo}-${m?.id}-${m?.fechaHora}`}
@@ -512,19 +526,15 @@ export default function DashboardPage() {
                   >
                     <div className="flex items-center gap-3">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-black ${
-                          isEntrada
-                            ? "bg-emerald-100/90 text-emerald-900 border border-emerald-200"
-                            : "bg-rose-100/90 text-rose-900 border border-rose-200"
-                        }`}
+                        className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-black ${info.badgeClass}`}
                       >
-                        <span>{isEntrada ? "↓" : "↑"}</span>
-                        <span>{isEntrada ? "VENTA" : "GASTO"}</span>
+                        <span>{info.icono}</span>
+                        <span>{info.etiqueta}</span>
                       </span>
 
                       <div className="flex flex-col">
                         <strong className="text-xs font-bold text-slate-800">
-                          {m?.concepto || (isEntrada ? "Venta en mostrador" : "Salida de caja")}
+                          {m?.concepto || info.conceptoPorDefecto}
                         </strong>
                         <span className="text-[11px] text-slate-400">
                           {formatFechaHoraMedia(m?.fechaHora)} · {m?.metodoPago || "Efectivo"} · {m?.usuario || "Turno"}
@@ -533,9 +543,12 @@ export default function DashboardPage() {
                     </div>
 
                     <div className="text-right">
-                      <div className={`text-sm font-black ${isEntrada ? "text-emerald-700" : "text-rose-700"}`}>
-                        {isEntrada ? "+" : "-"}{formatMoney(m?.monto)}
+                      <div className={`text-sm font-black ${info.montoClass}`}>
+                        {info.signo}{formatMoney(m?.monto)}
                       </div>
+                      {info.esAnulado && (
+                        <span className="text-[10px] font-bold text-rose-600 uppercase">Anulado</span>
+                      )}
                     </div>
                   </div>
                 );

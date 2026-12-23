@@ -1,6 +1,7 @@
 const pool = require("../../config/db");
 const { Caja } = require("../../models/caja/caja.model.js");
 const { sqlVentaVigente } = require("../../utils/ventaVigente");
+const { sqlDevolucionPrestamo, sqlGastoOperativo } = require("../../utils/gastoOperativo");
 const { BUSINESS_TZ } = require("./caja.comun");
 
 // Consultas de caja: abierta, del día, por fecha, historial de cortes y fechas.
@@ -14,6 +15,7 @@ module.exports = {
                     fecha_apertura, 
                     hora_apertura, 
                     hora_cierre, 
+                    monto_actual,
                     monto_final,
                     (fecha_apertura < timezone($1, hora_cierre AT TIME ZONE 'UTC')::date) AS es_dia_previo
                 FROM caja
@@ -32,6 +34,7 @@ module.exports = {
                 fechaApertura: r.fecha_apertura,
                 horaApertura: r.hora_apertura,
                 horaCierre: r.hora_cierre,
+                montoActual: r.monto_actual,
                 montoFinal: r.monto_final,
                 esDiaPrevio: Boolean(r.es_dia_previo),
             };
@@ -124,9 +127,18 @@ module.exports = {
                 montoCalculado = calculo ? calculo.efectivoEnCaja : Number(r.monto_inicial || 0);
             }
 
-            const montoFinal = r.monto_final !== null && r.monto_final !== undefined ? Number(r.monto_final) : null;
-            const diferencia = montoFinal !== null ? (montoFinal - montoCalculado) : 0;
-            const usuarioCierreNombre = r.usuario_cierre_nombre || (r.estado === 'CERRADA' ? 'Cierre Automático del Sistema' : null);
+            const cierreAutomatico =
+                r.estado === 'CERRADA' && (r.id_usuario_cierre === null || r.id_usuario_cierre === undefined);
+
+            const montoFinal = cierreAutomatico
+                ? null
+                : (r.monto_final !== null && r.monto_final !== undefined ? Number(r.monto_final) : null);
+            const diferencia = cierreAutomatico
+                ? null
+                : (montoFinal !== null ? (montoFinal - montoCalculado) : 0);
+            const usuarioCierreNombre = cierreAutomatico
+                ? 'Sistema'
+                : (r.usuario_cierre_nombre || null);
 
             return new Caja(
                 r.id_caja,
@@ -141,7 +153,8 @@ module.exports = {
                 r.id_usuario_cierre,
                 diferencia,
                 r.usuario_apertura_nombre,
-                usuarioCierreNombre
+                usuarioCierreNombre,
+                cierreAutomatico
             );
         } catch (err) {
             console.error("Error consultando caja por fecha: ", err.message);
@@ -159,19 +172,24 @@ module.exports = {
                     c.hora_apertura,
                     c.hora_cierre,
                     c.monto_inicial,
-                    c.monto_final,
+                    CASE
+                        WHEN c.estado = 'CERRADA' AND c.id_usuario_cierre IS NULL THEN NULL
+                        ELSE c.monto_final
+                    END as monto_final,
                     c.monto_actual,
                     CASE 
+                        WHEN c.estado = 'CERRADA' AND c.id_usuario_cierre IS NULL THEN NULL
                         WHEN c.monto_final IS NOT NULL THEN (c.monto_final - c.monto_actual)
                         ELSE 0
                     END as diferencia,
+                    (c.estado = 'CERRADA' AND c.id_usuario_cierre IS NULL) as cierre_automatico,
                     c.estado,
                     c.id_usuario_apertura,
                     COALESCE(ua.nombre_completo, ua.username, 'No especificado') as usuario_apertura_nombre,
                     c.id_usuario_cierre,
                     CASE 
                         WHEN c.id_usuario_cierre IS NOT NULL THEN COALESCE(uc.nombre_completo, uc.username)
-                        WHEN c.estado = 'CERRADA' THEN 'Cierre Automático del Sistema'
+                        WHEN c.estado = 'CERRADA' THEN 'Sistema'
                         ELSE NULL
                     END as usuario_cierre_nombre,
                     COALESCE((
@@ -187,7 +205,21 @@ module.exports = {
                         FROM movimientos_caja m
                         WHERE m.id_caja = c.id_caja
                           AND m.metodo_pago = 'Efectivo'
-                          AND COALESCE(m.tipo_movimiento, 'SALIDA') = 'SALIDA'
+                          AND m.tipo_movimiento = 'ENTRADA'
+                    ), 0) as prestamos_efectivo,
+                    COALESCE((
+                        SELECT SUM(m.monto)
+                        FROM movimientos_caja m
+                        WHERE m.id_caja = c.id_caja
+                          AND m.metodo_pago = 'Efectivo'
+                          AND ${sqlDevolucionPrestamo('m')}
+                    ), 0) as prestamos_devueltos_efectivo,
+                    COALESCE((
+                        SELECT SUM(m.monto)
+                        FROM movimientos_caja m
+                        WHERE m.id_caja = c.id_caja
+                          AND m.metodo_pago = 'Efectivo'
+                          AND ${sqlGastoOperativo('m')}
                     ), 0) as gastos_efectivo,
                     COALESCE((
                         SELECT SUM(v.total)
@@ -200,7 +232,7 @@ module.exports = {
                         SELECT SUM(m.monto)
                         FROM movimientos_caja m
                         WHERE m.id_caja = c.id_caja
-                          AND COALESCE(m.tipo_movimiento, 'SALIDA') = 'SALIDA'
+                          AND ${sqlGastoOperativo('m')}
                     ), 0) as total_gastos,
                     COALESCE((
                         SELECT SUM(m.monto)
@@ -231,10 +263,18 @@ module.exports = {
             const { rows } = await pool.query(query, params);
 
             // La columna monto_actual de una caja abierta puede estar desfasada: se reemplaza por el cálculo vigente.
+            // Además, normalizamos en JS el indicador y los campos nulos de cierre automático.
             for (const row of rows) {
                 if (row.estado === 'ABIERTA') {
                     const calculo = await this.calcularEfectivoEnCaja(row.id_caja);
                     if (calculo) row.monto_actual = calculo.efectivoEnCaja;
+                }
+                const esAuto = row.estado === 'CERRADA' && (row.id_usuario_cierre === null || row.id_usuario_cierre === undefined);
+                row.cierre_automatico = Boolean(row.cierre_automatico ?? esAuto);
+                if (row.cierre_automatico) {
+                    row.monto_final = null;
+                    row.diferencia = null;
+                    row.usuario_cierre_nombre = 'Sistema';
                 }
             }
             return rows;

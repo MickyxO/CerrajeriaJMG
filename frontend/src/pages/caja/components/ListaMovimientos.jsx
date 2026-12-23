@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { formatMoney, formatFechaHoraMedia } from "../../../utils/formato";
+import { tipoMovimientoCaja } from "../../../utils/movimientosCaja";
 
 export default function ListaMovimientos({
   movimientosFiltrados,
@@ -26,17 +27,12 @@ export default function ListaMovimientos({
       ) : (
         <div className="flex flex-col gap-2">
           {movimientosFiltrados.map((m) => {
-            const isEntrada = m?.tipo === "ENTRADA";
-            const isAnulado =
-              (m?.concepto && String(m.concepto).includes("[ANULAD")) || Number(m?.monto ?? 0) === 0;
-
-            const isVenta =
-              m?.origen === "VENTA" ||
-              (!m?.origen && isEntrada && !String(m?.concepto || "").toLowerCase().includes("préstamo"));
-            const isDevolucionVenta = m?.tipo === "DEVOLUCION";
-            const isPrestamoEntrada = isEntrada && !isVenta;
-            const isDevolucionCambio =
-              !isEntrada && String(m?.concepto || "").toLowerCase().includes("devolución préstamo");
+            const info = tipoMovimientoCaja(m);
+            const isVenta = info.clave === "VENTA";
+            const isDevolucionVenta = info.clave === "DEV_VENTA";
+            const isPrestamoEntrada = info.clave === "PRESTAMO_CAMBIO";
+            const isDevolucionCambio = info.clave === "DEV_CAMBIO";
+            const isAnulado = info.esAnulado;
 
             return (
               <div
@@ -45,37 +41,15 @@ export default function ListaMovimientos({
               >
                 <div className="flex items-center gap-3">
                   <span
-                    className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-black ${
-                      isVenta
-                        ? "border border-emerald-200 bg-emerald-100/90 text-emerald-900"
-                        : isDevolucionVenta
-                        ? "border border-blue-200 bg-blue-100 text-blue-900"
-                        : isPrestamoEntrada
-                        ? "border border-indigo-200 bg-indigo-100 text-indigo-900"
-                        : isDevolucionCambio
-                        ? "border border-amber-200 bg-amber-100 text-amber-900"
-                        : "border border-rose-200 bg-rose-100/90 text-rose-900"
-                    }`}
+                    className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-black ${info.badgeClass}`}
                   >
-                    <span>
-                      {isVenta ? "↓" : isDevolucionVenta ? "↩" : isPrestamoEntrada ? "🪙" : isDevolucionCambio ? "🤝" : "↑"}
-                    </span>
-                    <span>
-                      {isVenta
-                        ? "VENTA"
-                        : isDevolucionVenta
-                        ? "DEV. VENTA"
-                        : isPrestamoEntrada
-                        ? "PRÉSTAMO CAMBIO"
-                        : isDevolucionCambio
-                        ? "DEV. CAMBIO"
-                        : "GASTO"}
-                    </span>
+                    <span>{info.icono}</span>
+                    <span>{info.etiqueta}</span>
                   </span>
 
                   <div className="flex flex-col">
                     <strong className="text-xs font-bold text-slate-800">
-                      {m?.concepto || (isEntrada ? "Venta en mostrador" : "Salida de caja")}
+                      {m?.concepto || info.conceptoPorDefecto}
                     </strong>
                     <span className="text-[11px] text-slate-400">
                       {formatFechaHoraMedia(m?.fechaHora)} · {m?.metodoPago || "Efectivo"} · Cajero: {m?.usuario || "Turno"}
@@ -85,20 +59,8 @@ export default function ListaMovimientos({
 
                 <div className="flex items-center gap-4">
                   <div className="text-right">
-                    <div
-                      className={`text-sm font-black ${
-                        isEntrada
-                          ? isPrestamoEntrada
-                            ? "text-indigo-700"
-                            : "text-emerald-700"
-                          : isDevolucionCambio
-                          ? "text-amber-700"
-                          : isDevolucionVenta
-                          ? "text-blue-700"
-                          : "text-rose-700"
-                      }`}
-                    >
-                      {isEntrada ? "+" : "-"}{formatMoney(m?.monto)}
+                    <div className={`text-sm font-black ${info.montoClass}`}>
+                      {info.signo}{formatMoney(m?.monto)}
                     </div>
                     {isAnulado && (
                       <span className="text-[10px] font-bold text-rose-600 uppercase">Anulado</span>

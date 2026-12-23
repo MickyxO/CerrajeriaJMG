@@ -95,6 +95,12 @@ export default function useCajaDatos() {
 
   const ventasTotal = useMemo(() => sumByKey(resumen?.ventas_desglose, "total_ventas"), [resumen]);
   const gastosTotal = useMemo(() => sumByKey(resumen?.gastos_desglose, "total_gastos"), [resumen]);
+  const devolucionesTotal = useMemo(() => {
+    if (resumen?.total_devoluciones !== undefined && resumen?.total_devoluciones !== null) {
+      return Number(resumen.total_devoluciones);
+    }
+    return sumByKey(resumen?.devoluciones_desglose, "total_devoluciones");
+  }, [resumen]);
 
   const ventasEfectivo = useMemo(() => {
     if (Number.isFinite(Number(resumen?.ventas_efectivo))) return Number(resumen.ventas_efectivo);
@@ -119,34 +125,45 @@ export default function useCajaDatos() {
     return mi + ventasEfectivo - gastosEfectivo;
   }, [cajaData, resumen, ventasEfectivo, gastosEfectivo]);
 
-  const gananciaNeta = useMemo(() => {
+  const ventasMenosGastos = useMemo(() => {
     if (resumen?.ganancia_neta !== undefined && resumen?.ganancia_neta !== null) {
       return Number(resumen.ganancia_neta);
     }
-    return ventasTotal - gastosTotal;
-  }, [resumen, ventasTotal, gastosTotal]);
+    return ventasTotal - devolucionesTotal - gastosTotal;
+  }, [resumen, ventasTotal, devolucionesTotal, gastosTotal]);
 
   const desgloseUnificado = useMemo(() => {
     const mapa = {};
-    const ventasList = resumen?.ventas_desglose || [];
-    const gastosList = resumen?.gastos_desglose || [];
+    const ventasList = Array.isArray(resumen?.ventas_desglose) ? resumen.ventas_desglose : [];
+    const gastosList = Array.isArray(resumen?.gastos_desglose) ? resumen.gastos_desglose : [];
+    const devolucionesList = Array.isArray(resumen?.devoluciones_desglose) ? resumen.devoluciones_desglose : [];
+
+    const asegurar = (metodo) => {
+      const key = metodo || "Otro";
+      if (!mapa[key]) {
+        mapa[key] = { metodo_pago: key, ventas: 0, gastos: 0, devoluciones: 0 };
+      }
+      return mapa[key];
+    };
 
     for (const v of ventasList) {
-      const metodo = v.metodo_pago;
-      if (!mapa[metodo]) mapa[metodo] = { metodo_pago: metodo, ingresos: 0, egresos: 0 };
-      mapa[metodo].ingresos += Number(v.total_ventas || 0);
+      asegurar(v.metodo_pago).ventas += Number(v.total_ventas || 0);
     }
 
     for (const g of gastosList) {
-      const metodo = g.metodo_pago;
-      if (!mapa[metodo]) mapa[metodo] = { metodo_pago: metodo, ingresos: 0, egresos: 0 };
-      mapa[metodo].egresos += Number(g.total_gastos || 0);
+      asegurar(g.metodo_pago).gastos += Number(g.total_gastos || 0);
     }
 
-    return Object.values(mapa).map(item => ({
-      ...item,
-      gananciaNeta: item.ingresos - item.egresos
-    })).sort((a, b) => b.gananciaNeta - a.gananciaNeta);
+    for (const d of devolucionesList) {
+      asegurar(d.metodo_pago).devoluciones += Number(d.total_devoluciones || 0);
+    }
+
+    return Object.values(mapa)
+      .map((item) => ({
+        ...item,
+        queda: item.ventas - item.gastos - item.devoluciones,
+      }))
+      .sort((a, b) => b.queda - a.queda);
   }, [resumen]);
 
   return {
@@ -164,7 +181,7 @@ export default function useCajaDatos() {
     cortesHistorial,
     refresh,
     efectivoEnCaja,
-    gananciaNeta,
+    ventasMenosGastos,
     desgloseUnificado,
   };
 }
