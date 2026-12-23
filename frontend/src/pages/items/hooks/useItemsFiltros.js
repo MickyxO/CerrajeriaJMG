@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { normalizeClasif } from "../utils/clasificacion";
+import { coincideArticulo, prepararConsulta } from "../../../utils/busquedaPalabras";
 
 /**
  * Fuente única de verdad para clasificar el estado de stock de un artículo:
@@ -148,6 +149,8 @@ export function useItemsFiltros(items, categorias) {
 
   // Items filtrados
   const itemsFiltrados = useMemo(() => {
+    const consultaTexto = q.trim() ? prepararConsulta(q) : null;
+
     return items.filter((it) => {
       // Estado: Activo / Inactivo / Todos
       if (filtroEstado === "ACTIVOS" && !it.Activo) return false;
@@ -178,8 +181,8 @@ export function useItemsFiltros(items, categorias) {
         if (clasificarEstadoStock(it) !== filtroStock) return false;
       }
 
-      // Búsqueda por texto (nombre, marca, ubicación, chip, código de barras, id)
-      if (q.trim()) {
+      // Búsqueda por texto (palabras en cualquier orden y sin acentos)
+      if (consultaTexto) {
         const term = q.trim().toLowerCase();
         const ubi = (it.CodigoUbicacion ?? "").trim().toLowerCase();
 
@@ -189,24 +192,13 @@ export function useItemsFiltros(items, categorias) {
           return ubi === term || ubi.startsWith(term) || ubi.includes(term);
         }
 
-        const nombre = (it.Nombre ?? "").toLowerCase();
-        const marca = (it.CompatibilidadMarca ?? "").toLowerCase();
-        const chip = (it.TipoChip ?? "").toLowerCase();
-        const codigoBarras = String(it.CodigoBarras ?? it.codigo_barras ?? "").toLowerCase();
-        const idStr = String(it.IdItem ?? "");
-        return (
-          nombre.includes(term) ||
-          marca.includes(term) ||
-          ubi.includes(term) ||
-          chip.includes(term) ||
-          codigoBarras.includes(term) ||
-          idStr === term
-        );
+        const nombreCategoria = it.NombreCategoria || catMap.get(String(it.IdCategoria ?? "")) || "";
+        return coincideArticulo(it, consultaTexto, { nombreCategoria });
       }
 
       return true;
     });
-  }, [items, filtroEstado, filtroMacro, catClasificacionMap, selectedCategoria, filtroStock, q, soloPorCoordenada]);
+  }, [items, filtroEstado, filtroMacro, catClasificacionMap, catMap, selectedCategoria, filtroStock, q, soloPorCoordenada]);
 
   // Métricas del catálogo
   const metricas = useMemo(() => {

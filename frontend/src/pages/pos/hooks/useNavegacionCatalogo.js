@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import { extractAutomotiveMetadata } from "../utils/automotriz";
 import { evaluarCompatibilidadVehiculo, tieneFiltroVehiculo } from "../../../utils/compatibilidad";
+import { coincideArticulo, prepararConsulta } from "../../../utils/busquedaPalabras";
+import { normalizarBusqueda } from "../../../utils/busquedaRefacciones";
 
 export function useNavegacionCatalogo({ setActiveFastKeySubmenu, catalogo, vehiculoVenta = null }) {
   // Macro-Pestañas: RESIDENCIAL | AUTOMOTRIZ | ACCESORIOS | SERVICIOS
@@ -153,32 +155,19 @@ export function useNavegacionCatalogo({ setActiveFastKeySubmenu, catalogo, vehic
   // Artículos filtrados para la vista de productos y coincidencias fuera de la categoría activa
   const { articulosParaMostrar, coincidenciasFueraDeCategoria } = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const consultaOmnibox = prepararConsulta(searchQuery);
+    const qNorm = consultaOmnibox.normalizada;
     const hayVehiculo = tieneFiltroVehiculo(vehiculoVenta);
 
     const coincideTexto = (it) => {
-      const codigo = String(it.CodigoUbicacion || "").trim().toLowerCase();
-      const codigoBarras = String(it.CodigoBarras || "").trim().toLowerCase();
-
       // Si está activo el modo exclusivo por coordenada
       if (searchByCoordinateOnly) {
+        const codigo = String(it.CodigoUbicacion || "").trim().toLowerCase();
         if (!codigo) return false;
         return codigo === q || codigo.startsWith(q) || codigo.includes(q);
       }
 
-      const nombre = String(it.Nombre || "").toLowerCase();
-      const marca = String(it.CompatibilidadMarca || "").toLowerCase();
-      const cat = String(it.NombreCategoria || "").toLowerCase();
-      const id = String(it.IdItem || "");
-
-      return (
-        (codigoBarras && (codigoBarras === q || codigoBarras.includes(q))) ||
-        codigo === q ||
-        codigo.includes(q) ||
-        nombre.includes(q) ||
-        marca.includes(q) ||
-        cat.includes(q) ||
-        id === q
-      );
+      return coincideArticulo(it, consultaOmnibox);
     };
 
     const aplicarVehiculoYOrden = (lista) => {
@@ -195,6 +184,16 @@ export function useNavegacionCatalogo({ setActiveFastKeySubmenu, catalogo, vehic
 
       if (!q && !hayVehiculo) return resultado;
 
+      let idsConFrase = null;
+      if (qNorm) {
+        idsConFrase = new Set();
+        for (const it of resultado) {
+          if (normalizarBusqueda(it.Nombre).includes(qNorm)) {
+            idsConFrase.add(it.IdItem);
+          }
+        }
+      }
+
       return resultado.slice().sort((a, b) => {
         if (q) {
           const aExact = String(a.CodigoBarras || "").trim().toLowerCase() === q ? 1 : 0;
@@ -205,6 +204,11 @@ export function useNavegacionCatalogo({ setActiveFastKeySubmenu, catalogo, vehic
           const aComp = a._compatibleVehiculo ? 1 : 0;
           const bComp = b._compatibleVehiculo ? 1 : 0;
           if (aComp !== bComp) return bComp - aComp;
+        }
+        if (idsConFrase) {
+          const aFrase = idsConFrase.has(a.IdItem) ? 1 : 0;
+          const bFrase = idsConFrase.has(b.IdItem) ? 1 : 0;
+          if (aFrase !== bFrase) return bFrase - aFrase;
         }
         return 0;
       });
@@ -256,13 +260,8 @@ export function useNavegacionCatalogo({ setActiveFastKeySubmenu, catalogo, vehic
         }
 
         if (autoModelSearch.trim()) {
-          const qModel = autoModelSearch.trim().toLowerCase();
-          items = items.filter((it) => {
-            const n = String(it.Nombre || "").toLowerCase();
-            const m = String(it.CompatibilidadMarca || "").toLowerCase();
-            const c = String(it.CodigoUbicacion || "").toLowerCase();
-            return n.includes(qModel) || m.includes(qModel) || c.includes(qModel);
-          });
+          const consultaModelo = prepararConsulta(autoModelSearch);
+          items = items.filter((it) => coincideArticulo(it, consultaModelo));
         }
       }
 

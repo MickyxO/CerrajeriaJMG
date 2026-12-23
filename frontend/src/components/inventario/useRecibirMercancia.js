@@ -12,8 +12,8 @@ import {
   MODULO_MM,
   codificarCodigoBarras,
   leerFormatoEtiquetaGuardado,
-  normalizarTextoBusqueda,
 } from "../../utils/codigoBarras";
+import { coincideArticulo, prepararConsulta } from "../../utils/busquedaPalabras";
 
 const MAX_RESULTADOS_BUSQUEDA = 8;
 const MAX_ETIQUETAS_POR_ENTRADA = 100; // límite interno de useImpresionEtiquetas por entrada
@@ -301,16 +301,13 @@ export function useRecibirMercancia({
 
   // Resultados de búsqueda manual (máx. 8, solo físicos activos)
   const resultadosBusqueda = useMemo(() => {
-    const q = normalizarTextoBusqueda(busqueda);
-    if (!q) return [];
+    const consulta = prepararConsulta(busqueda);
+    if (consulta.vacia || consulta.palabras.length === 0) return [];
 
     const coincidencias = [];
     for (const item of articulos || []) {
       if (!item || item.EsServicio || item.Activo === false) continue;
-      const nombre = normalizarTextoBusqueda(item.Nombre);
-      const codigo = normalizarTextoBusqueda(item.CodigoBarras);
-      const ubicacion = normalizarTextoBusqueda(item.CodigoUbicacion);
-      if (nombre.includes(q) || codigo.includes(q) || ubicacion.includes(q)) {
+      if (coincideArticulo(item, consulta)) {
         coincidencias.push(item);
         if (coincidencias.length >= MAX_RESULTADOS_BUSQUEDA) break;
       }
@@ -334,14 +331,27 @@ export function useRecibirMercancia({
         e.preventDefault();
         return;
       }
-      if (e.key === "Enter" && busqueda.trim() !== "") {
+      const texto = busqueda.trim();
+      if (e.key === "Enter" && texto !== "") {
         e.preventDefault();
-        if (resultadosBusqueda.length > 0) {
+        if (resultadosBusqueda.length === 1) {
           handleSeleccionarResultado(resultadosBusqueda[0]);
+          return;
+        }
+        const textoLower = texto.toLowerCase();
+        const exacto = (articulos || []).find(
+          (item) =>
+            item &&
+            !item.EsServicio &&
+            item.Activo !== false &&
+            String(item.CodigoBarras ?? "").trim().toLowerCase() === textoLower
+        );
+        if (exacto) {
+          handleSeleccionarResultado(exacto);
         }
       }
     },
-    [showNuevoProductoModal, busqueda, resultadosBusqueda, handleSeleccionarResultado]
+    [showNuevoProductoModal, busqueda, resultadosBusqueda, articulos, handleSeleccionarResultado]
   );
 
   // Fuente única de verdad para cantidades, costos, stock final y totales

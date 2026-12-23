@@ -41,6 +41,7 @@ export default function PosPage() {
   const [avisoEscaner, setAvisoEscaner] = useState(null);
   const [showRecibirModal, setShowRecibirModal] = useState(false);
   const avisoEscanerTimerRef = useRef(null);
+  const enterPendienteRef = useRef(null);
 
   // Vista mobile: 'catalogo' | 'ticket'  (en xl siempre se muestran ambas columnas)
   const [mobileView, setMobileView] = useState("catalogo");
@@ -57,10 +58,15 @@ export default function PosPage() {
     if (avisoEscanerTimerRef.current) {
       clearTimeout(avisoEscanerTimerRef.current);
     }
+    if (tipo !== "info") {
+      enterPendienteRef.current = null;
+    }
     setAvisoEscaner({ tipo, texto });
+    const duracion = tipo === "info" ? 4000 : tipo === "error" ? 2600 : 2000;
     avisoEscanerTimerRef.current = setTimeout(() => {
       setAvisoEscaner(null);
-    }, tipo === "error" ? 2600 : 2000);
+      enterPendienteRef.current = null;
+    }, duracion);
   }, []);
 
   useEffect(() => {
@@ -293,24 +299,117 @@ export default function PosPage() {
     setMobileView,
   });
 
-  const handleBuscarEnter = useCallback(() => {
-    const texto = searchQuery.trim();
-    if (!texto) return;
+  // Cancelar espera del segundo Enter al cambiar búsqueda, filtros o líneas del ticket
+  useEffect(() => {
+    enterPendienteRef.current = null;
+  }, [
+    searchQuery,
+    macroTab,
+    subCategoriaId,
+    searchByCoordinateOnly,
+    autoBrandFilter,
+    autoButtonsFilter,
+    autoMechanismFilter,
+    autoOnlyInStock,
+    autoModelSearch,
+    vehiculoState.vehiculo,
+    lines,
+  ]);
 
-    if (articulosParaMostrar.length > 0) {
-      const primero = articulosParaMostrar[0];
-      handleAddItemWithLinkedPart(primero, 1);
+  const handleBuscarEnter = useCallback((event) => {
+    const texto = searchQuery.trim();
+    if (!texto) {
+      enterPendienteRef.current = null;
+      return;
+    }
+
+    if (articulosParaMostrar.length === 0) {
+      enterPendienteRef.current = null;
+      mostrarAvisoEscaner("error", `Sin resultados para «${texto}»`);
+      return;
+    }
+
+    const agregarYLimpiar = (articulo) => {
+      enterPendienteRef.current = null;
+      handleAddItemWithLinkedPart(articulo, 1);
       setSearchQuery("");
       if (!("ontouchstart" in window || navigator.maxTouchPoints > 0)) {
         searchInputRef.current?.focus();
       }
-      mostrarAvisoEscaner("ok", `Agregado: ${primero.Nombre}`);
-    } else {
-      mostrarAvisoEscaner("error", `Sin resultados para «${texto}»`);
+      mostrarAvisoEscaner("ok", `Agregado: ${articulo.Nombre}`);
+    };
+
+    if (articulosParaMostrar.length === 1) {
+      agregarYLimpiar(articulosParaMostrar[0]);
+      return;
     }
+
+    const textoLower = texto.toLowerCase();
+    const porCodigo = articulosParaMostrar.find(
+      (it) => String(it.CodigoBarras || "").trim().toLowerCase() === textoLower
+    );
+    if (porCodigo) {
+      agregarYLimpiar(porCodigo);
+      return;
+    }
+
+    const porCoordenada = articulosParaMostrar.filter(
+      (it) => String(it.CodigoUbicacion || "").trim().toLowerCase() === textoLower
+    );
+    if (porCoordenada.length === 1) {
+      agregarYLimpiar(porCoordenada[0]);
+      return;
+    }
+
+    if (event?.repeat) return;
+
+    const primero = articulosParaMostrar[0];
+    const claveFiltro = JSON.stringify([
+      macroTab,
+      subCategoriaId,
+      searchByCoordinateOnly,
+      autoBrandFilter,
+      autoButtonsFilter,
+      autoMechanismFilter,
+      autoOnlyInStock,
+      autoModelSearch,
+      vehiculoState.vehiculo,
+    ]);
+
+    const pendiente = enterPendienteRef.current;
+    if (
+      pendiente &&
+      pendiente.expiraEn > Date.now() &&
+      pendiente.texto === texto &&
+      pendiente.claveFiltro === claveFiltro &&
+      pendiente.idItem === primero.IdItem
+    ) {
+      agregarYLimpiar(primero);
+      return;
+    }
+
+    enterPendienteRef.current = {
+      texto,
+      claveFiltro,
+      idItem: primero.IdItem,
+      expiraEn: Date.now() + 4000,
+    };
+    mostrarAvisoEscaner(
+      "info",
+      `${articulosParaMostrar.length} resultados. Enter otra vez agrega: ${primero.Nombre}`
+    );
   }, [
     searchQuery,
     articulosParaMostrar,
+    macroTab,
+    subCategoriaId,
+    searchByCoordinateOnly,
+    autoBrandFilter,
+    autoButtonsFilter,
+    autoMechanismFilter,
+    autoOnlyInStock,
+    autoModelSearch,
+    vehiculoState.vehiculo,
     handleAddItemWithLinkedPart,
     setSearchQuery,
     searchInputRef,
@@ -355,11 +454,15 @@ export default function PosPage() {
           className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-extrabold shadow-lg animate-in fade-in slide-in-from-bottom-2 duration-150 ${
             avisoEscaner.tipo === "error"
               ? "border-rose-300 bg-rose-50 text-rose-800"
+              : avisoEscaner.tipo === "info"
+              ? "border-blue-300 bg-blue-50 text-blue-800"
               : "border-emerald-300 bg-emerald-50 text-emerald-800"
           }`}
         >
           {avisoEscaner.tipo === "error" ? (
             <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+          ) : avisoEscaner.tipo === "info" ? (
+            <AlertCircle className="h-4 w-4 shrink-0 text-blue-600" />
           ) : (
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
           )}

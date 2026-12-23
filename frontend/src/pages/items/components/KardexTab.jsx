@@ -3,6 +3,7 @@ import { AlertCircle, History, Package, RefreshCw, Search, X } from "lucide-reac
 import { formatFechaHoraCorta } from "../../../utils/formato";
 import { normalizarTextoBusqueda } from "../../../utils/codigoBarras";
 import { describirMovimientoInventario } from "../utils/movimientosInventario";
+import { coincideArticulo, prepararConsulta } from "../../../utils/busquedaPalabras";
 
 const MAX_SUGERENCIAS = 8;
 
@@ -32,10 +33,10 @@ export default function KardexTab({
   }, []);
 
   const sugerencias = useMemo(() => {
-    const termino = normalizarTextoBusqueda(busqueda);
-    if (!termino) return [];
-    const tokens = termino.split(/\s+/).filter(Boolean);
-    const esNumerico = /^\d+$/.test(termino);
+    const consulta = prepararConsulta(busqueda);
+    if (consulta.vacia || consulta.palabras.length === 0) return [];
+    const termino = consulta.normalizada;
+    const esNumerico = /^\d+$/.test(consulta.cruda);
 
     const coincidencias = [];
     for (const it of items) {
@@ -45,13 +46,11 @@ export default function KardexTab({
       const nombreNorm = normalizarTextoBusqueda(it.Nombre);
       const codigoNorm = normalizarTextoBusqueda(it.CodigoBarras ?? it.codigo_barras);
 
-      const matchIdExacto = idStr === termino;
-      const matchCodigoExacto = Boolean(codigoNorm) && codigoNorm === termino;
-      const matchCodigo = Boolean(codigoNorm) && codigoNorm.includes(termino);
-      const matchNombre = tokens.every((t) => nombreNorm.includes(t));
-      const matchIdParcial = esNumerico && idStr.includes(termino);
+      const matchIdExacto = idStr === consulta.cruda;
+      const matchCodigoExacto = Boolean(codigoNorm) && codigoNorm === consulta.crudaLower;
+      const matchIdParcial = esNumerico && idStr.includes(consulta.cruda);
 
-      if (matchIdExacto || matchCodigoExacto || matchCodigo || matchNombre || matchIdParcial) {
+      if (matchIdExacto || matchCodigoExacto || matchIdParcial || coincideArticulo(it, consulta)) {
         let prioridad = 3;
         if (matchIdExacto || matchCodigoExacto) prioridad = 0;
         else if (it.Activo !== false && nombreNorm.startsWith(termino)) prioridad = 1;
