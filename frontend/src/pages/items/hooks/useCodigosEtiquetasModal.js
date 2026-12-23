@@ -7,8 +7,8 @@ import {
   STORAGE_KEY_FORMATO,
   codificarCodigoBarras,
   leerFormatoEtiquetaGuardado,
-  normalizarTextoBusqueda,
 } from "../../../utils/codigoBarras";
+import { coincideArticulo, prepararConsulta } from "../../../utils/busquedaPalabras";
 import { useImpresionEtiquetas } from "./useImpresionEtiquetas";
 
 const TANDA_VISIBLE = 60;
@@ -106,19 +106,17 @@ export function useCodigosEtiquetasModal({
     };
   }, [productosFisicosActivos]);
 
-  // Filtrado por estado de código y buscador sin distinguir acentos
+  // Filtrado por estado de código y buscador por palabras sin distinguir acentos
   const productosFiltrados = useMemo(() => {
-    const q = normalizarTextoBusqueda(busqueda);
+    const hayBusqueda = busqueda.trim() !== "";
+    const consulta = hayBusqueda ? prepararConsulta(busqueda) : null;
     return productosFisicosActivos.filter((it) => {
       const codigo = extraerCodigo(it);
       if (filtroCodigo === "CON_CODIGO" && !codigo) return false;
       if (filtroCodigo === "SIN_CODIGO" && codigo) return false;
-      if (!q) return true;
+      if (!hayBusqueda) return true;
 
-      const nombre = normalizarTextoBusqueda(it.Nombre);
-      const codNorm = normalizarTextoBusqueda(codigo);
-      const ubicNorm = normalizarTextoBusqueda(it.CodigoUbicacion);
-      return nombre.includes(q) || codNorm.includes(q) || ubicNorm.includes(q);
+      return coincideArticulo(it, consulta);
     });
   }, [productosFisicosActivos, filtroCodigo, busqueda]);
 

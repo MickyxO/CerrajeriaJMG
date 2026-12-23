@@ -50,7 +50,7 @@ export default function BuscadorOmnibox({
             if (e.key === "Enter" && !e.ctrlKey && !e.altKey && !e.metaKey) {
               if (onEnter && searchQuery.trim()) {
                 e.preventDefault();
-                onEnter();
+                onEnter(e);
               }
               return;
             }

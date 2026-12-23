@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { inventarioService } from "../../../services/inventario.service";
+import { coincideArticulo, prepararConsulta } from "../../../utils/busquedaPalabras";
 
 export function useDesperdicio({ catalogo, user, setCatalogo, reloadCatalog, setAddedFeedback }) {
   // Modal de Material Desperdiciado (Llaves mordidas, fallos de corte, garantías)
@@ -15,7 +16,6 @@ export function useDesperdicio({ catalogo, user, setCatalogo, reloadCatalog, set
   // Artículos físicos filtrados para el modal de Material Desperdiciado
   const articulosParaDesperdicio = useMemo(() => {
     if (!showDesperdicioModal) return [];
-    const q = desperdicioSearch.trim().toLowerCase();
     const allItems = catalogo.articulos || [];
 
     // Solo artículos físicos (llaves, forjas, carcasas, controles, chapas, candados)
@@ -23,20 +23,12 @@ export function useDesperdicio({ catalogo, user, setCatalogo, reloadCatalog, set
       (it) => !it.EsServicio && it.ClasificacionCategoria !== "Servicio" && it.NombreCategoria !== "Servicios"
     );
 
-    if (!q) {
+    if (!desperdicioSearch.trim()) {
       return soloFisicos.slice(0, 30);
     }
 
-    const terms = q.split(/\s+/).filter(Boolean);
-    return soloFisicos.filter((it) => {
-      const nombre = (it.Nombre || "").toLowerCase();
-      const codigo = (it.CodigoUbicacion || "").toLowerCase();
-      const marca = (it.CompatibilidadMarca || "").toLowerCase();
-      const cat = (it.NombreCategoria || "").toLowerCase();
-      const combo = `${nombre} ${codigo} ${marca} ${cat}`;
-
-      return terms.every((t) => combo.includes(t));
-    });
+    const consulta = prepararConsulta(desperdicioSearch);
+    return soloFisicos.filter((it) => coincideArticulo(it, consulta));
   }, [showDesperdicioModal, desperdicioSearch, catalogo.articulos]);
 
   // Guardar Material Desperdiciado (Llave mordida, fallo de corte, garantía)

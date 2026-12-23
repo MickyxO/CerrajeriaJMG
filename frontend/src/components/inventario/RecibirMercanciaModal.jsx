@@ -193,7 +193,7 @@ export default function RecibirMercanciaModal({
                   )}
                 </div>
                 <p className="mt-1.5 text-sm text-slate-500">
-                  Cada escaneo suma 1 pieza. Enter agrega el primer resultado.
+                  Cada escaneo suma 1 pieza. Enter agrega si hay un solo resultado; si hay varios, elige de la lista.
                 </p>
 
                 {/* Resultados de búsqueda */}
