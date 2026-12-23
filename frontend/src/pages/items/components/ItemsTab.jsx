@@ -72,7 +72,7 @@ export default function ItemsTab({
 
       {/* CONTENEDOR PRINCIPAL DE PRODUCTOS */}
       <div className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-xs">
-        {/* MOBILE: Cards de Producto (< lg) */}
+        {/* MOBILE: Cards de Producto (< xl) */}
         <ItemsMobileList
           itemsFiltrados={itemsFiltrados}
           isLoading={isLoading}
@@ -87,7 +87,7 @@ export default function ItemsTab({
           handleDeleteItem={handleDeleteItem}
         />
 
-        {/* DESKTOP: Tabla completa (≥ lg) */}
+        {/* DESKTOP: Tabla completa (≥ xl) */}
         <ItemsTable
           itemsFiltrados={itemsFiltrados}
           isLoading={isLoading}
