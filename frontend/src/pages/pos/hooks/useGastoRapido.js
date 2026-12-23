@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { cajaService } from "../../../services/caja.service";
 import { round2 } from "../../../utils/formato";
+import { formatMoney } from "../../../utils/formato";
 
-export function useGastoRapido({ user }) {
+export function useGastoRapido({ user, mostrarAviso }) {
   // Modal de Gasto Rápido
   const [showGastoModal, setShowGastoModal] = useState(false);
   const [gastoMonto, setGastoMonto] = useState("");
@@ -28,9 +29,11 @@ export function useGastoRapido({ user }) {
 
     setIsSavingGasto(true);
     try {
+      const montoFinal = round2(monto);
+      const conceptoFinal = gastoConcepto.trim();
       await cajaService.registrarGasto({
-        Monto: round2(monto),
-        Concepto: gastoConcepto.trim(),
+        Monto: montoFinal,
+        Concepto: conceptoFinal,
         IdUsuario: user.IdUsuario,
         MetodoPago: gastoMetodo,
       });
@@ -39,6 +42,7 @@ export function useGastoRapido({ user }) {
       setGastoMonto("");
       setGastoConcepto("");
       setGastoMetodo("Efectivo");
+      mostrarAviso?.("ok", `Gasto de ${formatMoney(montoFinal)} registrado: ${conceptoFinal}`);
     } catch (err) {
       setGastoError(err?.message || "Error al registrar el gasto.");
     } finally {

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { cajaService } from "../../../services/caja.service";
+import { formatMoney } from "../../../utils/formato";
 
-export function usePrestamoCambio({ user, setAddedFeedback }) {
+export function usePrestamoCambio({ user, mostrarAviso }) {
   // Modal de Préstamo / Devolución de Cambio
   const [showPrestamoModal, setShowPrestamoModal] = useState(false);
   const [prestamoTipo, setPrestamoTipo] = useState("ENTRADA"); // 'ENTRADA' | 'SALIDA'
@@ -39,11 +40,12 @@ export function usePrestamoCambio({ user, setAddedFeedback }) {
       setShowPrestamoModal(false);
       setPrestamoMonto("");
       setPrestamoNota("");
-      setAddedFeedback({
-        name: prestamoTipo === "ENTRADA" ? `Préstamo cambio (+$${montoNum})` : `Devolución cambio (-$${montoNum})`,
-        code: prestamoTrabajador.trim(),
-      });
-      setTimeout(() => setAddedFeedback(null), 2500);
+      mostrarAviso?.(
+        "ok",
+        prestamoTipo === "ENTRADA"
+          ? `Préstamo de cambio de ${formatMoney(montoNum)} registrado`
+          : `Devolución de cambio de ${formatMoney(montoNum)} registrada`
+      );
     } catch (err) {
       setPrestamoError(err?.message || "Error al registrar el movimiento.");
     } finally {

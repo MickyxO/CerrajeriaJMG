@@ -54,20 +54,27 @@ export default function PosPage() {
     vehiculoState.limpiarVehiculo();
   }, [clear, vehiculoState]);
 
-  const mostrarAvisoEscaner = useCallback((tipo, texto) => {
+  const mostrarAviso = useCallback((tipo, texto, { escaner = false } = {}) => {
     if (avisoEscanerTimerRef.current) {
       clearTimeout(avisoEscanerTimerRef.current);
     }
     if (tipo !== "info") {
       enterPendienteRef.current = null;
     }
-    setAvisoEscaner({ tipo, texto });
-    const duracion = tipo === "info" ? 4000 : tipo === "error" ? 2600 : 2000;
+    setAvisoEscaner({ tipo, texto, escaner });
+    let duracion = 3500;
+    if (tipo === "info") duracion = 4000;
+    else if (escaner) duracion = tipo === "error" ? 2600 : 2000;
     avisoEscanerTimerRef.current = setTimeout(() => {
       setAvisoEscaner(null);
       enterPendienteRef.current = null;
     }, duracion);
   }, []);
+
+  const mostrarAvisoEscaner = useCallback(
+    (tipo, texto) => mostrarAviso(tipo, texto, { escaner: true }),
+    [mostrarAviso]
+  );
 
   useEffect(() => {
     return () => {
@@ -208,7 +215,7 @@ export default function PosPage() {
     setDesperdicioError,
     articulosParaDesperdicio,
     handleSaveDesperdicio,
-  } = useDesperdicio({ catalogo, user, setCatalogo, reloadCatalog, setAddedFeedback });
+  } = useDesperdicio({ catalogo, user, setCatalogo, reloadCatalog, mostrarAviso });
   const {
     showGastoModal,
     setShowGastoModal,
@@ -221,7 +228,7 @@ export default function PosPage() {
     isSavingGasto,
     gastoError,
     handleSaveGasto,
-  } = useGastoRapido({ user });
+  } = useGastoRapido({ user, mostrarAviso });
   const {
     showPrestamoModal,
     setShowPrestamoModal,
@@ -237,7 +244,7 @@ export default function PosPage() {
     prestamoError,
     setPrestamoError,
     handleGuardarPrestamo,
-  } = usePrestamoCambio({ user, setAddedFeedback });
+  } = usePrestamoCambio({ user, mostrarAviso });
   const { handlePrintTicket } = useImpresionTicket({ atajoP: Boolean(successModal) });
   const { previewImage, setPreviewImage } = useVistaPreviaImagen();
 
@@ -447,11 +454,11 @@ export default function PosPage() {
 
   return (
     <div className="posFastContainer flex flex-col gap-3 pb-8 w-full max-w-full overflow-x-hidden">
-      {/* Aviso breve del lector de código de barras */}
+      {/* Aviso breve de acciones y lector de código de barras */}
       {avisoEscaner && (
         <div
           role="status"
-          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-extrabold shadow-lg animate-in fade-in slide-in-from-bottom-2 duration-150 ${
+          className={`pointer-events-none fixed bottom-20 left-3 right-3 z-50 flex max-w-md items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-extrabold shadow-lg animate-in fade-in slide-in-from-bottom-2 duration-150 sm:left-auto sm:right-5 lg:bottom-5 ${
             avisoEscaner.tipo === "error"
               ? "border-rose-300 bg-rose-50 text-rose-800"
               : avisoEscaner.tipo === "info"
@@ -466,8 +473,10 @@ export default function PosPage() {
           ) : (
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
           )}
-          <Barcode className="h-3.5 w-3.5 shrink-0 opacity-70" />
-          <span>{avisoEscaner.texto}</span>
+          {avisoEscaner.escaner && (
+            <Barcode className="h-3.5 w-3.5 shrink-0 opacity-70" />
+          )}
+          <span className="line-clamp-2 break-words">{avisoEscaner.texto}</span>
         </div>
       )}
 
