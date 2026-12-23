@@ -18,7 +18,7 @@ export default function DesgloseMetodosPago({
             <p className="text-xs sm:text-sm text-slate-500 font-semibold">Desglose por método de pago · No descuenta el costo de los productos</p>
           </div>
         </div>
-        <div className="rounded-2xl bg-gradient-to-br from-indigo-50 to-indigo-100/40 border border-indigo-200 px-6 py-3 text-right shadow-sm min-w-[200px]">
+        <div className="rounded-2xl bg-gradient-to-br from-indigo-50 to-indigo-100/40 border border-indigo-200 px-6 py-3 text-right shadow-sm min-w-[200px] shrink-0 whitespace-nowrap">
           <span className="block text-[11px] font-extrabold uppercase tracking-widest text-indigo-600 mb-0.5">Total neto</span>
           <strong className="text-3xl sm:text-4xl font-black text-indigo-700 tracking-tighter">{formatMoney(ventasMenosGastos)}</strong>
         </div>

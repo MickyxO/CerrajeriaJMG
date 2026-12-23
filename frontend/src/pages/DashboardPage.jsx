@@ -380,7 +380,7 @@ export default function DashboardPage() {
       {/* ======================================================== */}
       {/* 2. KPIS DEL DÍA EN TARJETAS LIMPIAS                      */}
       {/* ======================================================== */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {/* Efectivo esperado en caja */}
         <div className="flex flex-col justify-between rounded-3xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/70 via-white to-emerald-50/30 p-4 shadow-xs">
           <div className="flex items-center justify-between">
@@ -506,7 +506,7 @@ export default function DashboardPage() {
                     </button>
                   </div>
                 ) : (
-                  <div className="flex items-baseline gap-2">
+                  <div className="flex flex-wrap items-baseline gap-x-2">
                     <div className="text-2xl font-black text-slate-800 sm:text-3xl">
                       {formatMoney(cajaData?.MontoInicial ?? resumen?.monto_inicial ?? 0)}
                     </div>
