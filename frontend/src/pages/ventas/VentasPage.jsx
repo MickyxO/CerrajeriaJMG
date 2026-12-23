@@ -29,7 +29,10 @@ export default function VentasPage() {
     setFiltroMetodo,
     ventas,
     metricas,
+    contextoBusqueda,
     loadVentas,
+    buscarAhora,
+    buscarEnTodasLasFechas,
     setRangeHoy,
     setRange7Dias,
     setRangeMes,
@@ -70,12 +73,19 @@ export default function VentasPage() {
       />
 
       {/* Tarjetas de Resumen Transaccional */}
-      <ResumenTickets metricas={metricas} />
+      <ResumenTickets
+        metricas={metricas}
+        enTodasLasFechas={contextoBusqueda.modo === "folio" || contextoBusqueda.modo === "texto_todas"}
+      />
 
       {/* Barra de Filtros y Búsqueda */}
       <FiltrosVentas
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
+        onBuscarEnter={buscarAhora}
+        etiquetaAlcance={contextoBusqueda.etiquetaAlcance}
+        mostrarBuscarTodas={contextoBusqueda.mostrarBotonTodas}
+        onBuscarTodas={buscarEnTodasLasFechas}
         fechaInicio={fechaInicio}
         setFechaInicio={setFechaInicio}
         fechaFin={fechaFin}
@@ -92,6 +102,9 @@ export default function VentasPage() {
         isLoading={isLoading}
         error={error}
         abrirTicket={abrirTicket}
+        mensajeVacio={contextoBusqueda.mensajeVacio}
+        mostrarBuscarTodas={contextoBusqueda.mostrarBotonTodasEnVacio}
+        onBuscarTodas={buscarEnTodasLasFechas}
       />
 
       {/* MODAL DE COMPROBANTE / DETALLE DE TICKET */}
