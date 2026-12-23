@@ -9,6 +9,7 @@ export default function ItemsTab({
   isLoading,
   setZoomSrc,
   openCountModal,
+  openMovimientosItem,
   openVincularRefaccionModal,
   openEditItemModal,
   openDuplicarItemModal,
@@ -78,6 +79,7 @@ export default function ItemsTab({
           catMap={catMap}
           setZoomSrc={setZoomSrc}
           openCountModal={openCountModal}
+          openMovimientosItem={openMovimientosItem}
           openVincularRefaccionModal={openVincularRefaccionModal}
           openEditItemModal={openEditItemModal}
           openDuplicarItemModal={openDuplicarItemModal}
@@ -92,6 +94,7 @@ export default function ItemsTab({
           catMap={catMap}
           setZoomSrc={setZoomSrc}
           openCountModal={openCountModal}
+          openMovimientosItem={openMovimientosItem}
           openVincularRefaccionModal={openVincularRefaccionModal}
           openEditItemModal={openEditItemModal}
           openDuplicarItemModal={openDuplicarItemModal}

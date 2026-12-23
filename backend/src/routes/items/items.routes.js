@@ -238,6 +238,7 @@ router.get("/items/verificar-nombre", requireAuth, ItemsController.checkDuplicat
  *               CostoReferencia:
  *                 type: number
  *                 nullable: true
+ *                 description: Costo opcional del producto. Si se omite, llega vacío, null o 0, se guarda como null (sin costo).
  *               EsServicio:
  *                 type: boolean
  *               StockActual:
@@ -307,6 +308,7 @@ router.post("/postitem", requireAuth, ItemsController.create);
  *               CostoReferencia:
  *                 type: number
  *                 nullable: true
+ *                 description: Costo opcional del producto. Si llega vacío, null o 0, se limpia a null (sin costo); si se omite, se conserva el valor actual.
  *               EsServicio:
  *                 type: boolean
  *               StockActual:

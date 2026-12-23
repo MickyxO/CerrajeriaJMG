@@ -1,5 +1,5 @@
 
-export default function ItemsKpis({ metricas, filtroStock, setActiveTab, setFiltroStock }) {
+export default function ItemsKpis({ metricas, filtroStock, setActiveTab, toggleFiltroStockDesdeKpi }) {
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       {/* TOTAL CATÁLOGO */}
@@ -17,7 +17,7 @@ export default function ItemsKpis({ metricas, filtroStock, setActiveTab, setFilt
       <div
         onClick={() => {
           setActiveTab("ITEMS");
-          setFiltroStock((prev) => (prev === "AGOTADOS" ? "TODOS" : "AGOTADOS"));
+          toggleFiltroStockDesdeKpi("AGOTADOS");
         }}
         className={`cursor-pointer rounded-3xl border p-4 shadow-xs transition-all ${
           filtroStock === "AGOTADOS"
@@ -43,7 +43,7 @@ export default function ItemsKpis({ metricas, filtroStock, setActiveTab, setFilt
       <div
         onClick={() => {
           setActiveTab("ITEMS");
-          setFiltroStock((prev) => (prev === "BAJO_STOCK" ? "TODOS" : "BAJO_STOCK"));
+          toggleFiltroStockDesdeKpi("BAJO_STOCK");
         }}
         className={`cursor-pointer rounded-3xl border p-4 shadow-xs transition-all ${
           filtroStock === "BAJO_STOCK"

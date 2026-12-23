@@ -1,10 +1,10 @@
-import { Copy, Wrench } from "lucide-react";
+import { Copy, History, Wrench } from "lucide-react";
 import { resolveImageUrl } from "../../../utils/image";
 import ImagenMiniatura from "../../../components/common/ImagenMiniatura";
 import { API_URL } from "../../../services/api";
 import { formatMoney } from "../../../utils/formato";
 
-export default function ItemsTable({ itemsFiltrados, isLoading, catMap, setZoomSrc, openCountModal, openVincularRefaccionModal, openEditItemModal, openDuplicarItemModal, handleReactivarItem, handleDeleteItem, handleToggleAlertaStock }) {
+export default function ItemsTable({ itemsFiltrados, isLoading, catMap, setZoomSrc, openCountModal, openMovimientosItem, openVincularRefaccionModal, openEditItemModal, openDuplicarItemModal, handleReactivarItem, handleDeleteItem, handleToggleAlertaStock }) {
   return (
     <div className="hidden lg:block overflow-x-auto">
       <table className="w-full text-left text-xs">
@@ -217,6 +217,17 @@ export default function ItemsTable({ itemsFiltrados, isLoading, catMap, setZoomS
                       </svg>
                       <span>Editar</span>
                     </button>
+                    {!esServicio && (
+                      <button
+                        type="button"
+                        onClick={() => openMovimientosItem(item)}
+                        title={`Ver movimientos de ${item.Nombre}`}
+                        aria-label={`Movimientos de ${item.Nombre}`}
+                        className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-1.5 text-slate-700 shadow-2xs hover:bg-slate-100 active:scale-95 cursor-pointer"
+                      >
+                        <History className="h-4 w-4 text-slate-500" />
+                      </button>
+                    )}
                     {item.Activo && (
                       <button
                         type="button"

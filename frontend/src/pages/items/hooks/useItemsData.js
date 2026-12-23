@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { itemsService } from "../../../services/items.service";
 import { categoriaService } from "../../../services/categoria.service";
 import { inventarioService } from "../../../services/inventario.service";
 
-export function useItemsData(activeTab) {
+const MOVS_SIN_CARGAR = Symbol("movs-sin-cargar");
+
+export function useItemsData(activeTab, kardexItemId = null) {
   // Estado general
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -13,6 +15,11 @@ export function useItemsData(activeTab) {
   const [categorias, setCategorias] = useState([]);
   const [movimientos, setMovimientos] = useState([]);
   const [movsLoading, setMovsLoading] = useState(false);
+  const [movsError, setMovsError] = useState(null);
+  const [movsTargetKey, setMovsTargetKey] = useState(MOVS_SIN_CARGAR);
+
+  // Control de vigencia para evitar que una respuesta vieja pise una más reciente
+  const movsRequestIdRef = useRef(0);
 
   // Carga de datos
   const loadAll = useCallback(async () => {
@@ -33,26 +40,45 @@ export function useItemsData(activeTab) {
   }, []);
 
   const loadMovimientos = useCallback(async () => {
+    const requestId = ++movsRequestIdRef.current;
     setMovsLoading(true);
+    setMovsError(null);
+    setMovimientos([]);
     try {
-      const res = await inventarioService.getMovimientos({ limit: 100 });
+      const params =
+        kardexItemId != null
+          ? { idItem: kardexItemId, limit: 200 }
+          : { limit: 100 };
+      const res = await inventarioService.getMovimientos(params);
+      if (requestId !== movsRequestIdRef.current) return;
       setMovimientos(Array.isArray(res) ? res : []);
+      setMovsTargetKey(kardexItemId);
     } catch {
+      if (requestId !== movsRequestIdRef.current) return;
       setMovimientos([]);
+      setMovsError("No se pudieron cargar los movimientos.");
+      setMovsTargetKey(kardexItemId);
     } finally {
-      setMovsLoading(false);
+      if (requestId === movsRequestIdRef.current) {
+        setMovsLoading(false);
+      }
     }
-  }, []);
+  }, [kardexItemId]);
 
   useEffect(() => {
     loadAll();
   }, [loadAll]);
 
   useEffect(() => {
-    if (activeTab === "KARDEX") {
-      loadMovimientos();
-    }
+    if (activeTab !== "KARDEX") return undefined;
+    loadMovimientos();
+    return () => {
+      movsRequestIdRef.current += 1;
+      setMovsLoading(false);
+    };
   }, [activeTab, loadMovimientos]);
+
+  const movsDesactualizados = activeTab === "KARDEX" && movsTargetKey !== kardexItemId;
 
   return {
     isLoading,
@@ -60,8 +86,9 @@ export function useItemsData(activeTab) {
     items,
     setItems,
     categorias,
-    movimientos,
-    movsLoading,
+    movimientos: movsDesactualizados ? [] : movimientos,
+    movsLoading: movsLoading || movsDesactualizados,
+    movsError: movsDesactualizados ? null : movsError,
     loadAll,
     loadMovimientos,
   };

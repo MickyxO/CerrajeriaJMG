@@ -1,6 +1,22 @@
 import { useMemo, useState } from "react";
 import { normalizeClasif } from "../utils/clasificacion";
 
+/**
+ * Fuente única de verdad para clasificar el estado de stock de un artículo:
+ * solo productos físicos activos con AlertaStock activa.
+ * Devuelve "AGOTADOS" (<= 0), "BAJO_STOCK" (> 0 y <= mínimo), "EN_STOCK" (> mínimo) o null.
+ */
+export function clasificarEstadoStock(item) {
+  if (!item || !item.Activo || item.EsServicio || !item.AlertaStock) {
+    return null;
+  }
+  const stock = Number(item.StockActual ?? 0);
+  const minimo = Number(item.StockMinimo ?? 0);
+  if (stock <= 0) return "AGOTADOS";
+  if (stock <= minimo) return "BAJO_STOCK";
+  return "EN_STOCK";
+}
+
 export function useItemsFiltros(items, categorias) {
   // Filtros de Items
   const [q, setQ] = useState("");
@@ -115,6 +131,21 @@ export function useItemsFiltros(items, categorias) {
     }
   }
 
+  // Activar tarjeta KPI «Agotados» o «Bajo Stock» limpia los demás filtros para cuadrar con la tarjeta;
+  // pulsarla otra vez solo quita el filtro de stock.
+  function toggleFiltroStockDesdeKpi(tipoStock) {
+    if (filtroStock === tipoStock) {
+      setFiltroStock("TODOS");
+      return;
+    }
+    setQ("");
+    setSoloPorCoordenada(false);
+    setSelectedCategoria("TODAS");
+    setFiltroMacro("TODAS");
+    setFiltroEstado("ACTIVOS");
+    setFiltroStock(tipoStock);
+  }
+
   // Items filtrados
   const itemsFiltrados = useMemo(() => {
     return items.filter((it) => {
@@ -141,14 +172,10 @@ export function useItemsFiltros(items, categorias) {
         return false;
       }
 
-      // Stock
-      if (!it.EsServicio) {
-        const actual = Number(it.StockActual ?? 0);
-        const minimo = Number(it.StockMinimo ?? 0);
-        const cuentaStock = Boolean(it.AlertaStock);
-        if (filtroStock === "AGOTADOS" && (!cuentaStock || actual > 0)) return false;
-        if (filtroStock === "BAJO_STOCK" && (!cuentaStock || actual <= 0 || actual > minimo)) return false;
-        if (filtroStock === "EN_STOCK" && (!cuentaStock || actual <= minimo)) return false;
+      // Stock: si el filtro no es TODOS, nunca salen servicios y usa la misma regla que las métricas
+      if (filtroStock !== "TODOS") {
+        if (it.EsServicio) return false;
+        if (clasificarEstadoStock(it) !== filtroStock) return false;
       }
 
       // Búsqueda por texto (nombre, marca, ubicación, chip, código de barras, id)
@@ -194,16 +221,14 @@ export function useItemsFiltros(items, categorias) {
         servicios++;
       } else {
         const stock = Number(it.StockActual ?? 0);
-        const min = Number(it.StockMinimo ?? 0);
         if (stock < 9000) {
           piezasFisicas += stock;
         }
-        if (it.AlertaStock) {
-          if (stock <= 0) {
-            agotados++;
-          } else if (stock > 0 && stock <= min) {
-            alertasStock++;
-          }
+        const estadoStock = clasificarEstadoStock(it);
+        if (estadoStock === "AGOTADOS") {
+          agotados++;
+        } else if (estadoStock === "BAJO_STOCK") {
+          alertasStock++;
         }
       }
     });
@@ -236,6 +261,7 @@ export function useItemsFiltros(items, categorias) {
     countPorEstado,
     categoriasParaPicker,
     handleSelectMacro,
+    toggleFiltroStockDesdeKpi,
     itemsFiltrados,
     metricas,
   };

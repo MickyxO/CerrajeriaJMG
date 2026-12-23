@@ -7,6 +7,14 @@ import { ANIO_MINIMO_VEHICULO, obtenerAnioMaximoVehiculo } from "../../../utils/
 
 const LS_IMPRIMIR_ETIQUETA_KEY = "jmg.imprimirEtiquetaAlGuardar";
 
+function formatearCostoInicial(valor) {
+  if (valor === null || valor === undefined) return "";
+  if (typeof valor === "string" && valor.trim() === "") return "";
+  const num = Number(valor);
+  if (!Number.isFinite(num) || num <= 0) return "";
+  return String(valor);
+}
+
 export function useItemForm({
   isOpen,
   onClose,
@@ -200,7 +208,7 @@ export function useItemForm({
       setAutoFrecuencia(initialItem.Frecuencia || "");
       setIdCategoria(initialItem.IdCategoria ? String(initialItem.IdCategoria) : "");
       setPrecioVenta(initialItem.PrecioVenta != null ? String(initialItem.PrecioVenta) : "");
-      setCostoReferencia(initialItem.CostoReferencia != null ? String(initialItem.CostoReferencia) : "");
+      setCostoReferencia(formatearCostoInicial(initialItem.CostoReferencia));
       setCodigoUbicacion(initialItem.CodigoUbicacion || "");
       setCodigoBarras(initialItem.CodigoBarras ?? initialItem.codigo_barras ?? "");
       setDescripcion(initialItem.Descripcion || "");
@@ -247,7 +255,7 @@ export function useItemForm({
       setAutoFrecuencia(plantillaItem.Frecuencia || "");
       setIdCategoria(plantillaItem.IdCategoria ? String(plantillaItem.IdCategoria) : "");
       setPrecioVenta(plantillaItem.PrecioVenta != null ? String(plantillaItem.PrecioVenta) : "");
-      setCostoReferencia(plantillaItem.CostoReferencia != null ? String(plantillaItem.CostoReferencia) : "");
+      setCostoReferencia(formatearCostoInicial(plantillaItem.CostoReferencia));
       setDescripcion(plantillaItem.Descripcion || "");
       setActivo(plantillaItem.Activo !== false);
       setAlertaStock(Boolean(plantillaItem.AlertaStock));
@@ -807,8 +815,20 @@ export function useItemForm({
       return;
     }
 
-    // Validar compatibilidades vehiculares antes de guardar
+    // Validar costo opcional y compatibilidades vehiculares antes de guardar
     const isService = activeTab === "SERVICIO";
+    let costoFinal = null;
+    if (!isService) {
+      const costoTexto = String(costoReferencia ?? "").trim();
+      if (costoTexto !== "") {
+        const costoNum = Number(costoTexto);
+        if (!Number.isFinite(costoNum) || costoNum < 0) {
+          setFormError("El costo debe ser un número mayor o igual a 0.");
+          return;
+        }
+        costoFinal = costoNum === 0 ? null : costoNum;
+      }
+    }
     const anioMax = obtenerAnioMaximoVehiculo();
     const compatPayload = [];
     if (!isService) {
@@ -902,7 +922,7 @@ export function useItemForm({
         Descripcion: descripcion.trim() || null,
         IdCategoria: Number(idCategoria),
         PrecioVenta: precio,
-        CostoReferencia: !isService && costoReferencia ? Number(costoReferencia) : 0,
+        CostoReferencia: costoFinal,
         EsServicio: isService,
         ...(esEdicionActual
           ? {}
