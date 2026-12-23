@@ -113,11 +113,11 @@ export default function FiltroBusqueda({ q, setQ, soloPorCoordenada, setSoloPorC
       </button>
 
       {/* Filtro de Stock */}
-      <div className="flex w-full sm:w-auto items-center justify-between sm:justify-start gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1 text-[11px] font-bold overflow-x-auto no-scrollbar">
+      <div className="flex flex-wrap sm:flex-nowrap w-full sm:w-auto items-center justify-between sm:justify-start gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1 text-[11px] font-bold">
         <button
           type="button"
           onClick={() => setFiltroStock("TODOS")}
-          className={`flex-1 sm:flex-initial text-center rounded-xl px-2.5 py-1.5 transition-all cursor-pointer whitespace-nowrap ${
+          className={`flex-auto sm:flex-initial text-center rounded-xl px-2 sm:px-2.5 py-1.5 min-h-[44px] sm:min-h-0 transition-all cursor-pointer whitespace-nowrap ${
             filtroStock === "TODOS" ? "bg-white text-slate-800 shadow-2xs font-extrabold" : "text-slate-500"
           }`}
         >
@@ -126,11 +126,11 @@ export default function FiltroBusqueda({ q, setQ, soloPorCoordenada, setSoloPorC
         <button
           type="button"
           onClick={() => setFiltroStock("BAJO_STOCK")}
-          className={`flex-1 sm:flex-initial flex items-center justify-center gap-1 rounded-xl px-2.5 py-1.5 transition-all cursor-pointer whitespace-nowrap ${
+          className={`flex-auto sm:flex-initial flex items-center justify-center gap-1 rounded-xl px-2 sm:px-2.5 py-1.5 min-h-[44px] sm:min-h-0 transition-all cursor-pointer whitespace-nowrap ${
             filtroStock === "BAJO_STOCK" ? "bg-amber-100 text-amber-900 shadow-2xs font-extrabold" : "text-slate-500"
           }`}
         >
-          <svg className="h-3.5 w-3.5 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg className="h-3.5 w-3.5 shrink-0 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
             <line x1="12" y1="9" x2="12" y2="13" />
             <line x1="12" y1="17" x2="12.01" y2="17" />
@@ -140,11 +140,11 @@ export default function FiltroBusqueda({ q, setQ, soloPorCoordenada, setSoloPorC
         <button
           type="button"
           onClick={() => setFiltroStock("AGOTADOS")}
-          className={`flex-1 sm:flex-initial flex items-center justify-center gap-1 rounded-xl px-2.5 py-1.5 transition-all cursor-pointer whitespace-nowrap ${
+          className={`flex-auto sm:flex-initial flex items-center justify-center gap-1 rounded-xl px-2 sm:px-2.5 py-1.5 min-h-[44px] sm:min-h-0 transition-all cursor-pointer whitespace-nowrap ${
             filtroStock === "AGOTADOS" ? "bg-rose-100 text-rose-900 shadow-2xs font-extrabold" : "text-slate-500"
           }`}
         >
-          <svg className="h-3.5 w-3.5 text-rose-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg className="h-3.5 w-3.5 shrink-0 text-rose-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="10" />
             <line x1="15" y1="9" x2="9" y2="15" />
             <line x1="9" y1="9" x2="15" y2="15" />

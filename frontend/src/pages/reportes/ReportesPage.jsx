@@ -338,8 +338,8 @@ export default function ReportesPage() {
       </div>
 
       {/* Selector de Rango Temporal */}
-      <div className="bg-white p-2.5 rounded-3xl border border-slate-200 shadow-sm flex items-center gap-2 overflow-x-auto sm:overflow-visible sm:flex-wrap no-scrollbar print:hidden">
-        <span className="text-xs font-black uppercase tracking-wider text-slate-400 px-2 shrink-0">Periodo:</span>
+      <div className="bg-white p-2.5 rounded-3xl border border-slate-200 shadow-sm grid grid-cols-2 sm:flex sm:items-center sm:flex-wrap gap-2 print:hidden">
+        <span className="col-span-2 sm:col-span-1 text-xs font-black uppercase tracking-wider text-slate-400 px-2 shrink-0">Periodo:</span>
         {RANGE_OPTIONS.map((r) => {
           const active = range === r.key;
           return (
@@ -347,7 +347,7 @@ export default function ReportesPage() {
               key={r.key}
               type="button"
               onClick={() => updateRange(r.key)}
-              className={`shrink-0 whitespace-nowrap px-3.5 sm:px-4 py-2 rounded-2xl text-xs sm:text-sm font-black transition-all flex items-center gap-1.5 cursor-pointer ${
+              className={`min-w-0 min-h-[44px] sm:min-h-0 sm:shrink-0 sm:whitespace-nowrap px-2.5 sm:px-4 py-2 rounded-2xl text-xs sm:text-sm font-black transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 text-center cursor-pointer ${
                 active
                   ? "bg-slate-900 text-white shadow-md shadow-slate-200"
                   : "bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200"

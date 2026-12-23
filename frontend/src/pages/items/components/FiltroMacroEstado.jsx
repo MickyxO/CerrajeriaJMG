@@ -3,12 +3,12 @@ export default function FiltroMacroEstado({ filtroMacro, handleSelectMacro, coun
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
       {/* Botones de Macro Clasificación */}
-      <div className="flex items-center gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1 text-xs font-bold overflow-x-auto no-scrollbar max-w-full md:flex-wrap md:overflow-visible">
+      <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1 text-xs font-bold max-w-full">
         {/* Todas */}
         <button
           type="button"
           onClick={() => handleSelectMacro("TODAS")}
-          className={`flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl px-3 py-1.5 transition-all cursor-pointer ${
+          className={`flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl px-3 py-1.5 min-h-[44px] md:min-h-0 transition-all cursor-pointer ${
             filtroMacro === "TODAS"
               ? "bg-white text-slate-900 shadow-2xs font-black"
               : "text-slate-500 hover:text-slate-800"
@@ -32,7 +32,7 @@ export default function FiltroMacroEstado({ filtroMacro, handleSelectMacro, coun
         <button
           type="button"
           onClick={() => handleSelectMacro("Residencial")}
-          className={`flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl px-3 py-1.5 transition-all cursor-pointer ${
+          className={`flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl px-3 py-1.5 min-h-[44px] md:min-h-0 transition-all cursor-pointer ${
             filtroMacro === "Residencial"
               ? "bg-emerald-600 text-white shadow-2xs font-black"
               : "text-slate-500 hover:text-slate-800"
@@ -54,7 +54,7 @@ export default function FiltroMacroEstado({ filtroMacro, handleSelectMacro, coun
         <button
           type="button"
           onClick={() => handleSelectMacro("Automotriz")}
-          className={`flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl px-3 py-1.5 transition-all cursor-pointer ${
+          className={`flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl px-3 py-1.5 min-h-[44px] md:min-h-0 transition-all cursor-pointer ${
             filtroMacro === "Automotriz"
               ? "bg-indigo-600 text-white shadow-2xs font-black"
               : "text-slate-500 hover:text-slate-800"
@@ -77,7 +77,7 @@ export default function FiltroMacroEstado({ filtroMacro, handleSelectMacro, coun
         <button
           type="button"
           onClick={() => handleSelectMacro("Accesorios")}
-          className={`flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl px-3 py-1.5 transition-all cursor-pointer ${
+          className={`flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl px-3 py-1.5 min-h-[44px] md:min-h-0 transition-all cursor-pointer ${
             filtroMacro === "Accesorios"
               ? "bg-amber-600 text-white shadow-2xs font-black"
               : "text-slate-500 hover:text-slate-800"
@@ -99,7 +99,7 @@ export default function FiltroMacroEstado({ filtroMacro, handleSelectMacro, coun
         <button
           type="button"
           onClick={() => handleSelectMacro("Servicios")}
-          className={`flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl px-3 py-1.5 transition-all cursor-pointer ${
+          className={`flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl px-3 py-1.5 min-h-[44px] md:min-h-0 transition-all cursor-pointer ${
             filtroMacro === "Servicios"
               ? "bg-purple-600 text-white shadow-2xs font-black"
               : "text-slate-500 hover:text-slate-800"
@@ -118,11 +118,11 @@ export default function FiltroMacroEstado({ filtroMacro, handleSelectMacro, coun
       </div>
 
       {/* Filtro de Estado: Activos / Inactivos / Todos */}
-      <div className="flex items-center gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1 text-xs font-bold overflow-x-auto no-scrollbar max-w-full md:flex-wrap md:overflow-visible">
+      <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1 text-xs font-bold max-w-full">
         <button
           type="button"
           onClick={() => setFiltroEstado("ACTIVOS")}
-          className={`flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl px-3 py-1.5 transition-all cursor-pointer ${
+          className={`flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl px-3 py-1.5 min-h-[44px] md:min-h-0 transition-all cursor-pointer ${
             filtroEstado === "ACTIVOS"
               ? "bg-white text-emerald-700 shadow-2xs font-black"
               : "text-slate-500 hover:text-slate-800"
@@ -140,7 +140,7 @@ export default function FiltroMacroEstado({ filtroMacro, handleSelectMacro, coun
         <button
           type="button"
           onClick={() => setFiltroEstado("INACTIVOS")}
-          className={`flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl px-3 py-1.5 transition-all cursor-pointer ${
+          className={`flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl px-3 py-1.5 min-h-[44px] md:min-h-0 transition-all cursor-pointer ${
             filtroEstado === "INACTIVOS"
               ? "bg-rose-100 text-rose-800 shadow-2xs font-black"
               : "text-slate-500 hover:text-slate-800"
@@ -158,7 +158,7 @@ export default function FiltroMacroEstado({ filtroMacro, handleSelectMacro, coun
         <button
           type="button"
           onClick={() => setFiltroEstado("TODOS")}
-          className={`rounded-xl px-2.5 py-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+          className={`inline-flex items-center rounded-xl px-2.5 py-1.5 min-h-[44px] md:min-h-0 transition-all cursor-pointer shrink-0 whitespace-nowrap ${
             filtroEstado === "TODOS"
               ? "bg-white text-slate-800 shadow-2xs font-black"
               : "text-slate-500 hover:text-slate-800"
