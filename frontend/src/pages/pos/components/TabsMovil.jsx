@@ -1,13 +1,15 @@
 
 
 export default function TabsMovil({ setMobileView, mobileView, lines }) {
+  const totalArticulos = lines.reduce((a, l) => a + l.cantidad, 0);
+
   return (
     <div className="lg:hidden flex overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
       {/* Tab Catálogo */}
       <button
         type="button"
         onClick={() => setMobileView("catalogo")}
-        className={`flex flex-1 items-center justify-center gap-2 py-3 text-sm font-bold transition-colors ${
+        className={`flex min-h-[44px] flex-1 items-center justify-center gap-2 py-2.5 text-sm font-bold transition-colors ${
           mobileView === "catalogo"
             ? "bg-blue-600 text-white"
             : "text-slate-500 hover:bg-slate-50"
@@ -28,7 +30,7 @@ export default function TabsMovil({ setMobileView, mobileView, lines }) {
       <button
         type="button"
         onClick={() => setMobileView("ticket")}
-        className={`relative flex flex-1 items-center justify-center gap-2 py-3 text-sm font-bold transition-colors ${
+        className={`relative flex min-h-[44px] flex-1 items-center justify-center gap-2 py-2.5 text-sm font-bold transition-colors ${
           mobileView === "ticket"
             ? "bg-blue-600 text-white"
             : "text-slate-500 hover:bg-slate-50"
@@ -40,11 +42,11 @@ export default function TabsMovil({ setMobileView, mobileView, lines }) {
         </svg>
         Ticket
         {/* Badge con cantidad de artículos */}
-        {lines.reduce((a, l) => a + l.cantidad, 0) > 0 && (
+        {totalArticulos > 0 && (
           <span className={`ml-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[11px] font-black ${
             mobileView === "ticket" ? "bg-white text-blue-600" : "bg-blue-600 text-white"
           }`}>
-            {lines.reduce((a, l) => a + l.cantidad, 0)}
+            {totalArticulos}
           </span>
         )}
       </button>

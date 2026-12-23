@@ -45,7 +45,7 @@ export default function ResultadosBusquedaGlobal({
           </p>
         </div>
       ) : (
-        <div className="grid max-h-[580px] grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-5">
+        <div className="grid max-h-[580px] grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
           {articulosParaMostrar.map((item) => renderItemCard(item, handleAddItemWithLinkedPart, setPreviewImage))}
         </div>
       )}
