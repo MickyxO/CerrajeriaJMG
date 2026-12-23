@@ -17,13 +17,15 @@ export default function TarjetaEfectivoCaja({
               <circle cx="12" cy="12" r="2" />
               <path d="M6 12h.01M18 12h.01" />
             </svg>
-            <span>Saldo Físico en Mostrador</span>
+            <span>Efectivo esperado en caja</span>
           </span>
           <div className="mt-3 text-3xl font-black text-emerald-800 sm:text-4xl">
             {formatMoney(efectivoEnCaja)}
           </div>
           <p className="mt-1 text-xs font-semibold text-emerald-700">
-            Efectivo real disponible para cambio y operaciones del taller.
+            {estado === "CERRADA"
+              ? "Lo que el sistema esperaba al cerrar."
+              : "Lo que debería haber en el cajón según el sistema."}
           </p>
         </div>
 

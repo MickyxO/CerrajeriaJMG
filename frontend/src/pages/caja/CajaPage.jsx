@@ -37,7 +37,7 @@ export default function CajaPage() {
     cortesHistorial,
     refresh,
     efectivoEnCaja,
-    gananciaNeta,
+    ventasMenosGastos,
     desgloseUnificado,
   } = useCajaDatos();
 
@@ -156,7 +156,6 @@ export default function CajaPage() {
           resumen={resumen}
           isToday={isToday}
           estado={estado}
-          gananciaNeta={gananciaNeta}
         />
       </div>
 
@@ -166,7 +165,7 @@ export default function CajaPage() {
       )}
 
       {/* 4. DESGLOSE UNIFICADO POR MÉTODO DE PAGO */}
-      <DesgloseMetodosPago gananciaNeta={gananciaNeta} desgloseUnificado={desgloseUnificado} />
+      <DesgloseMetodosPago ventasMenosGastos={ventasMenosGastos} desgloseUnificado={desgloseUnificado} />
 
       {/* 5. SECCIÓN DE MOVIMIENTOS Y CORTES DE CAJA */}
       <MovimientosCajaSeccion

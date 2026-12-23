@@ -29,34 +29,64 @@ module.exports = {
     },
 
     async cerrarCajaAutomatica(idCaja, motivo = 'SCHEDULE_2359') {
+        const client = await pool.connect();
         try {
-            // El cierre persiste el efectivo calculado (monto_actual y monto_final) en esta operación de escritura.
-            const calculo = await this.calcularEfectivoEnCaja(idCaja);
+            await client.query('BEGIN');
+
+            // 1. Fijamos primero estado y hora_cierre (en día previo: 23:59:59 en BUSINESS_TZ pasado a UTC,
+            // nunca antes de hora_apertura) para que el cálculo del efectivo use exactamente ese periodo.
+            const resCierre = await client.query(
+                `
+                    UPDATE caja
+                    SET estado = 'CERRADA',
+                        hora_cierre = CASE
+                            WHEN $2 = 'STALE_PREVIOUS_DAY' THEN GREATEST(
+                                hora_apertura,
+                                timezone('UTC', (fecha_apertura + time '23:59:59') AT TIME ZONE $3)
+                            )
+                            ELSE timezone('UTC', now())
+                        END,
+                        id_usuario_cierre = NULL
+                    WHERE id_caja = $1
+                      AND estado = 'ABIERTA'
+                    RETURNING id_caja
+                `,
+                [idCaja, motivo, BUSINESS_TZ]
+            );
+
+            if (resCierre.rows.length === 0) {
+                await client.query('ROLLBACK');
+                return null;
+            }
+
+            // 2. Calculamos el efectivo esperado usando la misma transacción (ya ve la hora_cierre fijada).
+            const calculo = await this.calcularEfectivoEnCaja(idCaja, client);
             const efectivoCalculado = calculo ? calculo.efectivoEnCaja : null;
 
-            const query = `
-                UPDATE caja
-                SET estado = 'CERRADA',
-                    hora_cierre = CASE 
-                        WHEN $2 = 'STALE_PREVIOUS_DAY' THEN (fecha_apertura + time '20:00:00')
-                        ELSE timezone('UTC', now())
-                    END,
-                    monto_actual = COALESCE($3::numeric, monto_actual, monto_inicial),
-                    monto_final = COALESCE($3::numeric, monto_actual, monto_inicial),
-                    id_usuario_cierre = NULL
-                WHERE id_caja = $1
-                  AND estado = 'ABIERTA'
-                RETURNING id_caja, fecha_apertura, hora_apertura, hora_cierre, monto_inicial, monto_actual, monto_final
-            `;
-            const { rows } = await pool.query(query, [idCaja, motivo, efectivoCalculado]);
+            // 3. Persistimos monto_actual y monto_final correspondientes a ese periodo.
+            const { rows } = await client.query(
+                `
+                    UPDATE caja
+                    SET monto_actual = COALESCE($2::numeric, monto_actual, monto_inicial),
+                        monto_final = COALESCE($2::numeric, monto_actual, monto_inicial)
+                    WHERE id_caja = $1
+                    RETURNING id_caja, fecha_apertura, hora_apertura, hora_cierre, monto_inicial, monto_actual, monto_final
+                `,
+                [idCaja, efectivoCalculado]
+            );
+
+            await client.query('COMMIT');
             if (rows.length === 0) return null;
             return {
                 ...rows[0],
                 motivo,
             };
         } catch (err) {
+            await client.query('ROLLBACK');
             console.error("Error cerrando caja automáticamente: ", err.message);
             throw err;
+        } finally {
+            client.release();
         }
     },
 

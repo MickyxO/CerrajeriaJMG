@@ -12,7 +12,6 @@ export default function TarjetaFondoInicial({
   resumen,
   isToday,
   estado,
-  gananciaNeta,
 }) {
   return (
     <div className="flex flex-col justify-between rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs lg:col-span-6">
@@ -97,15 +96,6 @@ export default function TarjetaFondoInicial({
             <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
           </svg>
         </div>
-      </div>
-
-      <div className="mt-6 flex flex-wrap items-center justify-between border-t border-slate-100 pt-3 text-xs">
-        <span className="text-slate-500 font-medium">
-          Ganancia Neta (Ventas - Gastos):
-        </span>
-        <strong className="text-base font-black text-slate-800">
-          {formatMoney(gananciaNeta)}
-        </strong>
       </div>
     </div>
   );

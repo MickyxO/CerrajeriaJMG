@@ -8,6 +8,29 @@ function toIsoDate(value) {
     return match ? match[1] : null;
 }
 
+const MESES_CORTOS_ES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+const formatoPesos = new Intl.NumberFormat("es-MX", {
+    style: "currency",
+    currency: "MXN",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+});
+
+function formatPesos(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return "$0.00";
+    return formatoPesos.format(n);
+}
+
+function formatFechaCortaEs(value) {
+    const iso = toIsoDate(value);
+    if (!iso) return "";
+    const [yyyy, mm, dd] = iso.split("-");
+    const mes = MESES_CORTOS_ES[Number(mm) - 1] || mm;
+    return `${Number(dd)} ${mes} ${yyyy}`;
+}
+
 class CajaController {
 
     // GET: Obtener el estado actual de la caja (si está abierta o cerrada)
@@ -37,11 +60,9 @@ class CajaController {
 
             let autoCloseNotice = null;
             if (ultimoCierreAuto) {
-                const esDiaPrevio = ultimoCierreAuto.esDiaPrevio;
-                const fechaAperturaStr = toIsoDate(ultimoCierreAuto.fechaApertura);
-                const desc = esDiaPrevio
-                    ? `Se cerró automáticamente la caja pendiente del día previo (${fechaAperturaStr}) que quedó abierta sin cierre manual.`
-                    : "Se realizó el cierre automático programado de caja (23:59 CDMX).";
+                const fechaTexto = formatFechaCortaEs(ultimoCierreAuto.fechaApertura);
+                const montoEsperado = ultimoCierreAuto.montoActual ?? ultimoCierreAuto.montoFinal ?? 0;
+                const desc = `La caja del ${fechaTexto} se cerró sola al terminar el día. Nadie contó el efectivo: el sistema esperaba ${formatPesos(montoEsperado)}.`;
 
                 autoCloseNotice = {
                     ...ultimoCierreAuto,

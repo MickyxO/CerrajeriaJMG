@@ -5,6 +5,14 @@ export default function BannerCorteRegistrado({
   cajaData,
   selectedDate,
 }) {
+  const horarioHero = fmtHorarioTurno(cajaData);
+  const isAutoClose = horarioHero.isAutoClose;
+  const idCaja = cajaData?.IdCaja ?? cajaData?.Id;
+  const tieneConteo =
+    !isAutoClose && cajaData?.MontoFinal !== null && cajaData?.MontoFinal !== undefined;
+  const tieneDiferencia =
+    !isAutoClose && cajaData?.Diferencia !== null && cajaData?.Diferencia !== undefined;
+
   return (
     <div className="rounded-3xl border border-slate-700 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 p-5 text-white shadow-xl">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
@@ -17,41 +25,46 @@ export default function BannerCorteRegistrado({
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center rounded-lg bg-emerald-500/20 px-2.5 py-0.5 text-xs font-black text-emerald-300 border border-emerald-500/30 uppercase tracking-wide">
-                Corte de Caja Registrado
+              <span className={`inline-flex items-center rounded-lg px-2.5 py-0.5 text-xs font-black uppercase tracking-wide border ${
+                isAutoClose
+                  ? "bg-slate-700/60 text-slate-200 border-slate-500/40"
+                  : "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+              }`}>
+                {isAutoClose ? "Cierre Automático" : "Corte de Caja Registrado"}
               </span>
-              <span className="text-xs text-slate-400 font-bold">
-                Caja #{cajaData?.Id}
-              </span>
+              {idCaja !== undefined && idCaja !== null && (
+                <span className="text-xs text-slate-400 font-bold">
+                  Caja #{idCaja}
+                </span>
+              )}
             </div>
-            {(() => {
-              const horarioHero = fmtHorarioTurno({
-                hora_apertura: cajaData?.HoraApertura,
-                hora_cierre: cajaData?.HoraCierre,
-                estado: cajaData?.Estado,
-                id_usuario_cierre: cajaData?.UsuarioCierre,
-              });
-              return (
-                <>
-                  <h3 className="text-base sm:text-lg font-black text-white mt-1">
-                    Turno cerrado ({horarioHero.closeStr}) por {cajaData?.UsuarioCierreNombre || "Cajero / Sistema"}
-                  </h3>
-                  <p className="text-xs text-slate-400 font-medium">
-                    Apertura: {horarioHero.openStr} ({cajaData?.UsuarioAperturaNombre || "Turno Regular"}) · Fecha: {fmtDate(cajaData?.FechaApertura || selectedDate)}
-                  </p>
-                </>
-              );
-            })()}
+            <h3 className="text-base sm:text-lg font-black text-white mt-1">
+              {isAutoClose
+                ? `${horarioHero.closeStr} · ${cajaData?.UsuarioCierreNombre || "Sistema"}`
+                : `Turno cerrado (${horarioHero.closeStr}) por ${cajaData?.UsuarioCierreNombre || "Cajero"}`}
+            </h3>
+            <p className="text-xs text-slate-400 font-medium">
+              Apertura: {horarioHero.openStr} ({cajaData?.UsuarioAperturaNombre || "Turno Regular"}) · Fecha: {fmtDate(cajaData?.FechaApertura || selectedDate)}
+            </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="rounded-2xl bg-white/5 border border-white/10 px-4 py-2.5 text-right min-w-[130px]">
-            <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Físico Contado</span>
-            <strong className="text-lg font-black text-emerald-300">
-              {cajaData?.MontoFinal !== null && cajaData?.MontoFinal !== undefined ? formatMoney(cajaData.MontoFinal) : "N/D"}
-            </strong>
-          </div>
+          {isAutoClose ? (
+            <div className="rounded-2xl bg-slate-100 border border-slate-200 px-4 py-2.5 text-right min-w-[130px]">
+              <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Arqueo físico</span>
+              <strong className="text-lg font-black text-slate-500">
+                Sin contar
+              </strong>
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-white/5 border border-white/10 px-4 py-2.5 text-right min-w-[130px]">
+              <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Físico Contado</span>
+              <strong className="text-lg font-black text-emerald-300">
+                {tieneConteo ? formatMoney(cajaData.MontoFinal) : "Sin contar"}
+              </strong>
+            </div>
+          )}
 
           <div className="rounded-2xl bg-white/5 border border-white/10 px-4 py-2.5 text-right min-w-[130px]">
             <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Esperado Sistema</span>
@@ -60,7 +73,7 @@ export default function BannerCorteRegistrado({
             </strong>
           </div>
 
-          {cajaData?.Diferencia !== null && cajaData?.Diferencia !== undefined && (
+          {tieneDiferencia && (
             <div className={`rounded-2xl border px-4 py-2.5 text-right min-w-[130px] ${
               Math.abs(cajaData.Diferencia) < 0.01
                 ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"

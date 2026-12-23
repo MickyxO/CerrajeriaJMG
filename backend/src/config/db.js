@@ -122,12 +122,33 @@ async function ensureDatabaseSchema(client) {
   }
 }
 
+async function corregirHorasCierreAutomatico(client, timeZone = sessionTimeZone) {
+  try {
+    await client.query(
+      `
+        UPDATE caja
+        SET hora_cierre = GREATEST(
+          hora_apertura,
+          timezone('UTC', (fecha_apertura + time '23:59:59') AT TIME ZONE $1)
+        )
+        WHERE estado = 'CERRADA'
+          AND id_usuario_cierre IS NULL
+          AND hora_cierre = (fecha_apertura + time '20:00:00')
+      `,
+      [timeZone]
+    );
+  } catch (err) {
+    console.warn('⚠️ No se pudieron corregir horas de cierre automático anteriores:', err.message);
+  }
+}
+
 // Promesa que se resuelve cuando el esquema ya se verificó (o falló la conexión): el arranque
 // del servidor la espera antes de correr tareas que consultan columnas nuevas.
 pool.schemaReady = pool.connect()
   .then(async (client) => {
     console.log(`✅ ¡ÉXITO! Conexión local establecida con PostgreSQL (${databaseUrl.hostname}:${databaseUrl.port || 5432}/${databaseUrl.pathname.replace(/^\//, '')})`);
     await ensureDatabaseSchema(client);
+    await corregirHorasCierreAutomatico(client);
     client.release();
   })
   .catch((err) => {
@@ -135,5 +156,6 @@ pool.schemaReady = pool.connect()
   });
 
 pool.ensureDatabaseSchema = ensureDatabaseSchema;
+pool.corregirHorasCierreAutomatico = corregirHorasCierreAutomatico;
 
 module.exports = pool;

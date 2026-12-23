@@ -3,11 +3,15 @@ const app = require("../src/index");
 const { AUTH_HEADER, mockSesion } = require("./helpers/auth");
 
 mockSesion();
-const { mockPool } = require("pg");
+const { mockPool, mockClient } = require("pg");
+const CajaService = require("../src/services/caja/caja.service");
+const pool = require("../src/config/db");
 
 describe("Módulo de Caja - Integración, Concurrencia y Arqueo (MASTER_DOC 6.6)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockClient.query.mockImplementation(async () => ({ rows: [], rowCount: 0 }));
+    mockPool.connect.mockImplementation(async () => mockClient);
   });
 
   describe("POST /postabrircaja", () => {
@@ -376,5 +380,400 @@ describe("Módulo de Caja - Integración, Concurrencia y Arqueo (MASTER_DOC 6.6)
         expect(q).toContain("COALESCE(m.monto, 0) > 0");
       }
     });
+  });
+
+  describe("Cierre automático honesto, corrección al arrancar, ficha que suma y aviso (puntos 1-5)", () => {
+    const textoSql = (sql) => (typeof sql === "string" ? sql : sql?.text || "");
+
+    it("Punto 1: cerrarCajaAutomatica STALE_PREVIOUS_DAY fija hora_cierre con GREATEST en UTC antes de calcular efectivo", async () => {
+      const ordenLlamadas = [];
+      const casos = [
+        {
+          idCaja: 59,
+          fechaApertura: "2026-12-11",
+          horaApertura: new Date("2026-12-11T20:47:06.000Z"),
+          esperadoUtc: "2026-12-12T05:59:59.000Z",
+        },
+        {
+          idCaja: 61,
+          fechaApertura: "2026-12-11",
+          horaApertura: new Date("2026-12-12T05:59:59.500Z"),
+          esperadoUtc: "2026-12-12T05:59:59.500Z",
+        },
+      ];
+
+      for (const caso of casos) {
+        ordenLlamadas.length = 0;
+        mockClient.query.mockImplementation(async (sql, params) => {
+          const sqlText = textoSql(sql);
+
+          if (/^\s*BEGIN/i.test(sqlText)) {
+            ordenLlamadas.push("BEGIN");
+            return { rows: [], rowCount: 0 };
+          }
+          if (sqlText.includes("SET estado = 'CERRADA'") && sqlText.includes("GREATEST(")) {
+            ordenLlamadas.push("UPDATE_HORA");
+            expect(params[0]).toBe(caso.idCaja);
+            expect(params[1]).toBe("STALE_PREVIOUS_DAY");
+            expect(params[2]).toBe("America/Mexico_City");
+            expect(sqlText).toContain("timezone('UTC', (fecha_apertura + time '23:59:59') AT TIME ZONE $3)");
+            expect(sqlText).toContain("id_usuario_cierre = NULL");
+            return { rows: [{ id_caja: caso.idCaja }], rowCount: 1 };
+          }
+          if (sqlText.includes("AS ventas_efectivo") && sqlText.includes("AS devoluciones_efectivo")) {
+            ordenLlamadas.push("CALCULAR");
+            return {
+              rows: [
+                {
+                  monto_inicial: 100,
+                  ventas_efectivo: 500,
+                  entradas_efectivo: 200,
+                  salidas_efectivo: 250,
+                  devoluciones_efectivo: 30,
+                },
+              ],
+              rowCount: 1,
+            };
+          }
+          if (sqlText.includes("SET monto_actual = COALESCE($2::numeric")) {
+            ordenLlamadas.push("UPDATE_MONTO");
+            expect(params).toEqual([caso.idCaja, 520]);
+            // Simula el resultado de GREATEST(hora_apertura, 23:59:59 MX -> UTC)
+            const finDiaUtc = new Date(`${caso.fechaApertura}T23:59:59-06:00`);
+            const horaCierre = caso.horaApertura > finDiaUtc ? caso.horaApertura : finDiaUtc;
+            return {
+              rows: [
+                {
+                  id_caja: caso.idCaja,
+                  fecha_apertura: caso.fechaApertura,
+                  hora_apertura: caso.horaApertura.toISOString(),
+                  hora_cierre: horaCierre.toISOString(),
+                  monto_inicial: 100,
+                  monto_actual: params[1],
+                  monto_final: params[1],
+                },
+              ],
+              rowCount: 1,
+            };
+          }
+          if (/^\s*COMMIT/i.test(sqlText)) {
+            ordenLlamadas.push("COMMIT");
+            return { rows: [], rowCount: 0 };
+          }
+          return { rows: [], rowCount: 0 };
+        });
+
+        const res = await CajaService.cerrarCajaAutomatica(caso.idCaja, "STALE_PREVIOUS_DAY");
+        expect(ordenLlamadas).toEqual(["BEGIN", "UPDATE_HORA", "CALCULAR", "UPDATE_MONTO", "COMMIT"]);
+        expect(res.hora_cierre).toBe(caso.esperadoUtc);
+        expect(res.monto_actual).toBe(520);
+        expect(res.motivo).toBe("STALE_PREVIOUS_DAY");
+        expect(mockClient.release).toHaveBeenCalled();
+      }
+    });
+
+    it("Punto 1: cerrarCajaAutomatica SCHEDULE_2359 conserva timezone('UTC', now()) y hace ROLLBACK si ya no está abierta", async () => {
+      let sqlHora = "";
+      mockClient.query.mockImplementation(async (sql, params) => {
+        const sqlText = textoSql(sql);
+        if (sqlText.includes("SET estado = 'CERRADA'")) {
+          sqlHora = sqlText;
+          expect(params[1]).toBe("SCHEDULE_2359");
+          return { rows: [{ id_caja: 70 }], rowCount: 1 };
+        }
+        if (sqlText.includes("AS ventas_efectivo")) {
+          return {
+            rows: [{ monto_inicial: 200, ventas_efectivo: 100, entradas_efectivo: 0, salidas_efectivo: 0, devoluciones_efectivo: 0 }],
+            rowCount: 1,
+          };
+        }
+        if (sqlText.includes("SET monto_actual = COALESCE($2::numeric")) {
+          return { rows: [{ id_caja: 70, monto_actual: 300, monto_final: 300 }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 0 };
+      });
+
+      const cierre = await CajaService.cerrarCajaAutomatica(70, "SCHEDULE_2359");
+      expect(sqlHora).toContain("ELSE timezone('UTC', now())");
+      expect(cierre.motivo).toBe("SCHEDULE_2359");
+
+      // Si ya no está ABIERTA, hace ROLLBACK, devuelve null y no calcula efectivo.
+      const spyCalcular = jest.spyOn(CajaService, "calcularEfectivoEnCaja");
+      mockClient.query.mockImplementation(async () => ({ rows: [], rowCount: 0 }));
+
+      const cierreVacio = await CajaService.cerrarCajaAutomatica(70, "STALE_PREVIOUS_DAY");
+      expect(cierreVacio).toBeNull();
+      expect(spyCalcular).not.toHaveBeenCalled();
+      const llamadas = mockClient.query.mock.calls.map((c) => textoSql(c[0]));
+      expect(llamadas.some((q) => /^\s*ROLLBACK/i.test(q))).toBe(true);
+      spyCalcular.mockRestore();
+    });
+
+    it("Punto 2: corregirHorasCierreAutomatico cambia solo filas 60, 59, 57 y 53 (no 47), usa parámetro TZ y es idempotente", async () => {
+      const filas = [
+        { id_caja: 60, estado: "CERRADA", id_usuario_cierre: null, fecha_apertura: "2026-12-15", hora_apertura: "2026-12-15T19:10:26.000Z", hora_cierre: "2026-12-15T20:00:00.000Z", monto_final: 100 },
+        { id_caja: 59, estado: "CERRADA", id_usuario_cierre: null, fecha_apertura: "2026-12-11", hora_apertura: "2026-12-11T20:47:06.000Z", hora_cierre: "2026-12-11T20:00:00.000Z", monto_final: 200 },
+        { id_caja: 57, estado: "CERRADA", id_usuario_cierre: null, fecha_apertura: "2026-10-09", hora_apertura: "2026-10-10T00:53:36.000Z", hora_cierre: "2026-10-09T20:00:00.000Z", monto_final: 300 },
+        { id_caja: 53, estado: "CERRADA", id_usuario_cierre: null, fecha_apertura: "2026-10-06", hora_apertura: "2026-10-07T01:08:46.000Z", hora_cierre: "2026-10-06T20:00:00.000Z", monto_final: 400 },
+        { id_caja: 47, estado: "CERRADA", id_usuario_cierre: null, fecha_apertura: "2026-10-01", hora_apertura: "2026-10-02T00:55:41.000Z", hora_cierre: "2026-10-02T16:16:41.000Z", monto_final: 500 },
+      ];
+
+      let filasCambiadas = 0;
+      const clientMock = {
+        query: jest.fn(async (sql, params) => {
+          const sqlText = textoSql(sql);
+          expect(sqlText).toContain("SET hora_cierre = GREATEST(");
+          expect(sqlText).not.toMatch(/monto_/i);
+          expect(sqlText).toContain("AT TIME ZONE $1");
+          expect(sqlText).not.toContain("America/Mexico_City");
+          expect(params).toEqual(["America/Mexico_City"]);
+
+          filasCambiadas = 0;
+          for (const f of filas) {
+            if (
+              f.estado === "CERRADA" &&
+              f.id_usuario_cierre === null &&
+              f.hora_cierre === `${f.fecha_apertura}T20:00:00.000Z`
+            ) {
+              const finDia = new Date(`${f.fecha_apertura}T23:59:59-06:00`);
+              const apertura = new Date(f.hora_apertura);
+              f.hora_cierre = (apertura > finDia ? apertura : finDia).toISOString();
+              filasCambiadas += 1;
+            }
+          }
+          return { rows: [], rowCount: filasCambiadas };
+        }),
+      };
+
+      await pool.corregirHorasCierreAutomatico(clientMock, "America/Mexico_City");
+      expect(filasCambiadas).toBe(4);
+      expect(filas.find((f) => f.id_caja === 60).hora_cierre).toBe("2026-12-16T05:59:59.000Z");
+      expect(filas.find((f) => f.id_caja === 59).hora_cierre).toBe("2026-12-12T05:59:59.000Z");
+      expect(filas.find((f) => f.id_caja === 57).hora_cierre).toBe("2026-10-10T05:59:59.000Z");
+      expect(filas.find((f) => f.id_caja === 53).hora_cierre).toBe("2026-10-07T05:59:59.000Z");
+      expect(filas.find((f) => f.id_caja === 47).hora_cierre).toBe("2026-10-02T16:16:41.000Z");
+      // Ningún monto fue alterado
+      expect(filas.map((f) => f.monto_final)).toEqual([100, 200, 300, 400, 500]);
+
+      // Segunda ejecución: idempotente, cambia 0 filas
+      await pool.corregirHorasCierreAutomatico(clientMock, "America/Mexico_City");
+      expect(filasCambiadas).toBe(0);
+    });
+
+    it("Punto 2: corregirHorasCierreAutomatico avisa con console.warn si falla y no detiene el arranque", async () => {
+      const spyWarn = jest.spyOn(console, "warn").mockImplementation(() => {});
+      const clientFalla = {
+        query: jest.fn().mockRejectedValue(new Error("permiso denegado")),
+      };
+
+      await expect(pool.corregirHorasCierreAutomatico(clientFalla, "America/Mexico_City")).resolves.toBeUndefined();
+      expect(spyWarn).toHaveBeenCalled();
+      spyWarn.mockRestore();
+    });
+
+    it("Punto 3: getCajaPorFecha devuelve CierreAutomatico, nulos y 'Sistema' para auto-cierre y conserva datos reales para manual", async () => {
+      mockPool.query.mockImplementationOnce(async () => ({
+        rows: [
+          {
+            id_caja: 59,
+            fecha_apertura: "2026-12-11",
+            hora_apertura: "2026-12-11T20:47:06.000Z",
+            hora_cierre: "2026-12-12T05:59:59.000Z",
+            monto_inicial: 100,
+            monto_actual: 520,
+            monto_final: 520,
+            estado: "CERRADA",
+            id_usuario_apertura: 1,
+            id_usuario_cierre: null,
+            usuario_apertura_nombre: "Ana",
+            usuario_cierre_nombre: null,
+          },
+        ],
+        rowCount: 1,
+      }));
+
+      const resAuto = await request(app).get("/getcajaestado?fecha=2026-12-11").set(AUTH_HEADER);
+      expect(resAuto.status).toBe(200);
+      expect(resAuto.body.data.CierreAutomatico).toBe(true);
+      expect(resAuto.body.data.MontoFinal).toBeNull();
+      expect(resAuto.body.data.Diferencia).toBeNull();
+      expect(resAuto.body.data.UsuarioCierreNombre).toBe("Sistema");
+
+      mockPool.query.mockImplementationOnce(async () => ({
+        rows: [
+          {
+            id_caja: 62,
+            fecha_apertura: "2026-12-12",
+            hora_apertura: "2026-12-12T14:00:00.000Z",
+            hora_cierre: "2026-12-13T02:00:00.000Z",
+            monto_inicial: 100,
+            monto_actual: 520,
+            monto_final: 530,
+            estado: "CERRADA",
+            id_usuario_apertura: 1,
+            id_usuario_cierre: 2,
+            usuario_apertura_nombre: "Ana",
+            usuario_cierre_nombre: "Luis",
+          },
+        ],
+        rowCount: 1,
+      }));
+
+      const resManual = await request(app).get("/getcajaestado?fecha=2026-12-12").set(AUTH_HEADER);
+      expect(resManual.status).toBe(200);
+      expect(resManual.body.data.CierreAutomatico).toBe(false);
+      expect(resManual.body.data.MontoFinal).toBe(530);
+      expect(resManual.body.data.Diferencia).toBe(10);
+      expect(resManual.body.data.UsuarioCierreNombre).toBe("Luis");
+    });
+
+    it("Puntos 3 y 4: getHistorialCortes expone cierre_automatico, préstamos, devoluciones y usa sqlGastoOperativo", async () => {
+      let sqlUsado = "";
+      mockPool.query.mockImplementationOnce(async (sql) => {
+        sqlUsado = textoSql(sql);
+        return {
+          rows: [
+            {
+              id_caja: 59,
+              fecha_apertura: "2026-12-11",
+              hora_apertura: "2026-12-11T20:47:06.000Z",
+              hora_cierre: "2026-12-12T05:59:59.000Z",
+              monto_inicial: 100,
+              monto_actual: 520,
+              monto_final: 520,
+              diferencia: 0,
+              estado: "CERRADA",
+              id_usuario_apertura: 1,
+              id_usuario_cierre: null,
+              usuario_apertura_nombre: "Ana",
+              usuario_cierre_nombre: "Sistema",
+              ventas_efectivo: 500,
+              prestamos_efectivo: 200,
+              prestamos_devueltos_efectivo: 200,
+              gastos_efectivo: 50,
+              total_gastos: 50,
+              devoluciones_efectivo: 30,
+              total_devoluciones: 30,
+              total_ventas: 500,
+            },
+            {
+              id_caja: 62,
+              fecha_apertura: "2026-12-12",
+              hora_apertura: "2026-12-12T14:00:00.000Z",
+              hora_cierre: "2026-12-13T02:00:00.000Z",
+              monto_inicial: 100,
+              monto_actual: 520,
+              monto_final: 515,
+              diferencia: -5,
+              cierre_automatico: false,
+              estado: "CERRADA",
+              id_usuario_apertura: 1,
+              id_usuario_cierre: 2,
+              usuario_apertura_nombre: "Ana",
+              usuario_cierre_nombre: "Luis",
+              ventas_efectivo: 500,
+              prestamos_efectivo: 200,
+              prestamos_devueltos_efectivo: 200,
+              gastos_efectivo: 50,
+              total_gastos: 50,
+              devoluciones_efectivo: 30,
+              total_devoluciones: 30,
+              total_ventas: 500,
+            },
+          ],
+          rowCount: 2,
+        };
+      });
+
+      const res = await request(app).get("/getcortescaja").set(AUTH_HEADER);
+      expect(res.status).toBe(200);
+      expect(sqlUsado).toContain("as prestamos_efectivo");
+      expect(sqlUsado).toContain("as prestamos_devueltos_efectivo");
+      expect(sqlUsado).toContain("ILIKE '%devolución préstamo%'");
+      expect(sqlUsado).toContain("NOT ILIKE '%devolución préstamo%'");
+      expect(sqlUsado).toContain("NOT LIKE '%[ANULADO]%'");
+      expect(sqlUsado).toContain("as cierre_automatico");
+
+      const [auto, manual] = res.body.data;
+      expect(auto.cierre_automatico).toBe(true);
+      expect(auto.monto_final).toBeNull();
+      expect(auto.diferencia).toBeNull();
+      expect(auto.usuario_cierre_nombre).toBe("Sistema");
+
+      const esperado =
+        auto.monto_inicial +
+        auto.ventas_efectivo +
+        auto.prestamos_efectivo -
+        auto.prestamos_devueltos_efectivo -
+        auto.gastos_efectivo -
+        auto.devoluciones_efectivo;
+      expect(esperado).toBe(520);
+      expect(auto.monto_actual).toBe(520);
+
+      expect(manual.cierre_automatico).toBe(false);
+      expect(manual.monto_final).toBe(515);
+      expect(manual.diferencia).toBe(-5);
+      expect(manual.usuario_cierre_nombre).toBe("Luis");
+    });
+
+    it.each([false, true])(
+      "Punto 5: autoCloseNotice usa un solo texto con fecha y pesos (es_dia_previo=%s)",
+      async (esDiaPrevio) => {
+        mockPool.query.mockImplementation(async (sql) => {
+          const sqlText = textoSql(sql);
+          if (sqlText.includes("AS fecha_local")) {
+            return {
+              rows: [{ now_local: "2026-12-12T15:00:00.000Z", fecha_local: "2026-12-12", hora_local: 9, minuto_local: 0 }],
+              rowCount: 1,
+            };
+          }
+          if (sqlText.includes("make_interval(hours => $2::int)")) {
+            return {
+              rows: [
+                {
+                  id_caja: 59,
+                  fecha_apertura: "2026-12-11",
+                  hora_apertura: "2026-12-11T20:47:06.000Z",
+                  hora_cierre: "2026-12-12T05:59:59.000Z",
+                  monto_actual: 1520.5,
+                  monto_final: 1520.5,
+                  es_dia_previo: esDiaPrevio,
+                },
+              ],
+              rowCount: 1,
+            };
+          }
+          if (sqlText.includes("FROM caja c") && sqlText.includes("c.estado = 'ABIERTA'")) {
+            return {
+              rows: [
+                {
+                  id_caja: 60,
+                  fecha_apertura: "2026-12-12",
+                  hora_apertura: "2026-12-12T14:00:00.000Z",
+                  monto_inicial: 500,
+                  monto_actual: 500,
+                  estado: "ABIERTA",
+                  id_usuario_apertura: 1,
+                },
+              ],
+              rowCount: 1,
+            };
+          }
+          if (sqlText.includes("AS ventas_efectivo")) {
+            return {
+              rows: [{ monto_inicial: 500, ventas_efectivo: 0, entradas_efectivo: 0, salidas_efectivo: 0, devoluciones_efectivo: 0 }],
+              rowCount: 1,
+            };
+          }
+          return { rows: [], rowCount: 0 };
+        });
+
+        const res = await request(app).get("/getcajaestado").set(AUTH_HEADER);
+        expect(res.status).toBe(200);
+        expect(res.body.autoCloseNotice.message).toBe(
+          "La caja del 11 dic 2026 se cerró sola al terminar el día. Nadie contó el efectivo: el sistema esperaba $1,520.50."
+        );
+      }
+    );
   });
 });

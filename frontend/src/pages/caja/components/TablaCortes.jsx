@@ -40,10 +40,13 @@ export default function TablaCortes({
             <tbody className="divide-y divide-slate-100 bg-white">
               {cortesFiltrados.map((corte) => {
                 const isCorteCerrado = corte?.estado === "CERRADA";
-                const dif = corte?.diferencia;
-                const hasDif = dif !== null && dif !== undefined && isCorteCerrado;
-
                 const horarioCorte = fmtHorarioTurno(corte);
+                const isAutoClose = horarioCorte.isAutoClose;
+                const dif = corte?.diferencia;
+                const hasDif = isCorteCerrado && !isAutoClose && dif !== null && dif !== undefined;
+                const prestamosEf = Number(corte?.prestamos_efectivo ?? 0);
+                const prestamosDevEf = Number(corte?.prestamos_devueltos_efectivo ?? 0);
+                const devVentasEf = Number(corte?.devoluciones_efectivo ?? 0);
 
                 return (
                   <tr key={`corte-row-${corte.id_caja}`} className="hover:bg-slate-50/80 transition-colors">
@@ -75,7 +78,22 @@ export default function TablaCortes({
 
                     <td className="py-3 px-4 whitespace-nowrap">
                       <span className="text-emerald-700 font-bold block">+{formatMoney(corte.ventas_efectivo)}</span>
-                      <span className="text-rose-600 font-bold block">-{formatMoney(corte.gastos_efectivo)}</span>
+                      <span className="text-rose-600 font-bold block">−{formatMoney(corte.gastos_efectivo)}</span>
+                      {prestamosEf > 0 && (
+                        <span className="text-indigo-700 font-bold block text-[11px]">
+                          +{formatMoney(prestamosEf)} Prést.
+                        </span>
+                      )}
+                      {prestamosDevEf > 0 && (
+                        <span className="text-amber-700 font-bold block text-[11px]">
+                          −{formatMoney(prestamosDevEf)} Dev. prést.
+                        </span>
+                      )}
+                      {devVentasEf > 0 && (
+                        <span className="text-blue-700 font-bold block text-[11px]">
+                          −{formatMoney(devVentasEf)} Dev. venta
+                        </span>
+                      )}
                     </td>
 
                     <td className="py-3 px-4 whitespace-nowrap font-black text-slate-900">
@@ -83,18 +101,20 @@ export default function TablaCortes({
                     </td>
 
                     <td className="py-3 px-4 whitespace-nowrap">
-                      {isCorteCerrado && corte.monto_final !== null ? (
+                      {!isCorteCerrado ? (
+                        <span className="text-slate-400 italic">En curso</span>
+                      ) : isAutoClose || corte.monto_final === null || corte.monto_final === undefined ? (
+                        <span className="font-semibold text-slate-500">Sin contar</span>
+                      ) : (
                         <strong className="text-emerald-700 font-black text-sm">
                           {formatMoney(corte.monto_final)}
                         </strong>
-                      ) : (
-                        <span className="text-slate-400 italic">En curso</span>
                       )}
                     </td>
 
                     <td className="py-3 px-4 whitespace-nowrap">
                       {!hasDif ? (
-                        <span className="text-slate-400">-</span>
+                        <span className="text-slate-400">—</span>
                       ) : Math.abs(dif) < 0.01 ? (
                         <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 px-2.5 py-1 text-xs font-black text-emerald-700 border border-emerald-200">
                           <span>✓</span>
@@ -119,7 +139,7 @@ export default function TablaCortes({
                       </span>
                       {isCorteCerrado && (
                         <span className="block text-slate-700 font-medium">
-                          <span className="text-slate-400 text-[10px] font-bold uppercase">Cerró:</span> {corte.usuario_cierre_nombre}
+                          <span className="text-slate-400 text-[10px] font-bold uppercase">Cerró:</span> {corte.usuario_cierre_nombre || (isAutoClose ? "Sistema" : "—")}
                         </span>
                       )}
                     </td>

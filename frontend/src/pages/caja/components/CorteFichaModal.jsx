@@ -7,6 +7,26 @@ export default function CorteFichaModal({
   setSelectedDate,
   setActiveTab,
 }) {
+  const horarioModal = fmtHorarioTurno(corteModal);
+  const isAutoClose = horarioModal.isAutoClose;
+
+  const fondoInicial = Number(corteModal.monto_inicial ?? 0);
+  const ventasEfectivo = Number(corteModal.ventas_efectivo ?? 0);
+  const prestamosEfectivo = Number(corteModal.prestamos_efectivo ?? 0);
+  const prestamosDevueltos = Number(corteModal.prestamos_devueltos_efectivo ?? 0);
+  const gastosEfectivo = Number(corteModal.gastos_efectivo ?? 0);
+  const devolucionesEfectivo = Number(corteModal.devoluciones_efectivo ?? 0);
+  const esperadoGuardado = Number(corteModal.monto_actual ?? 0);
+  const sumaCalculada =
+    fondoInicial +
+    ventasEfectivo +
+    prestamosEfectivo -
+    prestamosDevueltos -
+    gastosEfectivo -
+    devolucionesEfectivo;
+  const ajusteRegistros = esperadoGuardado - sumaCalculada;
+  const tieneAjuste = Math.abs(ajusteRegistros) > 0.01;
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs animate-in fade-in duration-150">
       <div className="flex w-full max-w-2xl flex-col rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
@@ -56,97 +76,146 @@ export default function CorteFichaModal({
         {/* Grid de Auditoría y Turnos */}
         <div className="my-5 flex flex-col gap-4">
           {/* Turno y Horarios */}
-          {(() => {
-            const horarioModal = fmtHorarioTurno(corteModal);
-            return (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl bg-slate-50 p-4 border border-slate-100">
-                <div className="flex flex-col gap-1">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Apertura</span>
-                  <strong className="text-sm font-black text-slate-800">
-                    {horarioModal.openStr}
-                  </strong>
-                  <span className="text-xs text-slate-600">
-                    Responsable: <span className="font-bold text-slate-900">{corteModal.usuario_apertura_nombre}</span>
-                  </span>
-                </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl bg-slate-50 p-4 border border-slate-100">
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Apertura</span>
+              <strong className="text-sm font-black text-slate-800">
+                {horarioModal.openStr}
+              </strong>
+              <span className="text-xs text-slate-600">
+                Responsable: <span className="font-bold text-slate-900">{corteModal.usuario_apertura_nombre}</span>
+              </span>
+            </div>
 
-                <div className="flex flex-col gap-1 border-t sm:border-t-0 sm:border-l border-slate-200 pt-2 sm:pt-0 sm:pl-4">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Cierre</span>
-                  <strong className="text-sm font-black text-slate-800">
-                    {horarioModal.closeStr}
-                  </strong>
-                  <span className="text-xs text-slate-600">
-                    Responsable: <span className="font-bold text-slate-900">{corteModal.usuario_cierre_nombre}</span>
-                  </span>
-                </div>
-              </div>
-            );
-          })()}
+            <div className="flex flex-col gap-1 border-t sm:border-t-0 sm:border-l border-slate-200 pt-2 sm:pt-0 sm:pl-4">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Cierre</span>
+              <strong className="text-sm font-black text-slate-800">
+                {horarioModal.closeStr}
+              </strong>
+              <span className="text-xs text-slate-600">
+                Responsable: <span className="font-bold text-slate-900">{corteModal.usuario_cierre_nombre || (isAutoClose ? "Sistema" : "—")}</span>
+              </span>
+            </div>
+          </div>
 
-          {/* Conciliación de Efectivo */}
+          {/* Conciliación de Efectivo (lista vertical que suma) */}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
             <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider mb-3">
               Conciliación de Efectivo (Flujo en Mostrador)
             </h4>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-xl bg-slate-50 p-3">
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Fondo Base</span>
-                <strong className="text-sm font-black text-slate-800">{formatMoney(corteModal.monto_inicial)}</strong>
+            <div className="flex flex-col gap-1.5 text-sm">
+              <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
+                <span className="font-semibold text-slate-600">Fondo inicial</span>
+                <strong className="font-black text-slate-800 tabular-nums">{formatMoney(fondoInicial)}</strong>
               </div>
-              <div className="rounded-xl bg-emerald-50/60 p-3 border border-emerald-100">
-                <span className="text-[10px] font-bold text-emerald-700 uppercase block">+ Ventas Efectivo</span>
-                <strong className="text-sm font-black text-emerald-800">+{formatMoney(corteModal.ventas_efectivo)}</strong>
+              <div className="flex items-center justify-between rounded-xl bg-emerald-50/60 px-3 py-2 border border-emerald-100">
+                <span className="font-semibold text-emerald-800">+ Ventas en efectivo</span>
+                <strong className="font-black text-emerald-800 tabular-nums">+{formatMoney(ventasEfectivo)}</strong>
               </div>
-              <div className="rounded-xl bg-rose-50/60 p-3 border border-rose-100">
-                <span className="text-[10px] font-bold text-rose-700 uppercase block">- Gastos Efectivo</span>
-                <strong className="text-sm font-black text-rose-800">-{formatMoney(corteModal.gastos_efectivo)}</strong>
+              {Math.abs(prestamosEfectivo) > 0.001 && (
+                <div className="flex items-center justify-between rounded-xl bg-indigo-50/60 px-3 py-2 border border-indigo-100">
+                  <span className="font-semibold text-indigo-800">+ Préstamos recibidos</span>
+                  <strong className="font-black text-indigo-800 tabular-nums">+{formatMoney(prestamosEfectivo)}</strong>
+                </div>
+              )}
+              {Math.abs(prestamosDevueltos) > 0.001 && (
+                <div className="flex items-center justify-between rounded-xl bg-amber-50/60 px-3 py-2 border border-amber-100">
+                  <span className="font-semibold text-amber-800">− Préstamos devueltos</span>
+                  <strong className="font-black text-amber-800 tabular-nums">−{formatMoney(prestamosDevueltos)}</strong>
+                </div>
+              )}
+              <div className="flex items-center justify-between rounded-xl bg-rose-50/60 px-3 py-2 border border-rose-100">
+                <span className="font-semibold text-rose-800">− Gastos en efectivo</span>
+                <strong className="font-black text-rose-800 tabular-nums">−{formatMoney(gastosEfectivo)}</strong>
               </div>
-              <div className="rounded-xl bg-slate-100 p-3 border border-slate-200">
-                <span className="text-[10px] font-extrabold text-slate-600 uppercase block">= Esperado Sistema</span>
-                <strong className="text-sm font-black text-slate-900">{formatMoney(corteModal.monto_actual)}</strong>
+              {Math.abs(devolucionesEfectivo) > 0.001 && (
+                <div className="flex items-center justify-between rounded-xl bg-blue-50/60 px-3 py-2 border border-blue-100">
+                  <span className="font-semibold text-blue-800">− Devoluciones de ventas</span>
+                  <strong className="font-black text-blue-800 tabular-nums">−{formatMoney(devolucionesEfectivo)}</strong>
+                </div>
+              )}
+              {tieneAjuste && (
+                <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 border border-dashed border-slate-300 text-slate-500">
+                  <span className="font-semibold">Ajuste de registros anteriores</span>
+                  <strong className="font-bold tabular-nums">
+                    {ajusteRegistros >= 0 ? "+" : "−"}{formatMoney(Math.abs(ajusteRegistros))}
+                  </strong>
+                </div>
+              )}
+              <div className="mt-1 flex items-center justify-between rounded-xl bg-slate-100 px-3 py-2.5 border border-slate-200">
+                <span className="font-black text-slate-900">= Efectivo esperado</span>
+                <strong className="text-base font-black text-slate-900 tabular-nums">{formatMoney(esperadoGuardado)}</strong>
               </div>
             </div>
           </div>
 
-          {/* Resultado del Cierre Físico */}
+          {/* Resultado del Cierre */}
           {corteModal.estado === "CERRADA" ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="rounded-2xl bg-emerald-50 p-4 border border-emerald-200">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block">
-                  Efectivo Físico Contado
-                </span>
-                <strong className="text-2xl font-black text-emerald-900 mt-1 block">
-                  {formatMoney(corteModal.monto_final)}
-                </strong>
-                <span className="text-[11px] text-emerald-600 font-medium">
-                  Monto ingresado por el cajero al cerrar
-                </span>
-              </div>
+            isAutoClose ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="rounded-2xl bg-slate-50 p-4 border border-slate-200">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">
+                    Arqueo físico
+                  </span>
+                  <strong className="text-2xl font-black text-slate-500 mt-1 block">
+                    Sin contar
+                  </strong>
+                  <span className="text-[11px] text-slate-500 font-medium">
+                    No se realizó conteo al finalizar el turno.
+                  </span>
+                </div>
 
-              <div className={`rounded-2xl p-4 border ${
-                Math.abs(corteModal.diferencia ?? 0) < 0.01
-                  ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-                  : (corteModal.diferencia ?? 0) > 0
-                  ? "bg-blue-50 border-blue-200 text-blue-900"
-                  : "bg-rose-50 border-rose-200 text-rose-900"
-              }`}>
-                <span className="text-[10px] font-extrabold uppercase tracking-wider block">
-                  Diferencia de Caja
-                </span>
-                <strong className="text-2xl font-black mt-1 block">
-                  {Math.abs(corteModal.diferencia ?? 0) < 0.01
-                    ? "Cuadrada ($0.00)"
-                    : `${(corteModal.diferencia ?? 0) > 0 ? "+" : ""}${formatMoney(corteModal.diferencia)}`}
-                </strong>
-                <span className="text-[11px] font-medium opacity-80">
-                  {Math.abs(corteModal.diferencia ?? 0) < 0.01
-                    ? "El dinero físico coincidió exactamente con el sistema."
-                    : (corteModal.diferencia ?? 0) > 0
-                    ? "Sobrante de efectivo reportado."
-                    : "Faltante de efectivo reportado."}
-                </span>
+                <div className="rounded-2xl bg-slate-100 p-4 border border-slate-200 text-slate-700">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider block text-slate-500">
+                    Diferencia de Caja
+                  </span>
+                  <strong className="text-base font-black mt-1 block text-slate-700">
+                    Sin contar (cierre automático)
+                  </strong>
+                  <span className="text-[11px] font-medium text-slate-600 block mt-0.5">
+                    La caja se cerró sola al terminar el día. No se sabe si el efectivo coincidió.
+                  </span>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="rounded-2xl bg-emerald-50 p-4 border border-emerald-200">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block">
+                    Efectivo Físico Contado
+                  </span>
+                  <strong className="text-2xl font-black text-emerald-900 mt-1 block">
+                    {formatMoney(corteModal.monto_final)}
+                  </strong>
+                  <span className="text-[11px] text-emerald-600 font-medium">
+                    Monto ingresado por el cajero al cerrar
+                  </span>
+                </div>
+
+                <div className={`rounded-2xl p-4 border ${
+                  Math.abs(corteModal.diferencia ?? 0) < 0.01
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                    : (corteModal.diferencia ?? 0) > 0
+                    ? "bg-blue-50 border-blue-200 text-blue-900"
+                    : "bg-rose-50 border-rose-200 text-rose-900"
+                }`}>
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider block">
+                    Diferencia de Caja
+                  </span>
+                  <strong className="text-2xl font-black mt-1 block">
+                    {Math.abs(corteModal.diferencia ?? 0) < 0.01
+                      ? "Cuadrada ($0.00)"
+                      : `${(corteModal.diferencia ?? 0) > 0 ? "+" : ""}${formatMoney(corteModal.diferencia)}`}
+                  </strong>
+                  <span className="text-[11px] font-medium opacity-80">
+                    {Math.abs(corteModal.diferencia ?? 0) < 0.01
+                      ? "El dinero físico coincidió exactamente con el sistema."
+                      : (corteModal.diferencia ?? 0) > 0
+                      ? "Sobrante de efectivo reportado."
+                      : "Faltante de efectivo reportado."}
+                  </span>
+                </div>
+              </div>
+            )
           ) : (
             <div className="rounded-2xl bg-amber-50 p-4 border border-amber-200 text-amber-900">
               <div className="flex items-center gap-2">
@@ -158,7 +227,7 @@ export default function CorteFichaModal({
 
           {/* Total Globales de Venta */}
           <div className="flex flex-wrap items-center justify-between rounded-2xl bg-slate-50 px-4 py-3 border border-slate-200/80 text-xs">
-            <span className="text-slate-500 font-bold">Total Facturado en este día (Todas las formas de pago):</span>
+            <span className="text-slate-500 font-bold">Total vendido en este turno (todas las formas de pago):</span>
             <strong className="text-sm font-black text-slate-900">{formatMoney(corteModal.total_ventas)}</strong>
           </div>
         </div>

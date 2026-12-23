@@ -19,7 +19,11 @@ const CajaController = require("../../controllers/caja/caja.controller");
  *         description: (Opcional) Fecha a consultar (YYYY-MM-DD). Si se envía, devuelve la caja registrada en esa fecha.
  *     responses:
  *       200:
- *         description: Estado de la caja del día
+ *         description: >
+ *           Estado de la caja del día. En un cierre automático (`CierreAutomatico: true`),
+ *           `MontoFinal` y `Diferencia` se devuelven como `null` y `UsuarioCierreNombre` como `"Sistema"`.
+ *           Sin parámetro `fecha`, incluye `autoCloseNotice` cuando hubo un cierre automático reciente,
+ *           con `message` indicando la fecha y el efectivo que el sistema esperaba.
  *       500:
  *         description: Error interno
  */
@@ -46,6 +50,39 @@ router.get("/getcajaestado", requireAuth, CajaController.getEstadoCaja);
  *         description: Error interno
  */
 router.get("/getcajasfechas", requireAuth, CajaController.getFechasCaja);
+
+/**
+ * @swagger
+ * /getcortescaja:
+ *   get:
+ *     tags:
+ *       - Caja
+ *     summary: Obtener historial de cortes de caja con desglose de efectivo
+ *     description: >
+ *       Devuelve los cortes ordenados del más reciente al más antiguo. En cortes cerrados automáticamente
+ *       (`cierre_automatico: true`), `monto_final` y `diferencia` se devuelven como `null` y
+ *       `usuario_cierre_nombre` como `"Sistema"`. Incluye `prestamos_efectivo`,
+ *       `prestamos_devueltos_efectivo`, `gastos_efectivo`, `total_gastos`, `devoluciones_efectivo`
+ *       y `total_devoluciones` (excluyendo préstamos devueltos y anulados de gastos operativos).
+ *     parameters:
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           example: 60
+ *         description: (Opcional) Límite de cortes a devolver
+ *       - in: query
+ *         name: fecha
+ *         schema:
+ *           type: string
+ *           example: 2026-12-11
+ *         description: (Opcional) Filtrar por fecha de apertura (YYYY-MM-DD)
+ *     responses:
+ *       200:
+ *         description: Lista de cortes de caja con desglose de conciliación
+ *       500:
+ *         description: Error interno
+ */
 router.get("/getcortescaja", requireAuth, CajaController.getHistorialCortes);
 
 /**
