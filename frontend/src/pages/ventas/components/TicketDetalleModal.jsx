@@ -1,3 +1,4 @@
+import Ventana from "../../../components/common/Ventana";
 import TicketComprobante from "./TicketComprobante";
 import FormularioAnulacion from "./FormularioAnulacion";
 
@@ -21,13 +22,16 @@ export default function TicketDetalleModal({
   handlePrintTicket,
 }) {
   return (
-      <div
+      <Ventana
+        etiqueta={`Ticket ${selectedTicketId}`}
+        onCerrar={cerrarTicket}
+        ocupado={isAnulando}
+        avisarCambios={showAnularModal}
+        cerrarAlFondo
         className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto"
-        onClick={cerrarTicket}
       >
         <div
           className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full overflow-hidden my-8"
-          onClick={(e) => e.stopPropagation()}
         >
           {/* Cabecera del Modal */}
           <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
@@ -44,7 +48,7 @@ export default function TicketDetalleModal({
             </div>
             <button
               type="button"
-              onClick={cerrarTicket}
+              data-cerrar-ventana
               className="text-slate-400 hover:text-slate-600 bg-slate-200 rounded-full w-7 h-7 flex items-center justify-center transition-colors"
             >
               <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -113,7 +117,7 @@ export default function TicketDetalleModal({
 
                   <button
                     type="button"
-                    onClick={cerrarTicket}
+                    data-cerrar-ventana
                     className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl font-bold text-xs sm:text-sm border border-slate-200"
                   >
                     Cerrar
@@ -123,6 +127,6 @@ export default function TicketDetalleModal({
             ) : null}
           </div>
         </div>
-      </div>
+      </Ventana>
   );
 }

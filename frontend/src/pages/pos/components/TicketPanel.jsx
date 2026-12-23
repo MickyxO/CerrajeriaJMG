@@ -147,7 +147,7 @@ export default function TicketPanel({
               <path d="M14 16h-6" />
             </svg>
             <p className="mt-1.5 text-xs font-semibold">El ticket está vacío.</p>
-            <p className="text-[11px] text-slate-400">Toca cualquier producto o servicio para añadirlo.</p>
+            <p className="text-[12px] text-slate-400">Toca cualquier producto o servicio para añadirlo.</p>
           </div>
         ) : (
           <div className="flex flex-col gap-1.5">

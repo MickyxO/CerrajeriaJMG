@@ -23,7 +23,7 @@ export default function SubmenuModelosFrecuentes({
               <h4 className="text-sm font-black text-slate-800">
                 Modelos con control de stock: {activeKeyConfig.nombre}
               </h4>
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-800">
                 {modelsForActiveSubmenu.length} {modelsForActiveSubmenu.length === 1 ? "opción" : "opciones"}
               </span>
             </div>
@@ -55,7 +55,7 @@ export default function SubmenuModelosFrecuentes({
             </svg>
             <span>Agregado al ticket: <span className="underline">{addedFeedback.name}</span></span>
           </div>
-          <span className="text-[11px] font-semibold text-emerald-700">Stock descontado al cobrar</span>
+          <span className="text-[12px] font-semibold text-emerald-700">Stock descontado al cobrar</span>
         </div>
       )}
 
@@ -66,7 +66,7 @@ export default function SubmenuModelosFrecuentes({
             <p className="font-bold text-amber-900">
               No hay modelos con control de stock activo para esta categoría.
             </p>
-            <p className="mt-1 text-[11px] text-slate-500">
+            <p className="mt-1 text-[12px] text-slate-500">
               Para que aparezcan aquí, activa el campo <strong>¿Contar y controlar stock?</strong> en la sección <strong>Catálogo & Stock</strong>, o usa el botón "+ Otra / Genérica".
             </p>
           </div>
@@ -96,7 +96,7 @@ export default function SubmenuModelosFrecuentes({
               </div>
 
               {/* Nombre completo en inventario */}
-              <span className="mt-1.5 line-clamp-1 text-[11px] font-semibold text-slate-600 group-hover:text-slate-900" title={m.item?.Nombre || m.code}>
+              <span className="mt-1.5 line-clamp-1 text-[12px] font-semibold text-slate-600 group-hover:text-slate-900" title={m.item?.Nombre || m.code}>
                 {m.item?.Nombre || m.code}
               </span>
 
@@ -104,7 +104,7 @@ export default function SubmenuModelosFrecuentes({
               <div className="mt-1.5 flex items-center gap-1">
                 {m.stock !== null ? (
                   <span
-                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
+                    className={`rounded-md px-1.5 py-0.5 text-[11px] font-black ${
                       isZeroStock
                         ? "bg-rose-100 text-rose-700"
                         : isLowStock
@@ -115,21 +115,21 @@ export default function SubmenuModelosFrecuentes({
                     {isZeroStock ? `Stock: ${m.stock} (Agotado)` : `Stock: ${m.stock}`}
                   </span>
                 ) : (
-                  <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
+                  <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-500">
                     Sin stock reg.
                   </span>
                 )}
               </div>
 
               {/* Precio y Coordenada */}
-              <div className="mt-2 flex w-full items-center justify-between border-t border-slate-100 pt-1.5 text-[11px] font-bold text-slate-700">
+              <div className="mt-2 flex w-full items-center justify-between border-t border-slate-100 pt-1.5 text-[12px] font-bold text-slate-700">
                 <span className="text-amber-700 font-black">{formatMoney(m.precio)}</span>
                 {m.ubicacion ? (
-                  <span className="rounded bg-slate-100 px-1 text-[9px] font-mono text-slate-500" title={`Ubicación: ${m.ubicacion}`}>
+                  <span className="rounded bg-slate-100 px-1 text-[11px] font-mono text-slate-500" title={`Ubicación: ${m.ubicacion}`}>
                     {m.ubicacion}
                   </span>
                 ) : (
-                  <span className="text-[10px] text-slate-400 font-normal">--</span>
+                  <span className="text-[11px] text-slate-400 font-normal">--</span>
                 )}
               </div>
             </button>
@@ -173,10 +173,10 @@ export default function SubmenuModelosFrecuentes({
             <div className="flex h-10 w-full items-center justify-center rounded-lg bg-slate-200/70 font-black text-xs text-slate-700 group-hover:bg-slate-300/70">
               + Otra / Genérica
             </div>
-            <span className="mt-1.5 text-[10px] text-slate-500">
+            <span className="mt-1.5 text-[11px] text-slate-500">
               Otro modelo
             </span>
-            <div className="mt-2 w-full border-t border-slate-200 pt-1.5 text-[11px] font-extrabold text-slate-700">
+            <div className="mt-2 w-full border-t border-slate-200 pt-1.5 text-[12px] font-extrabold text-slate-700">
               {formatMoney(activeKeyConfig.precio)}
             </div>
           </button>

@@ -27,7 +27,7 @@ export default function FotoSection({ form }) {
             />
             <div className="min-w-0">
               <span className="text-xs font-bold text-slate-800 block truncate">Foto actual asignada</span>
-              <span className="text-[10px] text-slate-400">Puedes reemplazarla abajo o eliminarla</span>
+              <span className="text-[11px] text-slate-400">Puedes reemplazarla abajo o eliminarla</span>
             </div>
           </div>
           <button
@@ -69,7 +69,7 @@ export default function FotoSection({ form }) {
       />
 
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        <span className="text-[11px] text-slate-400">o desde una URL:</span>
+        <span className="text-[12px] text-slate-400">o desde una URL:</span>
         <input
           type="url"
           placeholder="https://ejemplo.com/foto.jpg"

@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
+import { useCajaParaOperar } from "../../hooks/useCajaParaOperar";
 import useCajaDatos from "./hooks/useCajaDatos";
 import useCajaApertura from "./hooks/useCajaApertura";
 import useCajaCierre from "./hooks/useCajaCierre";
@@ -25,6 +26,8 @@ import CorteFichaModal from "./components/CorteFichaModal";
 export default function CajaPage() {
   const { user } = useAuth();
   const userId = user?.IdUsuario;
+
+  const { conCajaAbierta, abrirCajaModal } = useCajaParaOperar({ userId });
 
   const {
     todayStr,
@@ -79,7 +82,7 @@ export default function CajaPage() {
     prestamoError,
     abrirModalPrestamo,
     handleGuardarPrestamo,
-  } = useCajaPrestamo({ user, userId, refresh });
+  } = useCajaPrestamo({ user, userId, refresh, conCajaAbierta });
 
   const {
     ventaAccion,
@@ -258,6 +261,8 @@ export default function CajaPage() {
       )}
 
       {/* MODAL: CORTE DE CAJA DEFINITIVO */}
+      {abrirCajaModal}
+
       {showCerrarModal && (
         <CerrarCajaModal
           montoFinalFisico={montoFinalFisico}

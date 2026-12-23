@@ -1,3 +1,4 @@
+import Ventana from "../../../components/common/Ventana";
 import { QUICK_EXPENSE_PRESETS } from "../utils/constantes";
 import Select from "../../../components/common/Select";
 
@@ -14,7 +15,13 @@ export default function ModalGasto({
   isSavingGasto,
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+    <Ventana
+      etiqueta="Gasto rápido"
+      onCerrar={() => setShowGastoModal(false)}
+      ocupado={isSavingGasto}
+      avisarCambios
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+    >
       <div className="flex w-full max-w-md flex-col rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2">
@@ -28,8 +35,8 @@ export default function ModalGasto({
           </div>
           <button
             type="button"
-            onClick={() => setShowGastoModal(false)}
-            className="rounded-full bg-slate-100 p-1.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+            data-cerrar-ventana
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-400 hover:text-slate-600 cursor-pointer" aria-label="Cerrar"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18" />
@@ -109,7 +116,7 @@ export default function ModalGasto({
           <div className="mt-2 flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
             <button
               type="button"
-              onClick={() => setShowGastoModal(false)}
+              data-cerrar-ventana
               className="rounded-xl px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
             >
               Cancelar
@@ -124,6 +131,6 @@ export default function ModalGasto({
           </div>
         </form>
       </div>
-    </div>
+    </Ventana>
   );
 }

@@ -20,11 +20,11 @@ export default function FiltrosAutomotrices({
       {/* 1. Selector de Marca: Carrusel Táctil Horizontal */}
       <div className="flex flex-col min-w-0 max-w-full gap-1.5">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">
+          <span className="text-[12px] font-black uppercase tracking-wider text-slate-500">
             Filtrar por Marca:
           </span>
           {autoBrandFilter !== "TODAS" && (
-            <span className="text-[11px] font-bold text-blue-700">
+            <span className="text-[12px] font-bold text-blue-700">
               Filtrando: <strong className="underline">{autoBrandFilter}</strong>
             </span>
           )}
@@ -57,7 +57,7 @@ export default function FiltrosAutomotrices({
               >
                 {b.name}{" "}
                 <span
-                  className={`ml-0.5 text-[10px] ${
+                  className={`ml-0.5 text-[11px] ${
                     isSelected ? "text-blue-100 font-normal" : "text-slate-400 font-normal"
                   }`}
                 >
@@ -75,12 +75,12 @@ export default function FiltrosAutomotrices({
           {/* Filtro por Botones */}
           {autoFilterOptions.hasButtons && (
             <div className="flex items-center gap-1">
-              <span className="text-[11px] font-bold text-slate-500">Botones:</span>
+              <span className="text-[12px] font-bold text-slate-500">Botones:</span>
               <div className="flex items-center rounded-xl bg-slate-200/70 p-0.5 text-xs">
                 <button
                   type="button"
                   onClick={() => setAutoButtonsFilter("TODOS")}
-                  className={`rounded-lg px-2 py-1 text-[11px] font-bold cursor-pointer transition-all ${
+                  className={`rounded-lg px-2 py-1 text-[12px] font-bold cursor-pointer transition-all ${
                     autoButtonsFilter === "TODOS"
                       ? "bg-white text-slate-900 shadow-2xs font-extrabold"
                       : "text-slate-600 hover:text-slate-900"
@@ -95,7 +95,7 @@ export default function FiltrosAutomotrices({
                     onClick={() =>
                       setAutoButtonsFilter(autoButtonsFilter === btn ? "TODOS" : btn)
                     }
-                    className={`rounded-lg px-2 py-1 text-[11px] font-bold cursor-pointer transition-all ${
+                    className={`rounded-lg px-2 py-1 text-[12px] font-bold cursor-pointer transition-all ${
                       autoButtonsFilter === btn
                         ? "bg-blue-600 text-white shadow-2xs font-extrabold"
                         : "text-slate-600 hover:text-slate-900"
@@ -111,12 +111,12 @@ export default function FiltrosAutomotrices({
           {/* Filtro por Mecanismo */}
           {autoFilterOptions.mechanismsList.length > 1 && (
             <div className="flex items-center gap-1">
-              <span className="text-[11px] font-bold text-slate-500">Tipo:</span>
+              <span className="text-[12px] font-bold text-slate-500">Tipo:</span>
               <div className="flex items-center rounded-xl bg-slate-200/70 p-0.5 text-xs">
                 <button
                   type="button"
                   onClick={() => setAutoMechanismFilter("TODOS")}
-                  className={`rounded-lg px-2 py-1 text-[11px] font-bold cursor-pointer transition-all ${
+                  className={`rounded-lg px-2 py-1 text-[12px] font-bold cursor-pointer transition-all ${
                     autoMechanismFilter === "TODOS"
                       ? "bg-white text-slate-900 shadow-2xs font-extrabold"
                       : "text-slate-600 hover:text-slate-900"
@@ -131,7 +131,7 @@ export default function FiltrosAutomotrices({
                     onClick={() =>
                       setAutoMechanismFilter(autoMechanismFilter === mech ? "TODOS" : mech)
                     }
-                    className={`rounded-lg px-2 py-1 text-[11px] font-bold cursor-pointer transition-all ${
+                    className={`rounded-lg px-2 py-1 text-[12px] font-bold cursor-pointer transition-all ${
                       autoMechanismFilter === mech
                         ? "bg-blue-600 text-white shadow-2xs font-extrabold"
                         : "text-slate-600 hover:text-slate-900"
@@ -148,7 +148,7 @@ export default function FiltrosAutomotrices({
           <button
             type="button"
             onClick={() => setAutoOnlyInStock(!autoOnlyInStock)}
-            className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[12px] font-bold transition-all cursor-pointer ${
               autoOnlyInStock
                 ? "border-emerald-300 bg-emerald-50 text-emerald-800 font-extrabold shadow-2xs"
                 : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
@@ -193,7 +193,7 @@ export default function FiltrosAutomotrices({
             <button
               type="button"
               onClick={resetAutoFilters}
-              className="rounded-xl bg-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-300 active:scale-95 cursor-pointer"
+              className="rounded-xl bg-slate-200 px-2.5 py-1 text-[12px] font-bold text-slate-700 hover:bg-slate-300 active:scale-95 cursor-pointer"
               title="Restablecer todos los filtros"
             >
               Limpiar

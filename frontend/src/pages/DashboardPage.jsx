@@ -358,7 +358,7 @@ export default function DashboardPage() {
 
           <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-3">
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Efectivo esperado en caja</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Efectivo esperado en caja</span>
               {estadoCajaUi.abierta ? (
                 <div className="text-base font-black text-emerald-600 sm:text-lg">
                   {formatMoney(efectivoEnCaja)}
@@ -399,7 +399,7 @@ export default function DashboardPage() {
                 <div className="text-2xl font-black text-emerald-700 sm:text-3xl">
                   {formatMoney(efectivoEnCaja)}
                 </div>
-                <span className="text-[11px] font-semibold text-emerald-600">Lo que debería haber en el cajón según el sistema.</span>
+                <span className="text-[12px] font-semibold text-emerald-600">Lo que debería haber en el cajón según el sistema.</span>
               </>
             ) : (
               <>
@@ -407,7 +407,7 @@ export default function DashboardPage() {
                   {estadoCajaUi.cerrada ? "Sin caja abierta" : "—"}
                 </div>
                 {estadoCajaUi.cerrada && (
-                  <span className="text-[11px] font-semibold text-slate-500">Ábrela para registrar el fondo inicial del turno.</span>
+                  <span className="text-[12px] font-semibold text-slate-500">Ábrela para registrar el fondo inicial del turno.</span>
                 )}
               </>
             )}
@@ -430,7 +430,7 @@ export default function DashboardPage() {
             <div className="text-2xl font-black text-blue-700 sm:text-3xl">
               {formatMoney(ventasMostradas)}
             </div>
-            <span className="text-[11px] font-semibold text-blue-600">
+            <span className="text-[12px] font-semibold text-blue-600">
               {totalDevoluciones > 0
                 ? `Vendido ${formatMoney(ventasBrutas)} menos devoluciones ${formatMoney(totalDevoluciones)}`
                 : "Total cobrado en ventas"}
@@ -453,7 +453,7 @@ export default function DashboardPage() {
             <div className="text-2xl font-black text-rose-700 sm:text-3xl">
               {formatMoney(gastosTotal)}
             </div>
-            <span className="text-[11px] font-semibold text-rose-600">Salidas de caja chica</span>
+            <span className="text-[12px] font-semibold text-rose-600">Salidas de caja chica</span>
           </div>
         </div>
 
@@ -526,7 +526,7 @@ export default function DashboardPage() {
                     </button>
                   </div>
                 )}
-                <span className="text-[11px] font-semibold text-slate-400">Modificable en cualquier momento</span>
+                <span className="text-[12px] font-semibold text-slate-400">Modificable en cualquier momento</span>
               </>
             ) : !estadoCajaUi.cerrada ? (
               <div className="text-xl font-black text-slate-600 sm:text-2xl">—</div>
@@ -540,7 +540,7 @@ export default function DashboardPage() {
                   <Unlock className="h-4 w-4" aria-hidden="true" />
                   <span>Abrir caja</span>
                 </button>
-                <span className="text-[11px] font-semibold text-slate-500">Sin caja abierta en este turno</span>
+                <span className="text-[12px] font-semibold text-slate-500">Sin caja abierta en este turno</span>
               </div>
             )}
           </div>
@@ -586,7 +586,7 @@ export default function DashboardPage() {
                 </svg>
               </div>
               <p className="mt-2 text-xs font-semibold">No hay movimientos registrados hoy todavía.</p>
-              <p className="text-[11px] text-slate-400">Las ventas del POS y los gastos aparecerán aquí en tiempo real.</p>
+              <p className="text-[12px] text-slate-400">Las ventas del POS y los gastos aparecerán aquí en tiempo real.</p>
             </div>
           ) : (
             <div className="flex flex-col gap-2">
@@ -609,7 +609,7 @@ export default function DashboardPage() {
                         <strong className="text-xs font-bold text-slate-800">
                           {m?.concepto || info.conceptoPorDefecto}
                         </strong>
-                        <span className="text-[11px] text-slate-400">
+                        <span className="text-[12px] text-slate-400">
                           {formatFechaHoraMedia(m?.fechaHora)} · {m?.metodoPago || "Efectivo"} · {m?.usuario || "Turno"}
                         </span>
                       </div>
@@ -620,7 +620,7 @@ export default function DashboardPage() {
                         {info.signo}{formatMoney(m?.monto)}
                       </div>
                       {info.esAnulado && (
-                        <span className="text-[10px] font-bold text-rose-600 uppercase">Anulado</span>
+                        <span className="text-[11px] font-bold text-rose-600 uppercase">Anulado</span>
                       )}
                     </div>
                   </div>

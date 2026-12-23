@@ -1,9 +1,10 @@
-
-export default function FiltroBusqueda({ q, setQ, soloPorCoordenada, setSoloPorCoordenada, filtroMacro, setCatPickerMacro, setCatPickerSearch, setShowCatPickerModal, selectedCategoria, setSelectedCategoria, catMap, filtroStock, setFiltroStock }) {
+import BotonCamara from "../../../components/camara/BotonCamara";
+export default function FiltroBusqueda({ q, setQ, soloPorCoordenada, setSoloPorCoordenada, filtroMacro, setCatPickerMacro, setCatPickerSearch, setShowCatPickerModal, selectedCategoria, setSelectedCategoria, catMap, filtroStock, setFiltroStock, onCodigoCamara }) {
   return (
     <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between gap-3 pt-0.5">
       {/* Buscador */}
-      <div className="relative w-full sm:flex-1 sm:min-w-[340px]">
+      <div className="flex w-full items-center gap-2 sm:flex-1 sm:min-w-[340px]">
+      <div className="relative min-w-0 flex-1">
         <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
@@ -45,7 +46,7 @@ export default function FiltroBusqueda({ q, setQ, soloPorCoordenada, setSoloPorC
           <button
             type="button"
             onClick={() => setSoloPorCoordenada((prev) => !prev)}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-black transition-all cursor-pointer shadow-2xs select-none ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[12px] font-black transition-all cursor-pointer shadow-2xs select-none ${
               soloPorCoordenada
                 ? "bg-indigo-600 text-white shadow-indigo-200 ring-2 ring-indigo-300 active:scale-95"
                 : "bg-slate-200/90 text-slate-700 hover:bg-slate-300 hover:text-slate-900 active:scale-95"
@@ -63,6 +64,9 @@ export default function FiltroBusqueda({ q, setQ, soloPorCoordenada, setSoloPorC
             <span className="hidden sm:inline">Coordenada</span>
           </button>
         </div>
+      </div>
+
+      <BotonCamara onCodigo={onCodigoCamara} titulo="Buscar con la cámara" />
       </div>
 
       {/* Botón Popup Selector de Categoría */}
@@ -113,7 +117,7 @@ export default function FiltroBusqueda({ q, setQ, soloPorCoordenada, setSoloPorC
       </button>
 
       {/* Filtro de Stock */}
-      <div className="flex flex-wrap sm:flex-nowrap w-full sm:w-auto items-center justify-between sm:justify-start gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1 text-[11px] font-bold">
+      <div className="flex flex-wrap sm:flex-nowrap w-full sm:w-auto items-center justify-between sm:justify-start gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1 text-[12px] font-bold">
         <button
           type="button"
           onClick={() => setFiltroStock("TODOS")}

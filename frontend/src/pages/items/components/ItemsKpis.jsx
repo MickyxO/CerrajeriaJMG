@@ -4,11 +4,11 @@ export default function ItemsKpis({ metricas, filtroStock, setActiveTab, toggleF
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       {/* TOTAL CATÁLOGO */}
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-xs">
-        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Total Catálogo</span>
+        <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">Total Catálogo</span>
         <div className="mt-2 text-2xl font-black text-slate-800 sm:text-3xl">
           {metricas.totalItems}
         </div>
-        <span className="text-[11px] font-medium text-slate-500">
+        <span className="text-[12px] font-medium text-slate-500">
           {metricas.servicios} servicios · {metricas.totalItems - metricas.servicios} productos
         </span>
       </div>
@@ -26,7 +26,7 @@ export default function ItemsKpis({ metricas, filtroStock, setActiveTab, toggleF
         }`}
       >
         <div className="flex items-center justify-between">
-          <span className="text-[10px] font-black uppercase tracking-wider text-rose-800">Agotados</span>
+          <span className="text-[11px] font-black uppercase tracking-wider text-rose-800">Agotados</span>
           <svg className="h-4 w-4 text-rose-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="10" />
             <line x1="15" y1="9" x2="9" y2="15" />
@@ -36,7 +36,7 @@ export default function ItemsKpis({ metricas, filtroStock, setActiveTab, toggleF
         <div className="mt-2 text-2xl font-black text-rose-800 sm:text-3xl">
           {metricas.agotados}
         </div>
-        <span className="text-[11px] font-bold text-rose-700">Sin existencias (Click para filtrar)</span>
+        <span className="text-[12px] font-bold text-rose-700">Sin existencias (Click para filtrar)</span>
       </div>
 
       {/* ALERTAS DE STOCK BAJO */}
@@ -52,7 +52,7 @@ export default function ItemsKpis({ metricas, filtroStock, setActiveTab, toggleF
         }`}
       >
         <div className="flex items-center justify-between">
-          <span className="text-[10px] font-black uppercase tracking-wider text-amber-800">Bajo Stock</span>
+          <span className="text-[11px] font-black uppercase tracking-wider text-amber-800">Bajo Stock</span>
           <svg className="h-4 w-4 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
             <line x1="12" y1="9" x2="12" y2="13" />
@@ -62,7 +62,7 @@ export default function ItemsKpis({ metricas, filtroStock, setActiveTab, toggleF
         <div className="mt-2 text-2xl font-black text-amber-800 sm:text-3xl">
           {metricas.alertasStock}
         </div>
-        <span className="text-[11px] font-bold text-amber-700">Por agotarse (Click para filtrar)</span>
+        <span className="text-[12px] font-bold text-amber-700">Por agotarse (Click para filtrar)</span>
       </div>
 
       {/* CATEGORÍAS */}
@@ -70,11 +70,11 @@ export default function ItemsKpis({ metricas, filtroStock, setActiveTab, toggleF
         onClick={() => setActiveTab("CATEGORIAS")}
         className="cursor-pointer rounded-3xl border border-slate-200 bg-white p-4 shadow-xs hover:bg-slate-50"
       >
-        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Categorías</span>
+        <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">Categorías</span>
         <div className="mt-2 text-2xl font-black text-slate-800 sm:text-3xl">
           {metricas.totalCategorias}
         </div>
-        <span className="text-[11px] font-medium text-slate-500">Familias de llaves y servicios</span>
+        <span className="text-[12px] font-medium text-slate-500">Familias de llaves y servicios</span>
       </div>
     </div>
   );

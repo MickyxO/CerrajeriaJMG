@@ -42,7 +42,7 @@ export default function TicketComprobante({
                   <div key={i} className="flex justify-between items-start gap-2">
                     <span className="truncate">
                       {l.cantidad}x {l.nombre_producto || "Producto"}
-                      <span className="text-[10px] text-slate-400 block font-sans">
+                      <span className="text-[11px] text-slate-400 block font-sans">
                         a {formatMoney(l.precio_unitario)} c/u
                       </span>
                     </span>
@@ -84,7 +84,7 @@ export default function TicketComprobante({
 
               {/* Notas o Motivo de Anulación */}
               {(ticketDetalle.Notas || ticketDetalle.notas) && (
-                <div className="pt-2 border-t border-dashed border-slate-300 text-[11px] text-slate-500 font-sans">
+                <div className="pt-2 border-t border-dashed border-slate-300 text-[12px] text-slate-500 font-sans">
                   <span className="font-bold text-slate-700">Notas: </span>
                   {ticketDetalle.Notas ?? ticketDetalle.notas}
                 </div>
@@ -100,7 +100,7 @@ export default function TicketComprobante({
                 </div>
               )}
               {ticketEsAnulado && (ticketAnulacionFecha || ticketAnulacionMotivo) && (
-                <div className="p-2.5 bg-rose-50 text-rose-800 rounded-xl border border-rose-200 text-[11px] font-sans space-y-0.5">
+                <div className="p-2.5 bg-rose-50 text-rose-800 rounded-xl border border-rose-200 text-[12px] font-sans space-y-0.5">
                   {ticketAnulacionFecha && (
                     <div><span className="font-bold">Anulada el:</span> {ticketAnulacionFecha}</div>
                   )}

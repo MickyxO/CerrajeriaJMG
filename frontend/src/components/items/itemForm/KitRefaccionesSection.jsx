@@ -38,13 +38,13 @@ export default function KitRefaccionesSection({
           <span>Kit de refacciones (Salida automática en POS)</span>
         </div>
         {kitComponentes.length > 0 && (
-          <span className="rounded-full bg-amber-200/80 px-2 py-0.5 text-[10px] font-black text-amber-950">
+          <span className="rounded-full bg-amber-200/80 px-2 py-0.5 text-[11px] font-black text-amber-950">
             {kitComponentes.length} {kitComponentes.length === 1 ? "pieza" : "piezas"}
           </span>
         )}
       </div>
 
-      <p className="text-[11px] text-slate-500 leading-relaxed">
+      <p className="text-[12px] text-slate-500 leading-relaxed">
         Al agregar este servicio al ticket en el POS, las refacciones del kit se añadirán automáticamente a $0 para descontar su stock al cobrar.
       </p>
 
@@ -98,7 +98,7 @@ export default function KitRefaccionesSection({
                 >
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-bold text-slate-800 truncate">{part.Nombre}</div>
-                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500 mt-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 mt-0.5">
                       <span>Stock: {part.StockActual ?? 0}</span>
                       {part.CodigoUbicacion && (
                         <span className="inline-flex items-center gap-0.5 text-amber-800 font-bold">
@@ -109,7 +109,7 @@ export default function KitRefaccionesSection({
                       {compResumen && <span className="truncate text-slate-400">· {compResumen}</span>}
                     </div>
                   </div>
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2 py-1 text-[10px] font-black text-white shrink-0">
+                  <span className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2 py-1 text-[11px] font-black text-white shrink-0">
                     <Plus className="h-3 w-3" />
                     {yaExiste ? "+1" : "Agregar"}
                   </span>
@@ -132,7 +132,7 @@ export default function KitRefaccionesSection({
           <p className="mt-1.5 text-xs font-semibold text-slate-500">
             Este servicio no tiene refacciones en su kit todavía.
           </p>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[12px] text-slate-400">
             Usa el buscador de arriba para agregar una o más piezas físicas.
           </p>
         </div>
@@ -145,12 +145,12 @@ export default function KitRefaccionesSection({
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-black text-amber-700 bg-amber-100 rounded px-1.5 py-0.5 shrink-0">
+                  <span className="text-[11px] font-black text-amber-700 bg-amber-100 rounded px-1.5 py-0.5 shrink-0">
                     #{idx + 1}
                   </span>
                   <strong className="truncate text-xs font-bold text-slate-800">{comp.Nombre}</strong>
                 </div>
-                <div className="mt-0.5 flex items-center gap-2 text-[10px] text-slate-500 font-medium">
+                <div className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-500 font-medium">
                   <span>Stock: {comp.StockActual ?? 0}</span>
                   {comp.CodigoUbicacion && (
                     <span className="inline-flex items-center gap-0.5 text-blue-600 font-bold">

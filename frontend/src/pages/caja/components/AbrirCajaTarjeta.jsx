@@ -20,7 +20,7 @@ export default function AbrirCajaTarjeta({
               La caja está cerrada
             </h2>
             <p className="mt-1 text-xs font-medium text-slate-600 sm:text-sm">
-              Ábrela con el dinero que dejas para dar cambio. Si vendes sin abrirla, se abrirá sola con $0.
+              Ábrela con el dinero que dejas para dar cambio. Sin abrirla no se puede vender.
             </p>
           </div>
         </div>
@@ -46,7 +46,7 @@ export default function AbrirCajaTarjeta({
                 min="0"
                 step="0.01"
                 inputMode="decimal"
-                placeholder="0"
+                placeholder="¿Con cuánto abres?"
                 value={montoInicial}
                 onChange={(e) => setMontoInicial(e.target.value)}
                 onBlur={normalizarMontoAlSalir}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cajaService } from "../../../services/caja.service";
 import { formatMoney } from "../../../utils/formato";
+import { leerFondoInicial } from "../../../utils/fondoInicial";
 
 export default function useCajaApertura({ userId, selectedDate, refresh }) {
   const [montoInicial, setMontoInicial] = useState("");
@@ -48,11 +49,9 @@ export default function useCajaApertura({ userId, selectedDate, refresh }) {
       return;
     }
 
-    const texto = String(montoInicial ?? "").trim();
-    const monto = texto === "" ? 0 : Number(texto);
-
-    if (!Number.isFinite(monto) || monto < 0) {
-      setAperturaError("Ingresa un fondo inicial válido (0 o mayor).");
+    const { monto, error } = leerFondoInicial(montoInicial);
+    if (error) {
+      setAperturaError(error);
       return;
     }
 

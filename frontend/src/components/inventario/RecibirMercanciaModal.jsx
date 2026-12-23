@@ -11,6 +11,8 @@ import {
   X,
 } from "lucide-react";
 import { formatMoney } from "../../utils/formato";
+import BotonCamara from "../camara/BotonCamara";
+import Ventana from "../common/Ventana";
 import PortalImpresionEtiquetas from "../etiquetas/PortalImpresionEtiquetas";
 import ItemFormModal from "../items/ItemFormModal";
 import { useRecibirMercancia } from "./useRecibirMercancia";
@@ -30,6 +32,7 @@ export default function RecibirMercanciaModal({
 }) {
   const {
     searchInputRef,
+    handleCodigoDetectado,
     fechaHoy,
     busqueda,
     setBusqueda,
@@ -85,10 +88,10 @@ export default function RecibirMercanciaModal({
 
   return (
     <>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Recepción de mercancía"
+      <Ventana
+        etiqueta="Recepción de mercancía"
+        onCerrar={intentarCerrar}
+        ocupado={isSaving}
         className="fixed inset-0 z-50 flex flex-col bg-white text-slate-900 overflow-hidden"
       >
         {/* CABECERA */}
@@ -103,7 +106,7 @@ export default function RecibirMercanciaModal({
           </div>
           <button
             type="button"
-            onClick={intentarCerrar}
+            data-cerrar-ventana
             disabled={isSaving}
             aria-label="Cerrar recepción de mercancía"
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50 cursor-pointer"
@@ -169,7 +172,8 @@ export default function RecibirMercanciaModal({
             <section className="flex w-full shrink-0 flex-col gap-4 border-b border-slate-200 bg-slate-50/70 p-4 sm:p-5 lg:w-5/12 lg:overflow-y-auto lg:border-b-0 lg:border-r">
               {/* Buscador */}
               <div>
-                <div className="relative">
+                <div className="flex items-center gap-2">
+                <div className="relative min-w-0 flex-1">
                   <ScanBarcode className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-blue-600" />
                   <input
                     ref={searchInputRef}
@@ -191,6 +195,15 @@ export default function RecibirMercanciaModal({
                       <X className="h-4 w-4" />
                     </button>
                   )}
+                </div>
+                {!showNuevoProductoModal && (
+                  <BotonCamara
+                    onCodigo={handleCodigoDetectado}
+                    continuo
+                    titulo="Recibir con la cámara"
+                    className="h-[54px] w-[54px]"
+                  />
+                )}
                 </div>
                 <p className="mt-1.5 text-sm text-slate-500">
                   Cada escaneo suma 1 pieza. Enter agrega si hay un solo resultado; si hay varios, elige de la lista.
@@ -432,7 +445,7 @@ export default function RecibirMercanciaModal({
 
                             {/* Costo c/u */}
                             <label className="flex flex-col">
-                              <span className="text-[11px] font-semibold text-slate-500">
+                              <span className="text-[12px] font-semibold text-slate-500">
                                 Costo c/u
                               </span>
                               <input
@@ -513,7 +526,7 @@ export default function RecibirMercanciaModal({
             </div>
           </footer>
         )}
-      </div>
+      </Ventana>
 
       {confirmModal}
       <ItemFormModal

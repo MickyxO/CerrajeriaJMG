@@ -114,7 +114,7 @@ export function EstadoCorteBadge({ estado }) {
   const isCorteCerrado = estado === "CERRADA";
   return (
     <span
-      className={`inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-black ${
+      className={`inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-[12px] font-black ${
         isCorteCerrado
           ? "border border-slate-200 bg-slate-100 text-slate-700"
           : "border border-emerald-200 bg-emerald-100 text-emerald-800"
@@ -167,7 +167,7 @@ export function ContadoYDiferenciaCorte({ corte, isAutoClose }) {
           className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2 py-0.5 text-xs font-black tabular-nums ${diferencia.clase}`}
         >
           <span>{diferencia.prefijo}</span>
-          <span className="text-[11px] font-bold">{diferencia.etiqueta}</span>
+          <span className="text-[12px] font-bold">{diferencia.etiqueta}</span>
         </span>
       )}
     </div>
@@ -192,7 +192,7 @@ export function ResponsablesCorte({ corte, isAutoClose, enTabla = false }) {
         className="line-clamp-2 text-xs font-medium leading-snug text-slate-700"
         title={`Abrió: ${nombreApertura}`}
       >
-        <span className="text-[11px] font-bold uppercase text-slate-400">
+        <span className="text-[12px] font-bold uppercase text-slate-400">
           Abrió:
         </span>{" "}
         {nombreApertura}
@@ -202,7 +202,7 @@ export function ResponsablesCorte({ corte, isAutoClose, enTabla = false }) {
           className="line-clamp-2 text-xs font-medium leading-snug text-slate-700"
           title={`Cerró: ${nombreCierre}`}
         >
-          <span className="text-[11px] font-bold uppercase text-slate-400">
+          <span className="text-[12px] font-bold uppercase text-slate-400">
             Cerró:
           </span>{" "}
           {nombreCierre}
@@ -308,7 +308,7 @@ export default function TarjetaCorte({ corte, onVerFicha, onVerDia }) {
       {/* Esperado, contado y diferencia */}
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-t border-slate-100 pt-3">
         <div className="min-w-0">
-          <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          <span className="block text-[12px] font-bold uppercase tracking-wider text-slate-400">
             Esperado
           </span>
           <strong className="mt-0.5 block whitespace-nowrap text-sm font-black tabular-nums text-slate-900">
@@ -317,7 +317,7 @@ export default function TarjetaCorte({ corte, onVerFicha, onVerDia }) {
         </div>
 
         <div className="min-w-0">
-          <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          <span className="block text-[12px] font-bold uppercase tracking-wider text-slate-400">
             Contado y diferencia
           </span>
           <div className="mt-0.5">

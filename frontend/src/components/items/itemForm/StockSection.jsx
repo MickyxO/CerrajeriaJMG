@@ -26,7 +26,7 @@ export default function StockSection({ form }) {
           <span className="text-xs font-black text-slate-800">
             ¿Contar y controlar stock de este producto?
           </span>
-          <span className="text-[11px] text-slate-500 font-medium">
+          <span className="text-[12px] text-slate-500 font-medium">
             Actívalo para contabilizar piezas y recibir alertas de bajo stock en el mostrador.
           </span>
         </div>
@@ -44,14 +44,14 @@ export default function StockSection({ form }) {
               >
                 Stock actual: {stockActualNum} {Math.abs(stockActualNum) === 1 ? "pieza" : "piezas"}
               </div>
-              <p className="text-[11px] font-medium text-slate-500">
+              <p className="text-[12px] font-medium text-slate-500">
                 Para cambiar las existencias usa «Contar stock» en la lista; así queda registrado en los movimientos.
               </p>
             </div>
           ) : stockLoRecibe ? (
             <div className="flex flex-col gap-1">
               <span className="font-bold text-slate-700">Stock Inicial (Piezas)</span>
-              <p className="rounded-xl border border-slate-200 bg-slate-100/80 px-3 py-2 text-[11px] font-medium text-slate-500">
+              <p className="rounded-xl border border-slate-200 bg-slate-100/80 px-3 py-2 text-[12px] font-medium text-slate-500">
                 Las piezas se suman en la recepción de mercancía.
               </p>
             </div>

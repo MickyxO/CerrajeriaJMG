@@ -8,6 +8,7 @@ export default function ConfirmModal({
   message,
   confirmText = "Aceptar",
   cancelText = "Cancelar",
+  enfocarCancelar = false, // para que un Enter accidental no confirme
   tone = "primary", // primary | danger | neutral
   onConfirm,
   onCancel,
@@ -15,6 +16,7 @@ export default function ConfirmModal({
   const titleId = useId();
   const messageId = useId();
   const confirmRef = useRef(null);
+  const cancelRef = useRef(null);
 
   useEffect(() => {
     if (!open) return;
@@ -23,7 +25,7 @@ export default function ConfirmModal({
     document.body.style.overflow = "hidden";
 
     const t = window.setTimeout(() => {
-      confirmRef.current?.focus?.();
+      (enfocarCancelar ? cancelRef : confirmRef).current?.focus?.();
     }, 0);
 
     const onKeyDown = (e) => {
@@ -40,7 +42,7 @@ export default function ConfirmModal({
       window.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = prevOverflow;
     };
-  }, [open, onCancel]);
+  }, [open, onCancel, enfocarCancelar]);
 
   if (!open) return null;
 
@@ -68,7 +70,7 @@ export default function ConfirmModal({
         ) : null}
 
         <div className="confirmModalActions">
-          <button type="button" className="cmBtn cmBtnGhost" onClick={onCancel}>
+          <button type="button" className="cmBtn cmBtnGhost" onClick={onCancel} ref={cancelRef}>
             {cancelText}
           </button>
           <button type="button" className="cmBtn cmBtnPrimary" onClick={onConfirm} ref={confirmRef}>

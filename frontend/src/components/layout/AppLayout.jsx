@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../hooks/useAuth";
+import AvisoConexion from "./AvisoConexion";
 import LimiteError from "../common/LimiteError";
 
 function BrandMarkLogo({ className = "" }) {
@@ -211,6 +212,7 @@ export default function AppLayout() {
 
   return (
     <div className="min-h-screen bg-transparent text-[color:var(--jmg-text)]">
+      <AvisoConexion />
 
       {/* Overlay del drawer — solo mobile */}
       {drawerOpen && (
@@ -239,7 +241,7 @@ export default function AppLayout() {
           <BrandMarkLogo className="h-11 w-11" />
           <div className="leading-tight">
             <strong className="block font-black text-base text-white tracking-tight">Cerrajería JMG</strong>
-            <span className="text-[11px] font-semibold text-blue-200/80">Automotriz y residencial</span>
+            <span className="text-[12px] font-semibold text-blue-200/80">Automotriz y residencial</span>
           </div>
         </div>
 
@@ -247,7 +249,7 @@ export default function AppLayout() {
         <nav className="flex flex-1 flex-col gap-4 overflow-y-auto">
           {navGroups.map((group) => (
             <div key={group.title} className="flex flex-col gap-1.5">
-              <span className="px-3 text-[10px] font-black uppercase tracking-wider text-blue-200/70">
+              <span className="px-3 text-[11px] font-black uppercase tracking-wider text-blue-200/70">
                 {group.title}
               </span>
               {group.items.map(({ to, label, Icon }) => (
@@ -292,14 +294,14 @@ export default function AppLayout() {
             <BrandMarkLogo className="h-11 w-11" />
             <div className="leading-tight">
               <strong className="block font-black text-base text-white tracking-tight">Cerrajería JMG</strong>
-              <span className="text-[11px] font-semibold text-blue-200/80">Automotriz y residencial</span>
+              <span className="text-[12px] font-semibold text-blue-200/80">Automotriz y residencial</span>
             </div>
           </div>
 
           <nav className="flex flex-1 flex-col gap-4 overflow-y-auto">
             {navGroups.map((group) => (
               <div key={group.title} className="flex flex-col gap-1.5">
-                <span className="px-3 text-[10px] font-black uppercase tracking-wider text-blue-200/70">
+                <span className="px-3 text-[11px] font-black uppercase tracking-wider text-blue-200/70">
                   {group.title}
                 </span>
                 {group.items.map(({ to, label, Icon }) => (
@@ -338,7 +340,7 @@ export default function AppLayout() {
               <div className="flex min-w-0 items-center gap-2">
                 <button
                   type="button"
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/30 bg-white/15 text-white shadow-sm hover:bg-white/25 transition-colors lg:hidden"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/30 bg-white/15 text-white shadow-sm hover:bg-white/25 transition-colors lg:hidden"
                   onClick={() => setDrawerOpen((v) => !v)}
                   aria-label="Abrir menú"
                   title="Menú"
@@ -368,7 +370,7 @@ export default function AppLayout() {
               <div className="sm:hidden relative">
                 <button
                   type="button"
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/30 bg-white/15 text-white shadow-sm hover:bg-white/25 transition-colors"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/30 bg-white/15 text-white shadow-sm hover:bg-white/25 transition-colors"
                   onClick={() => setUserMenuOpen((v) => !v)}
                   aria-label="Menú de usuario"
                   aria-expanded={userMenuOpen}
@@ -389,7 +391,7 @@ export default function AppLayout() {
                     />
                     {/* Card del popover */}
                     <div className="absolute right-0 top-11 z-50 min-w-[180px] rounded-2xl border border-white/20 bg-[rgba(7,27,74,0.97)] p-3 shadow-[0_8px_32px_rgba(0,0,0,0.5)] backdrop-blur-xl">
-                      <p className="mb-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-300">
+                      <p className="mb-0.5 text-[11px] font-bold uppercase tracking-wider text-blue-300">
                         Sesión activa
                       </p>
                       <p className="mb-3 truncate text-sm font-semibold text-white">
@@ -431,7 +433,7 @@ export default function AppLayout() {
             key={to}
             to={to}
             className={({ isActive }) =>
-              `flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold transition-colors duration-150 ${
+              `flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold transition-colors duration-150 ${
                 isActive ? "text-white" : "text-blue-300 hover:text-blue-100"
               }`
             }
@@ -455,7 +457,7 @@ export default function AppLayout() {
         <button
           type="button"
           onClick={() => setDrawerOpen((v) => !v)}
-          className="flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold text-blue-300 hover:text-blue-100 transition-colors duration-150"
+          className="flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold text-blue-300 hover:text-blue-100 transition-colors duration-150"
           aria-label="Más opciones"
         >
           <span className="flex h-8 w-8 items-center justify-center rounded-xl">

@@ -1,3 +1,4 @@
+import Ventana from "../../../components/common/Ventana";
 import { formatMoney } from "../../../utils/formato";
 
 export default function CerrarCajaModal({
@@ -10,7 +11,13 @@ export default function CerrarCajaModal({
   handleCerrarCajaDefinitivo,
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+    <Ventana
+      etiqueta="Corte y cierre de caja"
+      onCerrar={() => setShowCerrarModal(false)}
+      ocupado={isClosing}
+      avisarCambios
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
+    >
       <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-rose-600 border border-rose-100">
@@ -67,7 +74,7 @@ export default function CerrarCajaModal({
         <div className="flex items-center justify-end gap-2">
           <button
             type="button"
-            onClick={() => setShowCerrarModal(false)}
+            data-cerrar-ventana
             disabled={isClosing}
             className="rounded-xl px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
           >
@@ -83,6 +90,6 @@ export default function CerrarCajaModal({
           </button>
         </div>
       </div>
-    </div>
+    </Ventana>
   );
 }

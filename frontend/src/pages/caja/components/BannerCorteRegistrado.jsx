@@ -52,14 +52,14 @@ export default function BannerCorteRegistrado({
         <div className="flex flex-wrap items-center gap-3">
           {isAutoClose ? (
             <div className="rounded-2xl bg-slate-100 border border-slate-200 px-4 py-2.5 text-right min-w-[130px]">
-              <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Arqueo físico</span>
+              <span className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Arqueo físico</span>
               <strong className="text-lg font-black text-slate-500">
                 Sin contar
               </strong>
             </div>
           ) : (
             <div className="rounded-2xl bg-white/5 border border-white/10 px-4 py-2.5 text-right min-w-[130px]">
-              <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Físico Contado</span>
+              <span className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Físico Contado</span>
               <strong className="text-lg font-black text-emerald-300">
                 {tieneConteo ? formatMoney(cajaData.MontoFinal) : "Sin contar"}
               </strong>
@@ -67,7 +67,7 @@ export default function BannerCorteRegistrado({
           )}
 
           <div className="rounded-2xl bg-white/5 border border-white/10 px-4 py-2.5 text-right min-w-[130px]">
-            <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Esperado Sistema</span>
+            <span className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Esperado Sistema</span>
             <strong className="text-lg font-black text-slate-200">
               {formatMoney(cajaData?.MontoActual ?? 0)}
             </strong>
@@ -81,7 +81,7 @@ export default function BannerCorteRegistrado({
                 ? "bg-blue-500/10 border-blue-500/30 text-blue-300"
                 : "bg-rose-500/10 border-rose-500/30 text-rose-300"
             }`}>
-              <span className="block text-[10px] font-extrabold uppercase tracking-wider">
+              <span className="block text-[11px] font-extrabold uppercase tracking-wider">
                 {Math.abs(cajaData.Diferencia) < 0.01 ? "Caja Cuadrada" : cajaData.Diferencia > 0 ? "Sobrante" : "Faltante"}
               </span>
               <strong className="text-lg font-black">

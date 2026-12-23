@@ -56,7 +56,7 @@ export default function CategoriasTab({ categorias, items, openNewCatModal, open
                     >
                       {name}
                     </strong>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-slate-500">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] font-medium text-slate-500">
                       <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-bold text-slate-600">
                         {clasif}
                       </span>

@@ -1,5 +1,4 @@
-
-
+import Ventana from "../../../components/common/Ventana";
 export default function ModalDesperdicio({
   setShowDesperdicioModal,
   setDesperdicioItem,
@@ -18,8 +17,21 @@ export default function ModalDesperdicio({
   isSavingDesperdicio,
   handleSaveDesperdicio,
 }) {
+  const cerrar = () => {
+    setShowDesperdicioModal(false);
+    setDesperdicioItem(null);
+    setDesperdicioSearch("");
+    setDesperdicioError("");
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm animate-in fade-in duration-150">
+    <Ventana
+      etiqueta="Registrar material desperdiciado"
+      onCerrar={cerrar}
+      ocupado={isSavingDesperdicio}
+      avisarCambios
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm animate-in fade-in duration-150"
+    >
       <div className="flex w-full max-w-lg flex-col rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl max-h-[92vh] overflow-hidden">
         {/* Cabecera */}
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -35,20 +47,15 @@ export default function ModalDesperdicio({
               <h3 className="text-base font-black text-slate-800">
                 Registrar Material Desperdiciado
               </h3>
-              <p className="text-[11px] text-slate-500 font-medium">
+              <p className="text-[12px] text-slate-500 font-medium">
                 Descuenta del inventario llaves mordidas, forjas rotas o garantías
               </p>
             </div>
           </div>
           <button
             type="button"
-            onClick={() => {
-              setShowDesperdicioModal(false);
-              setDesperdicioItem(null);
-              setDesperdicioSearch("");
-              setDesperdicioError("");
-            }}
-            className="rounded-full bg-slate-100 p-1.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+            data-cerrar-ventana
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-400 hover:text-slate-600 cursor-pointer" aria-label="Cerrar"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18" />
@@ -99,14 +106,14 @@ export default function ModalDesperdicio({
                         <strong className="block text-xs font-bold text-slate-800 truncate group-hover:text-amber-800">
                           {art.Nombre}
                         </strong>
-                        <span className="text-[10px] text-slate-500">
+                        <span className="text-[11px] text-slate-500">
                           {art.NombreCategoria}
                           {art.CompatibilidadMarca ? ` · ${art.CompatibilidadMarca}` : ""}
                         </span>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         {art.CodigoUbicacion && (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-amber-100/70 px-1.5 py-0.5 text-[10px] font-black text-amber-800">
+                          <span className="inline-flex items-center gap-1 rounded-md bg-amber-100/70 px-1.5 py-0.5 text-[11px] font-black text-amber-800">
                             <svg className="h-2.5 w-2.5 text-amber-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                               <path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z" />
                               <circle cx="12" cy="10" r="3" />
@@ -127,7 +134,7 @@ export default function ModalDesperdicio({
             /* Artículo Seleccionado */
             <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3 flex items-center justify-between">
               <div className="min-w-0 pr-2">
-                <span className="text-[10px] font-black text-amber-800 uppercase tracking-wider">
+                <span className="text-[11px] font-black text-amber-800 uppercase tracking-wider">
                   Artículo Seleccionado
                 </span>
                 <strong className="block text-sm font-bold text-slate-900 truncate">
@@ -251,12 +258,7 @@ export default function ModalDesperdicio({
         <div className="mt-4 flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
           <button
             type="button"
-            onClick={() => {
-              setShowDesperdicioModal(false);
-              setDesperdicioItem(null);
-              setDesperdicioSearch("");
-              setDesperdicioError("");
-            }}
+            data-cerrar-ventana
             className="rounded-xl px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
           >
             Cancelar
@@ -272,6 +274,6 @@ export default function ModalDesperdicio({
           </button>
         </div>
       </div>
-    </div>
+    </Ventana>
   );
 }

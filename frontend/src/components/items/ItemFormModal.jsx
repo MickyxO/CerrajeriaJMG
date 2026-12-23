@@ -1,4 +1,5 @@
 import { CheckCircle2 } from "lucide-react";
+import Ventana from "../common/Ventana";
 import { useItemForm } from "./itemForm/useItemForm";
 import ItemFormHeader from "./itemForm/ItemFormHeader";
 import ItemFormTabs from "./itemForm/ItemFormTabs";
@@ -63,10 +64,17 @@ export default function ItemFormModal({
   if (!isOpen) return null;
 
   return (
-    <div className={`fixed inset-0 ${zIndexClase} flex items-center justify-center bg-slate-950/60 p-3 sm:p-4 backdrop-blur-xs`}>
+    <Ventana
+      etiqueta={initialItem ? "Editar producto o servicio" : "Registrar producto o servicio"}
+      onCerrar={onClose}
+      ocupado={isSaving}
+      avisarCambios
+      claveCambios={registradosEnSesion}
+      className={`fixed inset-0 ${zIndexClase} flex items-center justify-center bg-slate-950/60 p-3 sm:p-4 backdrop-blur-xs`}
+    >
       <div className="flex flex-col w-full max-w-2xl max-h-[92vh] sm:max-h-[90vh] rounded-3xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Cabecera Pinned */}
-        <ItemFormHeader initialItem={initialItem} plantillaItem={plantillaItem} onClose={onClose} />
+        <ItemFormHeader initialItem={initialItem} plantillaItem={plantillaItem} />
 
         {/* Pestañas de Familia de Producto Pinned */}
         <ItemFormTabs
@@ -121,7 +129,6 @@ export default function ItemFormModal({
           {/* Botones de acción Pinned en el pie */}
           <ItemFormFooter
             initialItem={initialItem}
-            onClose={onClose}
             isSaving={isSaving}
             savingMode={savingMode}
             mostrarGuardarYOtro={mostrarGuardarYOtro}
@@ -133,6 +140,6 @@ export default function ItemFormModal({
           />
         </form>
       </div>
-    </div>
+    </Ventana>
   );
 }

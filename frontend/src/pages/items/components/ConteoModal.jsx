@@ -1,3 +1,4 @@
+import Ventana from "../../../components/common/Ventana";
 import { useEffect, useRef } from "react";
 import Select from "../../../components/common/Select";
 
@@ -19,12 +20,18 @@ export default function ConteoModal({ countModalItem, setCountModalItem, conteoF
     : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+    <Ventana
+      etiqueta={`Conteo de ${countModalItem.Nombre}`}
+      onCerrar={() => setCountModalItem(null)}
+      ocupado={isSavingCount}
+      avisarCambios
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+    >
       <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
         {/* Header del Modal */}
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-blue-600">
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-black uppercase tracking-wider text-blue-600">
               <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="4" y="2" width="16" height="20" rx="2" />
                 <line x1="8" y1="6" x2="16" y2="6" />
@@ -54,8 +61,8 @@ export default function ConteoModal({ countModalItem, setCountModalItem, conteoF
           </div>
           <button
             type="button"
-            onClick={() => setCountModalItem(null)}
-            className="rounded-full bg-slate-100 p-1.5 text-slate-500 hover:bg-slate-200 cursor-pointer"
+            data-cerrar-ventana
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 cursor-pointer" aria-label="Cerrar"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18" />
@@ -69,15 +76,15 @@ export default function ConteoModal({ countModalItem, setCountModalItem, conteoF
           {/* COMPARATIVA SISTEMA VS FÍSICO */}
           <div className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-center">
             <div>
-              <span className="text-[10px] font-bold uppercase text-slate-400">En Sistema</span>
+              <span className="text-[11px] font-bold uppercase text-slate-400">En Sistema</span>
               <div className="text-xl font-black text-slate-700">
                 {countModalItem.StockActual ?? 0}
               </div>
-              <span className="text-[10px] text-slate-400">piezas registradas</span>
+              <span className="text-[11px] text-slate-400">piezas registradas</span>
             </div>
 
             <div>
-              <span className="text-[10px] font-bold uppercase text-blue-700">Diferencia</span>
+              <span className="text-[11px] font-bold uppercase text-blue-700">Diferencia</span>
               {(() => {
                 if (diferenciaConteo === null) return <div className="text-xl font-black text-slate-400">-</div>;
                 if (diferenciaConteo === 0) {
@@ -89,7 +96,7 @@ export default function ConteoModal({ countModalItem, setCountModalItem, conteoF
                   </div>
                 );
               })()}
-              <span className="text-[10px] text-slate-400">
+              <span className="text-[11px] text-slate-400">
                 {diferenciaConteo === null
                   ? "Ingresa un conteo"
                   : diferenciaConteo < 0
@@ -192,7 +199,7 @@ export default function ConteoModal({ countModalItem, setCountModalItem, conteoF
         <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
           <button
             type="button"
-            onClick={() => setCountModalItem(null)}
+            data-cerrar-ventana
             className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200 cursor-pointer"
           >
             Cancelar
@@ -210,6 +217,6 @@ export default function ConteoModal({ countModalItem, setCountModalItem, conteoF
           </button>
         </div>
       </div>
-    </div>
+    </Ventana>
   );
 }

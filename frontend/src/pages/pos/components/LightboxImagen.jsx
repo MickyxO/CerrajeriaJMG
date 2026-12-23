@@ -1,16 +1,16 @@
+import Ventana from "../../../components/common/Ventana";
 import { formatMoney } from "../../../utils/formato";
 
 export default function LightboxImagen({ setPreviewImage, previewImage, handleAddItemWithLinkedPart }) {
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <Ventana
+      etiqueta="Vista previa de la imagen"
+      onCerrar={() => setPreviewImage(null)}
+      cerrarAlFondo
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-md"
-      onClick={() => setPreviewImage(null)}
     >
       <div
         className="relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-slate-700/60 bg-slate-900 text-white shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Header del Lightbox */}
         <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
@@ -36,7 +36,7 @@ export default function LightboxImagen({ setPreviewImage, previewImage, handleAd
           </div>
           <button
             type="button"
-            onClick={() => setPreviewImage(null)}
+            data-cerrar-ventana
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-slate-400 transition-colors hover:bg-slate-700 hover:text-white cursor-pointer"
             title="Cerrar (Esc)"
           >
@@ -60,14 +60,14 @@ export default function LightboxImagen({ setPreviewImage, previewImage, handleAd
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 bg-slate-900/90 px-5 py-3.5">
           <div className="flex items-center gap-4">
             <div>
-              <span className="text-[10px] uppercase font-bold text-slate-400">Precio</span>
+              <span className="text-[11px] uppercase font-bold text-slate-400">Precio</span>
               <div className="text-xl font-black text-emerald-400">
                 {formatMoney(previewImage.price)}
               </div>
             </div>
             {previewImage.stock !== undefined && (
               <div className="border-l border-slate-800 pl-4">
-                <span className="text-[10px] uppercase font-bold text-slate-400">Stock Actual</span>
+                <span className="text-[11px] uppercase font-bold text-slate-400">Stock Actual</span>
                 <div className="text-sm font-bold text-slate-200">
                   {previewImage.stock} {previewImage.stock === 1 ? "pieza" : "piezas"}
                 </div>
@@ -78,7 +78,7 @@ export default function LightboxImagen({ setPreviewImage, previewImage, handleAd
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setPreviewImage(null)}
+              data-cerrar-ventana
               className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-bold text-slate-300 transition hover:bg-slate-700 cursor-pointer"
             >
               Cerrar
@@ -101,6 +101,6 @@ export default function LightboxImagen({ setPreviewImage, previewImage, handleAd
           </div>
         </div>
       </div>
-    </div>
+    </Ventana>
   );
 }

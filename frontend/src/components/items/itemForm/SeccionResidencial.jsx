@@ -14,7 +14,7 @@ export default function SeccionResidencial({ form }) {
     <div className="rounded-2xl border border-emerald-100 bg-emerald-50/40 p-3.5 flex flex-col gap-3 shrink-0">
       <span className="font-extrabold text-emerald-950 flex items-center justify-between">
         <span>Catálogo de Forjas y Cerrajería Tradicional:</span>
-        <span className="text-[10px] text-emerald-700 font-semibold">Atajos rápidos Alba, Yale, Tover</span>
+        <span className="text-[11px] text-emerald-700 font-semibold">Atajos rápidos Alba, Yale, Tover</span>
       </span>
 
       {/* Atajos Rápidos de un clic */}
@@ -28,7 +28,7 @@ export default function SeccionResidencial({ form }) {
               setResForja(item.ref);
               setIsManualNameEdit(false);
             }}
-            className={`rounded-xl px-2.5 py-1 text-[11px] font-black border transition-all cursor-pointer ${
+            className={`rounded-xl px-2.5 py-1 text-[12px] font-black border transition-all cursor-pointer ${
               resForja === item.ref
                 ? "bg-emerald-600 text-white border-emerald-600 shadow-2xs"
                 : "bg-white text-slate-700 border-slate-200 hover:bg-emerald-100/60"

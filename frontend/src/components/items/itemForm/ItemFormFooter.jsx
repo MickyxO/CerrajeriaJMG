@@ -2,7 +2,6 @@ import { Check, Plus } from "lucide-react";
 
 export default function ItemFormFooter({
   initialItem,
-  onClose,
   isSaving,
   savingMode,
   mostrarGuardarYOtro = false,
@@ -43,7 +42,8 @@ export default function ItemFormFooter({
       <div className="flex flex-wrap items-center justify-end gap-2">
         <button
           type="button"
-          onClick={onClose}
+          data-cerrar-ventana
+          disabled={isSaving}
           className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-slate-200/80 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200 cursor-pointer"
         >
           Cancelar

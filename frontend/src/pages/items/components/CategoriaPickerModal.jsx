@@ -1,9 +1,14 @@
+import Ventana from "../../../components/common/Ventana";
 import ImagenMiniatura from "../../../components/common/ImagenMiniatura";
 import { normalizeClasif } from "../utils/clasificacion";
 
 export default function CategoriaPickerModal({ items, categorias, categoriasParaPicker, countPorCategoria, catPickerSearch, setCatPickerSearch, catPickerMacro, setCatPickerMacro, selectedCategoria, setSelectedCategoria, filtroMacro, setFiltroMacro, setShowCatPickerModal }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+    <Ventana
+      etiqueta="Seleccionar categoría"
+      onCerrar={() => setShowCatPickerModal(false)}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+    >
       <div className="flex flex-col w-full max-w-4xl max-h-[88vh] rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 bg-slate-50/70">
@@ -15,8 +20,8 @@ export default function CategoriaPickerModal({ items, categorias, categoriasPara
           </div>
           <button
             type="button"
-            onClick={() => setShowCatPickerModal(false)}
-            className="rounded-full bg-slate-100 p-1.5 text-slate-500 hover:bg-slate-200 cursor-pointer transition-colors"
+            data-cerrar-ventana
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 cursor-pointer transition-colors" aria-label="Cerrar"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M18 6 6 18M6 6l12 12" />
@@ -54,7 +59,7 @@ export default function CategoriaPickerModal({ items, categorias, categoriasPara
           </div>
 
           {/* Macro tabs dentro del modal */}
-          <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1 text-[11px] font-bold">
+          <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1 text-[12px] font-bold">
             {["TODAS", "Residencial", "Automotriz", "Accesorios", "Servicios"].map((macro) => (
               <button
                 key={macro}
@@ -99,7 +104,7 @@ export default function CategoriaPickerModal({ items, categorias, categoriasPara
                 </svg>
               </div>
               <span className="text-xs font-black text-slate-800 line-clamp-1">Todas las categorías</span>
-              <span className="mt-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">
+              <span className="mt-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500">
                 {items.length} productos
               </span>
               {selectedCategoria === "TODAS" && (
@@ -177,7 +182,7 @@ export default function CategoriaPickerModal({ items, categorias, categoriasPara
 
                   <span className="text-xs font-black text-slate-800 line-clamp-1">{catName}</span>
                   <div className="mt-1 flex items-center gap-1.5">
-                    <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-black uppercase ${
+                    <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-black uppercase ${
                       catClasif === "Automotriz" ? "bg-indigo-50 text-indigo-700" :
                       catClasif === "Residencial" ? "bg-emerald-50 text-emerald-700" :
                       catClasif === "Servicios" ? "bg-purple-50 text-purple-700" :
@@ -185,7 +190,7 @@ export default function CategoriaPickerModal({ items, categorias, categoriasPara
                     }`}>
                       {catClasif}
                     </span>
-                    <span className="text-[10px] font-bold text-slate-400">
+                    <span className="text-[11px] font-bold text-slate-400">
                       {count} items
                     </span>
                   </div>
@@ -216,13 +221,13 @@ export default function CategoriaPickerModal({ items, categorias, categoriasPara
           </span>
           <button
             type="button"
-            onClick={() => setShowCatPickerModal(false)}
+            data-cerrar-ventana
             className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
           >
             Cerrar
           </button>
         </div>
       </div>
-    </div>
+    </Ventana>
   );
 }

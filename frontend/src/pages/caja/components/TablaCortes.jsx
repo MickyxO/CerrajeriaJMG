@@ -66,7 +66,7 @@ export default function TablaCortes({
           {/* Tabla desde xl (1280 px) con 6 columnas */}
           <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 xl:block">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              <thead className="border-b border-slate-200 bg-slate-50 text-[12px] font-extrabold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-3 py-3">Corte</th>
                   <th className="px-3 py-3">Movimiento de efectivo</th>
@@ -95,7 +95,7 @@ export default function TablaCortes({
                         <strong className="mt-1 block whitespace-nowrap text-xs font-bold text-slate-800">
                           {fmtDate(corte.fecha_apertura)}
                         </strong>
-                        <span className="mt-0.5 block text-[11px] font-medium leading-snug text-slate-500">
+                        <span className="mt-0.5 block text-[12px] font-medium leading-snug text-slate-500">
                           {horarioCorte.display}
                         </span>
                       </td>

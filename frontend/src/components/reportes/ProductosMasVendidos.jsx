@@ -230,7 +230,7 @@ export default function ProductosMasVendidos({
           {items.length > 0 && (
             <div className="flex flex-wrap items-center gap-3 bg-slate-50 px-3.5 py-2 rounded-2xl border border-slate-200 max-w-full">
               <div className="text-right">
-                <span className="block text-[11px] font-black text-slate-400 uppercase tracking-wider">
+                <span className="block text-[12px] font-black text-slate-400 uppercase tracking-wider">
                   Ventas Top (sin IVA)
                 </span>
                 <span className="text-sm font-black text-emerald-600 flex items-center justify-end gap-1 whitespace-nowrap">
@@ -240,14 +240,14 @@ export default function ProductosMasVendidos({
               </div>
               <div className="h-7 w-px bg-slate-200" />
               <div className="text-left">
-                <span className="block text-[11px] font-black text-slate-400 uppercase tracking-wider">
+                <span className="block text-[12px] font-black text-slate-400 uppercase tracking-wider">
                   Volumen Total
                 </span>
                 <span className="text-xs font-black text-slate-800 whitespace-nowrap">
                   {totalUnidadesTop} piezas
                 </span>
                 {cuotaSubtotalVentas !== null && (
-                  <span className="block text-[11px] font-bold text-emerald-600 whitespace-nowrap">
+                  <span className="block text-[12px] font-bold text-emerald-600 whitespace-nowrap">
                     {cuotaSubtotalVentas}% sin IVA
                   </span>
                 )}

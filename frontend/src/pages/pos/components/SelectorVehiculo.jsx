@@ -24,11 +24,11 @@ export default function SelectorVehiculo({
       } ${compacto ? "p-2.5" : "p-3"}`}
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-slate-700">
+        <div className="flex items-center gap-1.5 text-[12px] font-extrabold text-slate-700">
           <Car className={`h-3.5 w-3.5 shrink-0 ${hayAlgunDato ? "text-blue-600" : "text-slate-500"}`} />
           <span>Vehículo de la venta</span>
           {hayAlgunDato && (
-            <span className="rounded-md bg-blue-100 px-1.5 py-0.5 text-[10px] font-black text-blue-800">
+            <span className="rounded-md bg-blue-100 px-1.5 py-0.5 text-[11px] font-black text-blue-800">
               Activo
             </span>
           )}
@@ -37,7 +37,7 @@ export default function SelectorVehiculo({
           <button
             type="button"
             onClick={onLimpiar}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-bold text-slate-500 hover:bg-white hover:text-rose-600 cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-bold text-slate-500 hover:bg-white hover:text-rose-600 cursor-pointer"
           >
             <X className="h-3 w-3" />
             <span>Limpiar</span>

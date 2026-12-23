@@ -16,7 +16,7 @@ function parsearPrecioBorrador(valor) {
   return round2(num);
 }
 
-export function usePosCobro({ lines, setPrice, user, setCatalogo, reloadCatalog, clear }) {
+export function usePosCobro({ lines, setPrice, user, setCatalogo, reloadCatalog, clear, conCajaAbierta }) {
   // Edición inline de precio en el carrito
   const [editingPriceKey, setEditingPriceKey] = useState(null);
   const [editingPriceVal, setEditingPriceVal] = useState("");
@@ -237,7 +237,7 @@ export function usePosCobro({ lines, setPrice, user, setCatalogo, reloadCatalog,
       }
       const claveIdempotencia = intentoCobroRef.current.clave;
 
-      const resVenta = await ventasService.crearVenta({
+      const datosCobro = {
         datosVenta: {
           idUsuario: user.IdUsuario,
           metodoPago,
@@ -251,6 +251,9 @@ export function usePosCobro({ lines, setPrice, user, setCatalogo, reloadCatalog,
           claveIdempotencia,
         },
         carrito: carritoPayload,
+      };
+      const resVenta = await conCajaAbierta(() => ventasService.crearVenta(datosCobro), {
+        textoBoton: "Abrir y cobrar",
       });
 
       // Cobro exitoso: el siguiente cobro usará una clave nueva.

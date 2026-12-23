@@ -29,7 +29,7 @@ export default function AutomotrizCuadros({ categoriasPorMacro, articulosEnMacro
             <strong className="mt-1.5 text-xs font-bold text-slate-800 leading-tight group-hover:text-blue-600">
               {cat.NombreCategoria}
             </strong>
-            <span className="mt-1 rounded-lg bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
+            <span className="mt-1 rounded-lg bg-slate-100 px-2.5 py-0.5 text-[12px] font-bold text-slate-600">
               {totalArticulos} productos
             </span>
           </div>
@@ -53,7 +53,7 @@ export default function AutomotrizCuadros({ categoriasPorMacro, articulosEnMacro
         <strong className="mt-1.5 text-xs font-bold text-blue-900 leading-tight">
           Ver Todos
         </strong>
-        <span className="mt-1 rounded-lg bg-blue-200/80 px-2.5 py-0.5 text-[11px] font-black text-blue-900">
+        <span className="mt-1 rounded-lg bg-blue-200/80 px-2.5 py-0.5 text-[12px] font-black text-blue-900">
           {articulosEnMacroActiva.length} productos
         </span>
       </div>

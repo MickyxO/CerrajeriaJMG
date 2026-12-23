@@ -1,3 +1,4 @@
+import Ventana from "../../../components/common/Ventana";
 import { Package, Search, X, Check, Star, Loader2, WifiOff, SearchX, Car, Barcode } from "lucide-react";
 import { formatMoney } from "../../../utils/formato";
 import { resumirCompatibilidades } from "../../../utils/compatibilidad";
@@ -13,10 +14,10 @@ function TarjetaRefaccion({ item, onSelect, mostrarVeces }) {
       <div>
         <div className="flex items-start justify-between gap-1.5">
           <strong className="text-xs font-bold text-slate-800 leading-snug">{item.Nombre}</strong>
-          <span className="text-[11px] font-semibold text-slate-400">{formatMoney(item.PrecioVenta)}</span>
+          <span className="text-[12px] font-semibold text-slate-400">{formatMoney(item.PrecioVenta)}</span>
         </div>
 
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px]">
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
           <span
             className={`rounded-md px-1.5 py-0.5 font-bold ${
               isZeroStock
@@ -118,7 +119,11 @@ export default function ModalVincularRefaccion({
   const mostrandoCarga = hayTexto ? cargando && resultados.length === 0 : cargandoFrecuentes && frecuentes.length === 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs animate-in fade-in duration-150">
+    <Ventana
+      etiqueta="Vincular refacción"
+      onCerrar={cerrarVincularModal}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs animate-in fade-in duration-150"
+    >
       <div className="flex max-h-[88vh] w-full max-w-2xl flex-col rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
         {/* Header */}
         <div className="flex items-start justify-between border-b border-slate-100 pb-4">
@@ -136,7 +141,7 @@ export default function ModalVincularRefaccion({
           </div>
           <button
             type="button"
-            onClick={cerrarVincularModal}
+            data-cerrar-ventana
             className="rounded-xl border border-slate-200 p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
           >
             <X className="h-4 w-4" />
@@ -244,7 +249,7 @@ export default function ModalVincularRefaccion({
         </div>
 
         {sinConexion && hayTexto && (
-          <div className="mt-2 flex items-center gap-1.5 text-[11px] font-semibold text-amber-700">
+          <div className="mt-2 flex items-center gap-1.5 text-[12px] font-semibold text-amber-700">
             <WifiOff className="h-3.5 w-3.5" />
             Sin respuesta del servidor: mostrando búsqueda local.
           </div>
@@ -272,7 +277,7 @@ export default function ModalVincularRefaccion({
               <p className="mt-1.5 text-xs font-semibold">
                 {hayTexto ? "No se encontraron refacciones con esos criterios." : "Escribe o selecciona un vehículo para buscar una refacción."}
               </p>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[12px] text-slate-400">
                 {hayTexto
                   ? "Prueba con menos palabras o limpia el filtro de vehículo."
                   : "Se ignoran acentos y mayúsculas, y basta con que coincida una palabra."}
@@ -297,13 +302,13 @@ export default function ModalVincularRefaccion({
           </span>
           <button
             type="button"
-            onClick={cerrarVincularModal}
+            data-cerrar-ventana
             className="ml-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
           >
             Cancelar
           </button>
         </div>
       </div>
-    </div>
+    </Ventana>
   );
 }

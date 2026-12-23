@@ -51,7 +51,7 @@ export default function ListaMovimientos({
                     <strong className="text-xs font-bold text-slate-800">
                       {m?.concepto || info.conceptoPorDefecto}
                     </strong>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-[12px] text-slate-400">
                       {formatFechaHoraMedia(m?.fechaHora)} · {m?.metodoPago || "Efectivo"} · Cajero: {m?.usuario || "Turno"}
                     </span>
                   </div>
@@ -63,7 +63,7 @@ export default function ListaMovimientos({
                       {info.signo}{formatMoney(m?.monto)}
                     </div>
                     {isAnulado && (
-                      <span className="text-[10px] font-bold text-rose-600 uppercase">Anulado</span>
+                      <span className="text-[11px] font-bold text-rose-600 uppercase">Anulado</span>
                     )}
                   </div>
 
@@ -89,11 +89,11 @@ export default function ListaMovimientos({
                         </button>
                       </>
                     ) : isDevolucionVenta ? (
-                      <span className="text-[11px] text-slate-400 italic px-1">
+                      <span className="text-[12px] text-slate-400 italic px-1">
                         No es gasto
                       </span>
                     ) : isPrestamoEntrada ? (
-                      <span className="text-[11px] text-slate-400 italic px-1">
+                      <span className="text-[12px] text-slate-400 italic px-1">
                         Sin impacto en ventas
                       </span>
                     ) : (

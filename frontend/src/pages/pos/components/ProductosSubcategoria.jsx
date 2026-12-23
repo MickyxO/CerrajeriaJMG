@@ -66,7 +66,7 @@ export default function ProductosSubcategoria({
             <span className="font-bold text-slate-800 italic bg-white/80 px-2 py-0.5 rounded-md border border-blue-100">
               "{searchQuery}"
             </span>
-            <span className="rounded-md bg-blue-200/70 px-1.5 py-0.5 text-[11px] font-black text-blue-900">
+            <span className="rounded-md bg-blue-200/70 px-1.5 py-0.5 text-[12px] font-black text-blue-900">
               {articulosParaMostrar.length} {articulosParaMostrar.length === 1 ? "resultado" : "resultados"}
             </span>
           </div>
@@ -112,7 +112,7 @@ export default function ProductosSubcategoria({
             <p className="mt-1 text-xs font-bold text-slate-700">
               No se encontraron productos con "{searchQuery}" en {subCategoriaActivaNombre}.
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-400">
+            <p className="mt-0.5 text-[12px] text-slate-400">
               Quizá pertenezca a otra categoría o clasificación.
             </p>
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2">

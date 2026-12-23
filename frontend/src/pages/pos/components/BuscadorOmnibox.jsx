@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Search, X, MapPin, Car } from "lucide-react";
+import BotonCamara from "../../../components/camara/BotonCamara";
 import SelectorVehiculo from "./SelectorVehiculo";
 
 export default function BuscadorOmnibox({
@@ -13,6 +14,7 @@ export default function BuscadorOmnibox({
   setSearchByCoordinateOnly,
   vehiculoState,
   onEnter,
+  onCodigoCamara,
 }) {
   const [mostrarVehiculo, setMostrarVehiculo] = useState(false);
   const hayVehiculo = Boolean(vehiculoState?.hayVehiculo);
@@ -20,14 +22,15 @@ export default function BuscadorOmnibox({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="relative">
+      <div className="flex items-center gap-2">
+      <div className="relative min-w-0 flex-1">
         <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
           <Search className="h-4 w-4" />
         </div>
         <input
           ref={searchInputRef}
           type="text"
-          className={`w-full rounded-2xl border py-3 pr-44 sm:pr-56 !pl-11 text-sm font-semibold text-slate-800 placeholder-slate-400 shadow-xs transition-all focus:outline-none ${
+          className={`w-full rounded-2xl border py-3 pr-28 sm:pr-56 !pl-11 text-sm font-semibold text-slate-800 placeholder-slate-400 shadow-xs transition-all focus:outline-none ${
             searchByCoordinateOnly
               ? "border-indigo-400 bg-indigo-50/40 focus:border-indigo-600 focus:bg-white focus:ring-4 focus:ring-indigo-100"
               : "border-slate-300/90 bg-slate-50/70 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100"
@@ -118,6 +121,9 @@ export default function BuscadorOmnibox({
             <span className="hidden sm:inline">Coordenada</span>
           </button>
         </div>
+      </div>
+
+      {onCodigoCamara && <BotonCamara onCodigo={onCodigoCamara} continuo titulo="Agregar con la cámara" />}
       </div>
 
       {vehiculoState && panelVehiculoAbierto && (

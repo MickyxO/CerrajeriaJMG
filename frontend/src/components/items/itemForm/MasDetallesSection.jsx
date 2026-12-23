@@ -29,7 +29,7 @@ export default function MasDetallesSection({ form }) {
           <span>Más detalles (opcional)</span>
         </span>
 
-        <span className="truncate text-[11px] font-semibold text-slate-500 text-right">
+        <span className="truncate text-[12px] font-semibold text-slate-500 text-right">
           {resumenMasDetalles}
         </span>
       </button>
@@ -59,7 +59,7 @@ export default function MasDetallesSection({ form }) {
               <label htmlFor="item-form-descripcion" className="font-bold text-slate-700">
                 Descripción
               </label>
-              <span className="text-[10px] font-semibold text-slate-400">
+              <span className="text-[11px] font-semibold text-slate-400">
                 {descripcion.length}/500
               </span>
             </div>

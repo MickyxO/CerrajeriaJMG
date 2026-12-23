@@ -2,7 +2,7 @@ import { useState } from "react";
 import { cajaService } from "../../../services/caja.service";
 import { formatMoney } from "../../../utils/formato";
 
-export function usePrestamoCambio({ user, mostrarAviso }) {
+export function usePrestamoCambio({ user, mostrarAviso, conCajaAbierta }) {
   // Modal de Préstamo / Devolución de Cambio
   const [showPrestamoModal, setShowPrestamoModal] = useState(false);
   const [prestamoTipo, setPrestamoTipo] = useState("ENTRADA"); // 'ENTRADA' | 'SALIDA'
@@ -29,13 +29,15 @@ export function usePrestamoCambio({ user, mostrarAviso }) {
 
     setIsSavingPrestamo(true);
     try {
-      await cajaService.registrarPrestamoCambio({
-        Monto: montoNum,
-        Tipo: prestamoTipo,
-        Trabajador: prestamoTrabajador.trim(),
-        Nota: prestamoNota.trim(),
-        IdUsuario: user?.IdUsuario ?? 1,
-      });
+      await conCajaAbierta(() =>
+        cajaService.registrarPrestamoCambio({
+          Monto: montoNum,
+          Tipo: prestamoTipo,
+          Trabajador: prestamoTrabajador.trim(),
+          Nota: prestamoNota.trim(),
+          IdUsuario: user?.IdUsuario ?? 1,
+        })
+      );
 
       setShowPrestamoModal(false);
       setPrestamoMonto("");

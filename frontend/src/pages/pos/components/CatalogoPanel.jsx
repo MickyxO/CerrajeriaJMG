@@ -12,6 +12,7 @@ export default function CatalogoPanel({
   handleMacroTabChange,
   macroTab,
   searchInputRef,
+  onCodigoCamara,
   searchByCoordinateOnly,
   subCategoriaId,
   subCategoriaActivaNombre,
@@ -75,6 +76,7 @@ export default function CatalogoPanel({
         setSearchByCoordinateOnly={setSearchByCoordinateOnly}
         vehiculoState={vehiculoState}
         onEnter={onBuscarEnter}
+        onCodigoCamara={onCodigoCamara}
       />
 
       {/* C. CONTENIDO: ¿BÚSQUEDA, SUBCATEGORÍAS EN CUADROS GRANDES, O PRODUCTOS? */}

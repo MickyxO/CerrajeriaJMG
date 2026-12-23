@@ -21,7 +21,7 @@ export default function FiltroMacroEstado({ filtroMacro, handleSelectMacro, coun
             <rect width="7" height="7" x="3" y="14" rx="1" />
           </svg>
           <span>Todos</span>
-          <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${
+          <span className={`rounded-full px-1.5 py-0.2 text-[11px] font-black ${
             filtroMacro === "TODAS" ? "bg-slate-100 text-slate-700" : "bg-slate-200/60 text-slate-500"
           }`}>
             {countPorMacro.TODAS}
@@ -43,7 +43,7 @@ export default function FiltroMacroEstado({ filtroMacro, handleSelectMacro, coun
             <polyline points="9 22 9 12 15 12 15 22" />
           </svg>
           <span>Residencial</span>
-          <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${
+          <span className={`rounded-full px-1.5 py-0.2 text-[11px] font-black ${
             filtroMacro === "Residencial" ? "bg-emerald-700 text-white" : "bg-slate-200/60 text-slate-500"
           }`}>
             {countPorMacro.Residencial}
@@ -66,7 +66,7 @@ export default function FiltroMacroEstado({ filtroMacro, handleSelectMacro, coun
             <circle cx="17" cy="17" r="2" />
           </svg>
           <span>Automotriz</span>
-          <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${
+          <span className={`rounded-full px-1.5 py-0.2 text-[11px] font-black ${
             filtroMacro === "Automotriz" ? "bg-indigo-700 text-white" : "bg-slate-200/60 text-slate-500"
           }`}>
             {countPorMacro.Automotriz}
@@ -88,7 +88,7 @@ export default function FiltroMacroEstado({ filtroMacro, handleSelectMacro, coun
             <circle cx="7.5" cy="16.5" r="3.5" />
           </svg>
           <span>Accesorios</span>
-          <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${
+          <span className={`rounded-full px-1.5 py-0.2 text-[11px] font-black ${
             filtroMacro === "Accesorios" ? "bg-amber-700 text-white" : "bg-slate-200/60 text-slate-500"
           }`}>
             {countPorMacro.Accesorios}
@@ -109,7 +109,7 @@ export default function FiltroMacroEstado({ filtroMacro, handleSelectMacro, coun
             <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
           </svg>
           <span>Servicios</span>
-          <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${
+          <span className={`rounded-full px-1.5 py-0.2 text-[11px] font-black ${
             filtroMacro === "Servicios" ? "bg-purple-700 text-white" : "bg-slate-200/60 text-slate-500"
           }`}>
             {countPorMacro.Servicios}
@@ -130,7 +130,7 @@ export default function FiltroMacroEstado({ filtroMacro, handleSelectMacro, coun
         >
           <span className="h-2 w-2 rounded-full bg-emerald-500" />
           <span>Activos</span>
-          <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${
+          <span className={`rounded-full px-1.5 py-0.2 text-[11px] font-black ${
             filtroEstado === "ACTIVOS" ? "bg-emerald-100 text-emerald-800" : "bg-slate-200/60 text-slate-500"
           }`}>
             {countPorEstado.ACTIVOS}
@@ -148,7 +148,7 @@ export default function FiltroMacroEstado({ filtroMacro, handleSelectMacro, coun
         >
           <span className="h-2 w-2 rounded-full bg-rose-500" />
           <span>Inactivos</span>
-          <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${
+          <span className={`rounded-full px-1.5 py-0.2 text-[11px] font-black ${
             filtroEstado === "INACTIVOS" ? "bg-rose-200 text-rose-900" : "bg-slate-200/60 text-slate-500"
           }`}>
             {countPorEstado.INACTIVOS}

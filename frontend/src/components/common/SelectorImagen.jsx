@@ -103,8 +103,8 @@ export default function SelectorImagen({ archivo, onChange }) {
         )}
       </div>
 
-      <span className="text-[11px] text-slate-400">También puedes pegar una imagen (Ctrl+V)</span>
-      {errorPegado && <span className="text-[11px] font-bold text-rose-600">{errorPegado}</span>}
+      <span className="text-[12px] text-slate-400">También puedes pegar una imagen (Ctrl+V)</span>
+      {errorPegado && <span className="text-[12px] font-bold text-rose-600">{errorPegado}</span>}
 
       {/* Cámara trasera directa en tablets y celulares */}
       <input ref={inputCamara} type="file" accept="image/*" capture="environment" className="hidden" onChange={alCambiarInput} />

@@ -1,3 +1,4 @@
+import Ventana from "../../../components/common/Ventana";
 import {
   AlertTriangle,
   Barcode,
@@ -69,17 +70,21 @@ export default function CodigosEtiquetasModal({
     setItems,
     confirm,
     preselectedItemId,
-    onClose,
   });
 
   return (
     <>
-      <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-2 sm:p-4 backdrop-blur-xs">
+      <Ventana
+        etiqueta="Códigos y etiquetas"
+        onCerrar={onClose}
+        ocupado={isGenerating}
+        className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-2 sm:p-4 backdrop-blur-xs"
+      >
         <div className="flex flex-col w-full max-w-5xl max-h-[94vh] sm:max-h-[90vh] rounded-3xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
           {/* Cabecera */}
           <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 sm:px-6 py-4 bg-white">
             <div className="min-w-0">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-blue-600">
+              <span className="inline-flex items-center gap-1.5 text-[12px] font-black uppercase tracking-wider text-blue-600">
                 <Barcode className="h-3.5 w-3.5 shrink-0" />
                 <span>Códigos internos e impresión</span>
               </span>
@@ -93,7 +98,7 @@ export default function CodigosEtiquetasModal({
                 <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 font-bold text-slate-700">
                   Sin código: {resumen.sinCodigo}
                 </span>
-                <span className="text-[11px] font-medium text-slate-400">
+                <span className="text-[12px] font-medium text-slate-400">
                   ({resumen.total} productos físicos activos)
                 </span>
               </div>
@@ -115,7 +120,7 @@ export default function CodigosEtiquetasModal({
               )}
               <button
                 type="button"
-                onClick={onClose}
+                data-cerrar-ventana
                 disabled={isGenerating}
                 aria-label="Cerrar modal"
                 className="rounded-full bg-slate-100 p-2 text-slate-500 hover:bg-slate-200 cursor-pointer"
@@ -186,7 +191,7 @@ export default function CodigosEtiquetasModal({
                         key={tab.id}
                         type="button"
                         onClick={() => handleFiltroCodigoChange(tab.id)}
-                        className={`rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
+                        className={`rounded-lg px-2.5 py-1 text-[12px] font-bold cursor-pointer ${
                           filtroCodigo === tab.id
                             ? "bg-blue-600 text-white shadow-2xs"
                             : "text-slate-600 hover:bg-white"
@@ -205,7 +210,7 @@ export default function CodigosEtiquetasModal({
                       type="button"
                       onClick={seleccionarVisibles}
                       disabled={productosVisibles.length === 0}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[12px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
                     >
                       <CheckSquare className="h-3.5 w-3.5 text-blue-600" />
                       <span>Seleccionar visibles</span>
@@ -214,7 +219,7 @@ export default function CodigosEtiquetasModal({
                       <button
                         type="button"
                         onClick={limpiarSeleccion}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[12px] font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
                       >
                         Limpiar ({seleccionIds.length})
                       </button>
@@ -226,7 +231,7 @@ export default function CodigosEtiquetasModal({
                       type="button"
                       onClick={handleGenerarSeleccion}
                       disabled={isGenerating}
-                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1 text-[11px] font-extrabold text-white hover:bg-emerald-600 disabled:opacity-60 cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1 text-[12px] font-extrabold text-white hover:bg-emerald-600 disabled:opacity-60 cursor-pointer"
                     >
                       <Sparkles className="h-3 w-3" />
                       <span>
@@ -277,7 +282,7 @@ export default function CodigosEtiquetasModal({
                                 <div className="font-bold text-slate-800 line-clamp-2 sm:truncate">
                                   {it.Nombre}
                                 </div>
-                                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px]">
                                   {codigo ? (
                                     <span className="font-mono font-bold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded-md">
                                       {codigo}
@@ -295,7 +300,7 @@ export default function CodigosEtiquetasModal({
                                   <span className="text-slate-400">Stock: {stockActual}</span>
                                 </div>
                                 {codigoInvalido && (
-                                  <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-rose-600">
+                                  <div className="mt-1 inline-flex items-center gap-1 text-[12px] font-bold text-rose-600">
                                     <AlertTriangle className="h-3 w-3 shrink-0" />
                                     <span>{validacion.mensaje}</span>
                                   </div>
@@ -305,7 +310,7 @@ export default function CodigosEtiquetasModal({
 
                             {codigo && (
                               <div className="flex items-center justify-end sm:justify-start gap-1.5 shrink-0 pl-6 sm:pl-0 w-full sm:w-auto">
-                                <label className="text-[11px] font-semibold text-slate-500">
+                                <label className="text-[12px] font-semibold text-slate-500">
                                   Cant.
                                 </label>
                                 <input
@@ -323,7 +328,7 @@ export default function CodigosEtiquetasModal({
                                     type="button"
                                     onClick={() => igualarCantidadAStock(it)}
                                     title={`Igualar cantidad al stock actual (${stockActual})`}
-                                    className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
+                                    className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[12px] font-bold text-slate-600 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
                                   >
                                     = Stock ({Math.min(100, stockActual)})
                                   </button>
@@ -394,7 +399,7 @@ export default function CodigosEtiquetasModal({
                     <span className="font-black uppercase tracking-wider text-slate-500">
                       Vista previa real
                     </span>
-                    <span className="text-[11px] font-semibold text-slate-400">Módulo 0.25 mm</span>
+                    <span className="text-[12px] font-semibold text-slate-400">Módulo 0.25 mm</span>
                   </div>
 
                   {itemPreview ? (
@@ -428,13 +433,13 @@ export default function CodigosEtiquetasModal({
                   </div>
 
                   {excedeMaximoImpresion && (
-                    <div className="text-[11px] font-bold text-rose-600">
+                    <div className="text-[12px] font-bold text-rose-600">
                       El máximo por impresión es de {MAX_ETIQUETAS_IMPRESION} etiquetas.
                     </div>
                   )}
 
                   {haySeleccionBloqueada && (
-                    <div className="text-[11px] font-bold text-rose-600">
+                    <div className="text-[12px] font-bold text-rose-600">
                       Hay productos seleccionados cuyo código no se puede imprimir en este formato.
                     </div>
                   )}
@@ -447,7 +452,7 @@ export default function CodigosEtiquetasModal({
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-4 sm:px-6 py-3.5 bg-white">
             <button
               type="button"
-              onClick={onClose}
+              data-cerrar-ventana
               disabled={isGenerating}
               className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200 cursor-pointer"
             >
@@ -466,7 +471,7 @@ export default function CodigosEtiquetasModal({
             </button>
           </div>
         </div>
-      </div>
+      </Ventana>
 
       {/* Portal exclusivo para window.print() */}
       <PortalImpresionEtiquetas trabajo={trabajoImpresion} />

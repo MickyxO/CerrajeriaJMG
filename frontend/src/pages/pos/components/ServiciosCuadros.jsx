@@ -22,7 +22,7 @@ export default function ServiciosCuadros({ handleAddQuickService, articulosEnMac
               <strong className="text-sm font-extrabold text-purple-950">
                 + Servicio General (Al vuelo)
               </strong>
-              <span className="rounded-md bg-purple-200/80 px-2 py-0.5 text-[10px] font-black text-purple-900">
+              <span className="rounded-md bg-purple-200/80 px-2 py-0.5 text-[11px] font-black text-purple-900">
                 Personalizado
               </span>
             </div>
@@ -52,7 +52,7 @@ export default function ServiciosCuadros({ handleAddQuickService, articulosEnMac
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Servicios del Catálogo ({serviciosRegistrados.length})
               </span>
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[12px] text-slate-400">
                 Toca cualquier servicio para añadirlo al ticket
               </span>
             </div>

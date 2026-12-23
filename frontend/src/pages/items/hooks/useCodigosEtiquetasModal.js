@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { itemsService } from "../../../services/items.service";
 import {
   FORMATOS_ETIQUETA,
@@ -34,7 +34,6 @@ export function useCodigosEtiquetasModal({
   setItems,
   confirm,
   preselectedItemId = null,
-  onClose,
 }) {
   const [busqueda, setBusqueda] = useState("");
   const [filtroCodigo, setFiltroCodigo] = useState("TODOS"); // TODOS | CON_CODIGO | SIN_CODIGO
@@ -61,20 +60,6 @@ export function useCodigosEtiquetasModal({
     setFormatoState(valido);
     guardarFormato(valido);
   }, []);
-
-  // Cerrar con Escape solo este modal (sin cerrar modales detrás, y respetando ConfirmModal encima)
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key !== "Escape" || isGenerating) return;
-      if (document.querySelector(".confirmModal")) return;
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation?.();
-      onClose?.();
-    };
-    window.addEventListener("keydown", handleKeyDown, { capture: true });
-    return () => window.removeEventListener("keydown", handleKeyDown, { capture: true });
-  }, [isGenerating, onClose]);
 
   // Productos físicos activos (el preseleccionado siempre aparece primero en la lista)
   const productosFisicosActivos = useMemo(() => {

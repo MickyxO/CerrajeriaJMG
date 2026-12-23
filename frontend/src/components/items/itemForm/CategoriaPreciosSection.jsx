@@ -1,3 +1,4 @@
+import BotonCamara from "../../camara/BotonCamara";
 import { MapPin, Barcode, Printer, Sparkles } from "lucide-react";
 import Select from "../../common/Select";
 
@@ -50,7 +51,7 @@ export default function CategoriaPreciosSection({ form }) {
             <label className="inline-flex items-center gap-1 font-bold text-slate-700">
               <MapPin className="h-3.5 w-3.5 text-amber-600 shrink-0" />
               <span>Coordenada (Rack / Gaveta)</span>
-              <span className="text-[10px] text-slate-400 font-normal">(Opcional)</span>
+              <span className="text-[11px] text-slate-400 font-normal">(Opcional)</span>
             </label>
             <input
               type="text"
@@ -91,7 +92,7 @@ export default function CategoriaPreciosSection({ form }) {
           <label className="inline-flex items-center gap-1.5 font-bold text-slate-700">
             <Barcode className="h-3.5 w-3.5 text-slate-600 shrink-0" />
             <span>Código de barras</span>
-            <span className="text-[10px] text-slate-400 font-normal">(Opcional · compatible con lector USB)</span>
+            <span className="text-[11px] text-slate-400 font-normal">(Opcional · compatible con lector USB)</span>
           </label>
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
             <input
@@ -108,6 +109,14 @@ export default function CategoriaPreciosSection({ form }) {
                 }
               }}
               className="flex-1 min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+            />
+
+            <BotonCamara
+              titulo="Leer código con la cámara"
+              onCodigo={(codigo) => {
+                setCodigoBarras(codigo);
+                if (barcodeError) setBarcodeError?.(null);
+              }}
             />
 
             {editItemId && !codigoGuardado && !String(codigoBarras || "").trim() && (
@@ -135,13 +144,13 @@ export default function CategoriaPreciosSection({ form }) {
           </div>
 
           {!editItemId && (
-            <p className="text-[11px] font-medium text-slate-500">
+            <p className="text-[12px] font-medium text-slate-500">
               Si lo dejas vacío, se asigna uno interno al guardar
             </p>
           )}
 
           {barcodeError && (
-            <p className="text-[11px] font-bold text-rose-600">{barcodeError}</p>
+            <p className="text-[12px] font-bold text-rose-600">{barcodeError}</p>
           )}
         </div>
       )}
@@ -177,7 +186,7 @@ export default function CategoriaPreciosSection({ form }) {
               value={costoReferencia}
               onChange={(e) => setCostoReferencia(e.target.value)}
             />
-            <p className="text-[11px] font-medium text-slate-500">
+            <p className="text-[12px] font-medium text-slate-500">
               Déjalo vacío si no lo sabes.
             </p>
           </div>

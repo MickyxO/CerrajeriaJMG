@@ -52,7 +52,7 @@ export default function TicketTotales({
               + IVA (Factura 16%)
             </span>
             {requiereFactura && (
-              <span className="rounded-md bg-blue-600 px-1.5 py-0.5 text-[11px] font-black tabular-nums text-white">
+              <span className="rounded-md bg-blue-600 px-1.5 py-0.5 text-[12px] font-black tabular-nums text-white">
                 +{formatMoney(montoIva)}
               </span>
             )}

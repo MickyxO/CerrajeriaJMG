@@ -242,6 +242,8 @@ export default function Select({
         handleSelectOption(filteredOptions[highlightedIndex]);
       }
     } else if (e.key === "Escape") {
+      // Cerrada, la tecla sigue su camino (p. ej. cierra la ventana que la contiene)
+      if (!isOpen) return;
       e.preventDefault();
       setIsOpen(false);
       triggerRef.current?.focus();
@@ -398,7 +400,7 @@ export default function Select({
                       <div className="min-w-0">
                         <span className="truncate block leading-tight">{opt.label}</span>
                         {opt.description && (
-                          <span className="text-[10px] text-slate-400 block truncate mt-0.5">
+                          <span className="text-[11px] text-slate-400 block truncate mt-0.5">
                             {opt.description}
                           </span>
                         )}

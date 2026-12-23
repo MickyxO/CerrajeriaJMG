@@ -3,6 +3,10 @@ export default {
   content: ["./index.html", "./src/**/*.{js,jsx,ts,tsx}"],
   theme: {
     extend: {
+      // Letra pequeña un poco mayor que la de Tailwind (12px) para leerse a distancia de mostrador
+      fontSize: {
+        xs: ["0.8125rem", { lineHeight: "1.125rem" }],
+      },
       fontFamily: {
         sans: ["Plus Jakarta Sans", "Segoe UI", "Tahoma", "sans-serif"],
         display: ["Sora", "Plus Jakarta Sans", "Segoe UI", "sans-serif"],

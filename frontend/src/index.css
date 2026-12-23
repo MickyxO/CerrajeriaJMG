@@ -56,6 +56,13 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* En celular y tableta todos los botones tienen altura suficiente para el dedo */
+  @media (pointer: coarse) {
+    button {
+      min-height: 40px;
+    }
+  }
+
   ::selection {
     background: rgba(62, 100, 116, 0.25);
     color: #13242d;
@@ -214,6 +221,69 @@
 
   .row:hover {
     transform: translateY(-1px);
+  }
+}
+
+/* Con una ventana abierta no se desplaza la página de atrás (ver components/common/Ventana.jsx) */
+html.ventana-abierta {
+  overflow: hidden;
+}
+
+#printable-reporte {
+  display: none;
+}
+
+/* Reporte en hoja carta (#printable-reporte) */
+@page reporte {
+  size: letter portrait;
+  margin: 14mm 12mm;
+}
+
+@media print {
+  body.printing-reporte {
+    background: #ffffff !important;
+  }
+  body.printing-reporte #root {
+    display: none !important;
+  }
+  body.printing-reporte #printable-reporte {
+    display: block !important;
+    page: reporte;
+    color: #000000;
+    font-size: 10.5pt;
+    line-height: 1.35;
+  }
+  #printable-reporte h1 {
+    font-size: 17pt;
+    font-weight: 800;
+  }
+  #printable-reporte h2 {
+    margin: 6mm 0 1.5mm;
+    font-size: 12pt;
+    font-weight: 800;
+    break-after: avoid;
+  }
+  #printable-reporte table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  #printable-reporte tr {
+    break-inside: avoid;
+  }
+  #printable-reporte th,
+  #printable-reporte td {
+    border-bottom: 0.25mm solid #999999;
+    padding: 1mm 1.5mm;
+    text-align: left;
+    vertical-align: top;
+  }
+  #printable-reporte th {
+    border-bottom: 0.4mm solid #000000;
+    font-weight: 800;
+  }
+  #printable-reporte .num {
+    text-align: right;
+    white-space: nowrap;
   }
 }
 

@@ -1,3 +1,4 @@
+import Ventana from "../../../components/common/Ventana";
 import Select from "../../../components/common/Select";
 
 export default function EditarGastoModal({
@@ -8,7 +9,13 @@ export default function EditarGastoModal({
   doGuardarGasto,
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+    <Ventana
+      etiqueta={`Editar gasto ${editGasto.id}`}
+      onCerrar={() => setEditGasto(null)}
+      ocupado={isAccionando}
+      avisarCambios
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
+    >
       <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
         <h3 className="text-base font-black text-slate-800">
           Editar Gasto #{editGasto.id}
@@ -58,7 +65,7 @@ export default function EditarGastoModal({
         <div className="flex items-center justify-end gap-2">
           <button
             type="button"
-            onClick={() => setEditGasto(null)}
+            data-cerrar-ventana
             disabled={isAccionando}
             className="rounded-xl px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
           >
@@ -74,6 +81,6 @@ export default function EditarGastoModal({
           </button>
         </div>
       </div>
-    </div>
+    </Ventana>
   );
 }

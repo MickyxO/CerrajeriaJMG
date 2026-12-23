@@ -38,7 +38,7 @@ export default function SeccionAutomotriz({ form }) {
     <div className="rounded-2xl border border-blue-100 bg-blue-50/40 p-3.5 flex flex-col gap-3 shrink-0">
       <span className="font-extrabold text-blue-900 flex items-center gap-1.5">
         <span>Atributos Automotrices:</span>
-        <span className="text-[10px] text-blue-600 font-semibold">(Generación canónica sin errores ortográficos)</span>
+        <span className="text-[11px] text-blue-600 font-semibold">(Generación canónica sin errores ortográficos)</span>
       </span>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -64,7 +64,7 @@ export default function SeccionAutomotriz({ form }) {
             disabled={marcaBloqueadaPorCompatibilidad}
           />
           {marcaBloqueadaPorCompatibilidad && (
-            <p className="text-[11px] font-medium text-slate-500">
+            <p className="text-[12px] font-medium text-slate-500">
               La marca se cambia en Más detalles › Compatibilidad
             </p>
           )}

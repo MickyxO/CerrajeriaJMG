@@ -1,3 +1,4 @@
+import Ventana from "../../../components/common/Ventana";
 import { formatMoney } from "../../../utils/formato";
 import { fmtDate, fmtHorarioTurno } from "../utils/formatos";
 
@@ -28,7 +29,11 @@ export default function CorteFichaModal({
   const tieneAjuste = Math.abs(ajusteRegistros) > 0.01;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs animate-in fade-in duration-150">
+    <Ventana
+      etiqueta="Detalle del corte de caja"
+      onCerrar={() => setCorteModal(null)}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs animate-in fade-in duration-150"
+    >
       <div className="flex w-full max-w-2xl flex-col rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
         {/* Header del Modal */}
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
@@ -63,7 +68,7 @@ export default function CorteFichaModal({
 
           <button
             type="button"
-            onClick={() => setCorteModal(null)}
+            data-cerrar-ventana
             className="rounded-full bg-slate-100 p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-200 cursor-pointer"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -78,7 +83,7 @@ export default function CorteFichaModal({
           {/* Turno y Horarios */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl bg-slate-50 p-4 border border-slate-100">
             <div className="flex flex-col gap-1">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Apertura</span>
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Apertura</span>
               <strong className="text-sm font-black text-slate-800">
                 {horarioModal.openStr}
               </strong>
@@ -88,7 +93,7 @@ export default function CorteFichaModal({
             </div>
 
             <div className="flex flex-col gap-1 border-t sm:border-t-0 sm:border-l border-slate-200 pt-2 sm:pt-0 sm:pl-4">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Cierre</span>
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Cierre</span>
               <strong className="text-sm font-black text-slate-800">
                 {horarioModal.closeStr}
               </strong>
@@ -154,25 +159,25 @@ export default function CorteFichaModal({
             isAutoClose ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="rounded-2xl bg-slate-50 p-4 border border-slate-200">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 block">
                     Arqueo físico
                   </span>
                   <strong className="text-2xl font-black text-slate-500 mt-1 block">
                     Sin contar
                   </strong>
-                  <span className="text-[11px] text-slate-500 font-medium">
+                  <span className="text-[12px] text-slate-500 font-medium">
                     No se realizó conteo al finalizar el turno.
                   </span>
                 </div>
 
                 <div className="rounded-2xl bg-slate-100 p-4 border border-slate-200 text-slate-700">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider block text-slate-500">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider block text-slate-500">
                     Diferencia de Caja
                   </span>
                   <strong className="text-base font-black mt-1 block text-slate-700">
                     Sin contar (cierre automático)
                   </strong>
-                  <span className="text-[11px] font-medium text-slate-600 block mt-0.5">
+                  <span className="text-[12px] font-medium text-slate-600 block mt-0.5">
                     La caja se cerró sola al terminar el día. No se sabe si el efectivo coincidió.
                   </span>
                 </div>
@@ -180,13 +185,13 @@ export default function CorteFichaModal({
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="rounded-2xl bg-emerald-50 p-4 border border-emerald-200">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 block">
                     Efectivo Físico Contado
                   </span>
                   <strong className="text-2xl font-black text-emerald-900 mt-1 block">
                     {formatMoney(corteModal.monto_final)}
                   </strong>
-                  <span className="text-[11px] text-emerald-600 font-medium">
+                  <span className="text-[12px] text-emerald-600 font-medium">
                     Monto ingresado por el cajero al cerrar
                   </span>
                 </div>
@@ -198,7 +203,7 @@ export default function CorteFichaModal({
                     ? "bg-blue-50 border-blue-200 text-blue-900"
                     : "bg-rose-50 border-rose-200 text-rose-900"
                 }`}>
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider block">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider block">
                     Diferencia de Caja
                   </span>
                   <strong className="text-2xl font-black mt-1 block">
@@ -206,7 +211,7 @@ export default function CorteFichaModal({
                       ? "Cuadrada ($0.00)"
                       : `${(corteModal.diferencia ?? 0) > 0 ? "+" : ""}${formatMoney(corteModal.diferencia)}`}
                   </strong>
-                  <span className="text-[11px] font-medium opacity-80">
+                  <span className="text-[12px] font-medium opacity-80">
                     {Math.abs(corteModal.diferencia ?? 0) < 0.01
                       ? "El dinero físico coincidió exactamente con el sistema."
                       : (corteModal.diferencia ?? 0) > 0
@@ -256,13 +261,13 @@ export default function CorteFichaModal({
 
           <button
             type="button"
-            onClick={() => setCorteModal(null)}
+            data-cerrar-ventana
             className="rounded-2xl border border-slate-200 px-5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100 transition-all cursor-pointer"
           >
             Cerrar
           </button>
         </div>
       </div>
-    </div>
+    </Ventana>
   );
 }

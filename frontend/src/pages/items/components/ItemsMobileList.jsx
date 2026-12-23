@@ -83,12 +83,12 @@ export default function ItemsMobileList({
                         {item.Nombre}
                       </strong>
                       {esServicio && (
-                        <span className="shrink-0 rounded-md bg-purple-100 px-1.5 py-0.5 text-[11px] font-black text-purple-800">
+                        <span className="shrink-0 rounded-md bg-purple-100 px-1.5 py-0.5 text-[12px] font-black text-purple-800">
                           Servicio
                         </span>
                       )}
                       {!item.Activo && (
-                        <span className="shrink-0 rounded-md border border-rose-200 bg-rose-100 px-1.5 py-0.5 text-[11px] font-black text-rose-700">
+                        <span className="shrink-0 rounded-md border border-rose-200 bg-rose-100 px-1.5 py-0.5 text-[12px] font-black text-rose-700">
                           Inactivo
                         </span>
                       )}
@@ -97,7 +97,7 @@ export default function ItemsMobileList({
                     {esServicio && item.IdItemRefaccion && (
                       <div className="mt-1">
                         <span
-                          className="inline-flex max-w-full items-start gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[11px] font-bold leading-snug text-indigo-700 [overflow-wrap:anywhere]"
+                          className="inline-flex max-w-full items-start gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[12px] font-bold leading-snug text-indigo-700 [overflow-wrap:anywhere]"
                           title={`Refacción para POS (x${item.CantidadRefaccion || 1})`}
                         >
                           <Wrench className="mt-0.5 h-3 w-3 shrink-0" />
@@ -112,12 +112,12 @@ export default function ItemsMobileList({
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
                       <span
                         title={catName}
-                        className="inline-block max-w-full rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 [overflow-wrap:anywhere]"
+                        className="inline-block max-w-full rounded-full bg-slate-100 px-2 py-0.5 text-[12px] font-bold text-slate-600 [overflow-wrap:anywhere]"
                       >
                         {catName}
                       </span>
                       {item.CodigoUbicacion && (
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] font-black text-amber-800">
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[12px] font-black text-amber-800">
                           <svg className="h-3 w-3 shrink-0 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                             <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" />
                           </svg>
@@ -128,7 +128,7 @@ export default function ItemsMobileList({
 
                     {/* Meta automotriz */}
                     {(item.CompatibilidadMarca || item.TipoChip || item.Frecuencia) && (
-                      <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] font-medium text-slate-500">
+                      <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[12px] font-medium text-slate-500">
                         {item.CompatibilidadMarca && (
                           <span className="[overflow-wrap:anywhere]">Marca: {item.CompatibilidadMarca}</span>
                         )}
@@ -144,7 +144,7 @@ export default function ItemsMobileList({
                       {formatMoney(item.PrecioVenta)}
                     </div>
                     {Number(item.CostoReferencia) > 0 && (
-                      <div className="text-[11px] font-semibold text-slate-400 whitespace-nowrap">
+                      <div className="text-[12px] font-semibold text-slate-400 whitespace-nowrap">
                         Costo: {formatMoney(item.CostoReferencia)}
                       </div>
                     )}

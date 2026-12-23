@@ -1,3 +1,4 @@
+import Ventana from "../../../components/common/Ventana";
 import { Wrench, Search, MapPin, Check, X, Star, Loader2, WifiOff, SearchX } from "lucide-react";
 import { resumirCompatibilidades } from "../../../utils/compatibilidad";
 
@@ -40,7 +41,12 @@ export default function VincularRefaccionModal({
   const mostrandoFrecuentes = !hayTexto && frecuentes.length > 0;
   const mostrandoCarga = hayTexto ? cargando && resultados.length === 0 : cargandoFrecuentes && frecuentes.length === 0;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-4 backdrop-blur-xs">
+    <Ventana
+      etiqueta="Vincular refacción"
+      onCerrar={() => setVincularServicio(null)}
+      ocupado={isSavingRefaccion}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-4 backdrop-blur-xs"
+    >
       <div className="flex flex-col w-full max-w-lg max-h-[90vh] rounded-3xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header Pinned */}
         <div className="flex items-center justify-between border-b border-slate-100 bg-white px-5 sm:px-6 py-3.5 shrink-0">
@@ -52,15 +58,15 @@ export default function VincularRefaccionModal({
               <h3 className="text-sm font-black text-slate-900 leading-tight truncate">
                 Vincular Refacción a Servicio
               </h3>
-              <p className="text-[11px] font-bold text-purple-700 truncate">
+              <p className="text-[12px] font-bold text-purple-700 truncate">
                 Servicio: {vincularServicio.Nombre}
               </p>
             </div>
           </div>
           <button
             type="button"
-            onClick={() => setVincularServicio(null)}
-            className="rounded-full bg-slate-100 p-1.5 text-slate-500 hover:bg-slate-200 cursor-pointer shrink-0 ml-2"
+            data-cerrar-ventana
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 cursor-pointer shrink-0 ml-2" aria-label="Cerrar"
             title="Cerrar"
           >
             <X className="h-4 w-4" />
@@ -75,7 +81,7 @@ export default function VincularRefaccionModal({
                 <Wrench className="h-4 w-4 text-purple-700 shrink-0" />
                 <span>Salida Automática de Refacción en el POS</span>
               </div>
-              <p className="text-[11px] font-medium text-purple-800">
+              <p className="text-[12px] font-medium text-purple-800">
                 Al vincular una pieza física a este servicio, <strong>cada vez que lo agregues al ticket en mostrador (POS), la refacción se incluirá automáticamente con precio $0</strong> para descontar su existencia del almacén.
               </p>
             </div>
@@ -84,16 +90,16 @@ export default function VincularRefaccionModal({
             {refaccionSeleccionada ? (
               <div className="flex items-center justify-between p-3.5 rounded-2xl border border-purple-300 bg-purple-50/70 shadow-2xs">
                 <div className="min-w-0 flex-1">
-                  <span className="text-[10px] font-black uppercase text-purple-700 tracking-wider block">
+                  <span className="text-[11px] font-black uppercase text-purple-700 tracking-wider block">
                     Pieza / Refacción Vinculada:
                   </span>
                   <strong className="text-xs font-black text-slate-900 block truncate mt-0.5">
                     {refaccionSeleccionada.Nombre}
                   </strong>
-                  <div className="flex items-center gap-2 mt-1 text-[11px] text-slate-600 font-semibold">
+                  <div className="flex items-center gap-2 mt-1 text-[12px] text-slate-600 font-semibold">
                     <span>Stock disponible: <strong className="text-slate-900">{refaccionSeleccionada.StockActual ?? 0} pzs</strong></span>
                     {refaccionSeleccionada.CodigoUbicacion && (
-                      <span className="inline-flex items-center gap-0.5 bg-amber-100/90 text-amber-900 px-1.5 py-0.2 rounded-md border border-amber-200 text-[10px] font-black">
+                      <span className="inline-flex items-center gap-0.5 bg-amber-100/90 text-amber-900 px-1.5 py-0.2 rounded-md border border-amber-200 text-[11px] font-black">
                         <MapPin className="h-2.5 w-2.5 text-amber-700" />
                         {refaccionSeleccionada.CodigoUbicacion}
                       </span>
@@ -113,7 +119,7 @@ export default function VincularRefaccionModal({
                 <label className="font-bold text-slate-700">Buscar y Seleccionar Refacción Física:</label>
 
                 {(marcaSugerida || componenteSugerido) && (
-                  <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-purple-900">
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50/70 px-2.5 py-1.5 text-[12px] font-semibold text-purple-900">
                     <span>Sugerencias:</span>
                     {marcaSugerida && (
                       <button
@@ -172,14 +178,14 @@ export default function VincularRefaccionModal({
                 </div>
 
                 {sinConexion && hayTexto && (
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-700">
+                  <div className="flex items-center gap-1.5 text-[12px] font-semibold text-amber-700">
                     <WifiOff className="h-3.5 w-3.5 shrink-0" />
                     <span>Sin respuesta del servidor: mostrando búsqueda local.</span>
                   </div>
                 )}
 
                 {mostrandoFrecuentes && (
-                  <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-slate-700 pt-0.5">
+                  <div className="flex items-center gap-1.5 text-[12px] font-extrabold text-slate-700 pt-0.5">
                     <Star className="h-3.5 w-3.5 text-amber-500" />
                     <span>Frecuentes para este servicio</span>
                   </div>
@@ -202,7 +208,7 @@ export default function VincularRefaccionModal({
                           ? `No se encontraron refacciones con "${refaccionBusqueda}".`
                           : "Escribe para buscar una refacción física."}
                       </p>
-                      <p className="text-[10px] text-slate-400">
+                      <p className="text-[11px] text-slate-400">
                         {hayTexto
                           ? "Prueba con menos palabras o solo la marca o la pieza."
                           : "Se ignoran acentos y mayúsculas, y basta con que coincida una palabra."}
@@ -223,7 +229,7 @@ export default function VincularRefaccionModal({
                             <strong className="text-xs font-bold text-slate-800 block truncate group-hover:text-purple-700">
                               {part.Nombre}
                             </strong>
-                            <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400 mt-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400 mt-0.5">
                               {compatResumen && <span>{compatResumen}</span>}
                               {compatResumen && part.NombreCategoria && <span>·</span>}
                               {part.NombreCategoria && <span>{part.NombreCategoria}</span>}
@@ -246,13 +252,13 @@ export default function VincularRefaccionModal({
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
                             {part.CodigoUbicacion && (
-                              <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-50 px-1.5 py-0.5 text-[9px] font-black text-amber-800 border border-amber-200">
+                              <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-black text-amber-800 border border-amber-200">
                                 <MapPin className="h-2 w-2 text-amber-600" />
                                 {part.CodigoUbicacion}
                               </span>
                             )}
                             <span
-                              className={`text-[11px] font-black ${
+                              className={`text-[12px] font-black ${
                                 Number(part.StockActual) <= 0 ? "text-rose-600" : "text-slate-700"
                               }`}
                             >
@@ -297,7 +303,7 @@ export default function VincularRefaccionModal({
 
             {/* Acción secundaria opcional: Salida puntual inmediata */}
             {refaccionSeleccionada && (
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[12px]">
                 <span className="text-slate-500">¿Deseas descontar stock inmediatamente ahora mismo?</span>
                 <button
                   type="button"
@@ -328,7 +334,7 @@ export default function VincularRefaccionModal({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setVincularServicio(null)}
+                data-cerrar-ventana
                 className="rounded-xl bg-slate-200/80 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200 cursor-pointer"
               >
                 Cancelar
@@ -351,6 +357,6 @@ export default function VincularRefaccionModal({
           </div>
         </form>
       </div>
-    </div>
+    </Ventana>
   );
 }

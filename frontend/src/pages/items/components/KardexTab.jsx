@@ -204,18 +204,18 @@ export default function KardexTab({
                             <div className="flex items-center gap-1.5">
                               <span className="truncate font-bold">{it.Nombre}</span>
                               {it.Activo === false && (
-                                <span className="shrink-0 rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-black text-rose-700">
+                                <span className="shrink-0 rounded bg-rose-100 px-1.5 py-0.5 text-[11px] font-black text-rose-700">
                                   Inactivo
                                 </span>
                               )}
                             </div>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-400 font-medium">
+                            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12px] text-slate-400 font-medium">
                               <span>#{id}</span>
                               {codigo && <span className="font-mono">{codigo}</span>}
                               {it.CodigoUbicacion && <span>Ubic: {it.CodigoUbicacion}</span>}
                             </div>
                           </div>
-                          <span className="shrink-0 rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                          <span className="shrink-0 rounded-lg bg-slate-100 px-2 py-0.5 text-[12px] font-bold text-slate-700">
                             {Number(it.StockActual ?? 0)} pzs
                           </span>
                         </button>
@@ -239,16 +239,16 @@ export default function KardexTab({
                   <span className="text-xs font-black text-slate-900 break-words">
                     {selectedItem.Nombre}
                   </span>
-                  <span className="text-[11px] font-semibold text-slate-500">
+                  <span className="text-[12px] font-semibold text-slate-500">
                     #{selectedItem.IdItem ?? selectedItem.id_item}
                   </span>
                   {selectedItem.Activo === false && (
-                    <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-black text-rose-700">
+                    <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[11px] font-black text-rose-700">
                       Inactivo
                     </span>
                   )}
                 </div>
-                <div className="mt-0.5 text-[11px] font-bold text-blue-800">
+                <div className="mt-0.5 text-[12px] font-bold text-blue-800">
                   Existencias actuales: {stockSeleccionado} {stockSeleccionado === 1 ? "pieza" : "piezas"}
                   {selectedItem.CodigoUbicacion ? ` · Ubicación: ${selectedItem.CodigoUbicacion}` : ""}
                 </div>
@@ -272,7 +272,7 @@ export default function KardexTab({
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-100 bg-slate-50 text-[11px] font-black uppercase tracking-wider text-slate-400">
+              <tr className="border-b border-slate-100 bg-slate-50 text-[12px] font-black uppercase tracking-wider text-slate-400">
                 <th className="py-3 pl-3 pr-2 xl:pl-5 xl:pr-3 whitespace-nowrap">Fecha</th>
                 <th className="px-2 py-3 xl:px-3">Producto</th>
                 <th className="px-2 py-3 xl:px-3 whitespace-nowrap">Tipo</th>
@@ -340,7 +340,7 @@ export default function KardexTab({
                       </td>
                       <td className="w-[1%] px-2 py-3 xl:px-3 align-top whitespace-nowrap">
                         <span
-                          className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-black whitespace-nowrap ${info.claseEtiqueta}`}
+                          className={`inline-block rounded-md px-2 py-0.5 text-[12px] font-black whitespace-nowrap ${info.claseEtiqueta}`}
                         >
                           {info.etiqueta}
                         </span>

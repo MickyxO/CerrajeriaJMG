@@ -57,7 +57,7 @@ export default function MetodoPagoSelector({ setMetodoPago, metodoPago }) {
           type="button"
           aria-pressed={metodoPago === m.id}
           onClick={() => setMetodoPago(m.id)}
-          className={`flex min-h-[44px] lg:min-h-0 lg:h-10 min-w-0 items-center justify-center gap-1 xl:gap-1.5 rounded-xl border px-1 xl:px-2 text-[11px] xl:text-xs font-bold transition-all active:scale-95 cursor-pointer ${
+          className={`flex min-h-[44px] lg:min-h-0 lg:h-10 min-w-0 items-center justify-center gap-1 xl:gap-1.5 rounded-xl border px-1 xl:px-2 text-[12px] xl:text-xs font-bold transition-all active:scale-95 cursor-pointer ${
             metodoPago === m.id
               ? "border-blue-600 bg-blue-600 text-white shadow-xs"
               : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"

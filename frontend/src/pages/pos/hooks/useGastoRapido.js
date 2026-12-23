@@ -3,7 +3,7 @@ import { cajaService } from "../../../services/caja.service";
 import { round2 } from "../../../utils/formato";
 import { formatMoney } from "../../../utils/formato";
 
-export function useGastoRapido({ user, mostrarAviso }) {
+export function useGastoRapido({ user, mostrarAviso, conCajaAbierta }) {
   // Modal de Gasto Rápido
   const [showGastoModal, setShowGastoModal] = useState(false);
   const [gastoMonto, setGastoMonto] = useState("");
@@ -31,12 +31,14 @@ export function useGastoRapido({ user, mostrarAviso }) {
     try {
       const montoFinal = round2(monto);
       const conceptoFinal = gastoConcepto.trim();
-      await cajaService.registrarGasto({
-        Monto: montoFinal,
-        Concepto: conceptoFinal,
-        IdUsuario: user.IdUsuario,
-        MetodoPago: gastoMetodo,
-      });
+      await conCajaAbierta(() =>
+        cajaService.registrarGasto({
+          Monto: montoFinal,
+          Concepto: conceptoFinal,
+          IdUsuario: user.IdUsuario,
+          MetodoPago: gastoMetodo,
+        })
+      );
 
       setShowGastoModal(false);
       setGastoMonto("");

@@ -16,7 +16,7 @@ export function InsigniaExistencias({ item, className = "" }) {
   if (!item?.AlertaStock) {
     return (
       <span
-        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-500 ${className}`}
+        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-100 px-2.5 py-1 text-[12px] font-bold text-slate-500 ${className}`}
       >
         <span className="h-1.5 w-1.5 rounded-full bg-slate-400" aria-hidden="true" />
         Sin control stock
@@ -62,7 +62,7 @@ export default function ItemsTable({
     <div className="hidden xl:block overflow-x-auto">
       <table className="w-full text-left text-xs">
         <thead>
-          <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-black uppercase tracking-wider text-slate-400">
+          <tr className="border-b border-slate-100 bg-slate-50/70 text-[12px] font-black uppercase tracking-wider text-slate-400">
             <th className="px-3 py-3.5">Producto / Servicio</th>
             <th className="px-3 py-3.5 whitespace-nowrap">Ubicación</th>
             <th className="px-3 py-3.5 whitespace-nowrap">Precio</th>
@@ -146,12 +146,12 @@ export default function ItemsTable({
                           {item.Nombre}
                         </strong>
                         {esServicio && (
-                          <span className="shrink-0 rounded-md bg-purple-100 px-1.5 py-0.5 text-[11px] font-black text-purple-800">
+                          <span className="shrink-0 rounded-md bg-purple-100 px-1.5 py-0.5 text-[12px] font-black text-purple-800">
                             Servicio
                           </span>
                         )}
                         {!item.Activo && (
-                          <span className="shrink-0 rounded-md border border-rose-200 bg-rose-100 px-1.5 py-0.5 text-[11px] font-black text-rose-700">
+                          <span className="shrink-0 rounded-md border border-rose-200 bg-rose-100 px-1.5 py-0.5 text-[12px] font-black text-rose-700">
                             Inactivo
                           </span>
                         )}
@@ -160,7 +160,7 @@ export default function ItemsTable({
                       {esServicio && item.IdItemRefaccion && (
                         <div className="mt-1">
                           <span
-                            className="inline-flex max-w-full items-start gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-bold leading-snug text-indigo-700 [overflow-wrap:anywhere]"
+                            className="inline-flex max-w-full items-start gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[12px] font-bold leading-snug text-indigo-700 [overflow-wrap:anywhere]"
                             title={`Refacción que saldrá automáticamente al vender en POS (x${item.CantidadRefaccion || 1})`}
                           >
                             <Wrench className="mt-0.5 h-3 w-3 shrink-0" />
@@ -171,10 +171,10 @@ export default function ItemsTable({
                         </div>
                       )}
 
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-slate-500">
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] font-medium text-slate-500">
                         <span
                           title={catName}
-                          className="inline-block max-w-full rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700 [overflow-wrap:anywhere]"
+                          className="inline-block max-w-full rounded-full bg-slate-100 px-2 py-0.5 text-[12px] font-bold text-slate-700 [overflow-wrap:anywhere]"
                         >
                           {catName}
                         </span>
@@ -220,7 +220,7 @@ export default function ItemsTable({
                 <td className="w-[1%] px-3 py-3.5 align-top">
                   {esServicio ? (
                     item.IdItemRefaccion ? (
-                      <div className="flex max-w-[145px] min-w-0 flex-col text-[11px]">
+                      <div className="flex max-w-[145px] min-w-0 flex-col text-[12px]">
                         <span className="font-bold text-indigo-700 whitespace-nowrap">Refacción vinculada:</span>
                         <span
                           title={item.NombreRefaccionVinculada || `ID #${item.IdItemRefaccion}`}
@@ -228,7 +228,7 @@ export default function ItemsTable({
                         >
                           {item.NombreRefaccionVinculada || `ID #${item.IdItemRefaccion}`}
                         </span>
-                        <span className="text-[11px] text-slate-500 whitespace-nowrap">
+                        <span className="text-[12px] text-slate-500 whitespace-nowrap">
                           Stock disp: <b className="text-slate-800">{item.StockRefaccionVinculada ?? "-"}</b>
                           {item.UbicacionRefaccionVinculada ? ` [${item.UbicacionRefaccionVinculada}]` : ""}
                         </span>
@@ -242,7 +242,7 @@ export default function ItemsTable({
                       <button
                         type="button"
                         onClick={() => handleToggleAlertaStock(item)}
-                        className="whitespace-nowrap text-[11px] font-bold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+                        className="whitespace-nowrap text-[12px] font-bold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
                       >
                         + Activar control
                       </button>
@@ -252,7 +252,7 @@ export default function ItemsTable({
                       <div className="flex items-center gap-2">
                         <InsigniaExistencias item={item} />
                       </div>
-                      <div className="mt-1 flex items-center gap-1.5 whitespace-nowrap text-[11px] font-medium text-slate-400">
+                      <div className="mt-1 flex items-center gap-1.5 whitespace-nowrap text-[12px] font-medium text-slate-400">
                         <span>Mín.: {min}</span>
                         <span aria-hidden="true">·</span>
                         <button

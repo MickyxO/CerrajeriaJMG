@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Barcode, CheckCircle2, AlertCircle } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { useCart } from "../../hooks/useCart";
+import { useCajaParaOperar } from "../../hooks/useCajaParaOperar";
 import { itemsService } from "../../services/items.service";
 import EncabezadoPos from "./components/EncabezadoPos";
 import TabsMovil from "./components/TabsMovil";
@@ -47,6 +48,7 @@ export default function PosPage() {
   // Vista mobile: 'catalogo' | 'ticket'  (en xl siempre se muestran ambas columnas)
   const [mobileView, setMobileView] = useState("catalogo");
 
+  const { conCajaAbierta, pidiendoCaja, abrirCajaModal } = useCajaParaOperar({ userId: user?.IdUsuario });
   const { catalogo, setCatalogo, isLoadingCatalog, catalogError, reloadCatalog } = usePosCatalogo();
   const vehiculoState = useVehiculoVenta();
 
@@ -158,13 +160,13 @@ export default function PosPage() {
     faltante,
     empezarVentaNueva,
     handleCobrar,
-  } = usePosCobro({ lines, setPrice, user, setCatalogo, reloadCatalog, clear: handleClearTicket });
+  } = usePosCobro({ lines, setPrice, user, setCatalogo, reloadCatalog, clear: handleClearTicket, conCajaAbierta });
   const { handleAddQuickService, handleAddItemWithLinkedPart } = useAgregarAlTicket({ catalogo, setChargeError, addItem, setEditingPriceKey, setEditingPriceVal, setAddedFeedback });
 
   const handleCodigoBarrasDetectado = useCallback(
     async (codigo) => {
       const limpio = String(codigo || "").trim();
-      if (!limpio) return;
+      if (!limpio) return null;
 
       // 1) Buscar primero en el catálogo cargado en memoria
       let articulo = (catalogo.articulos || []).find(
@@ -180,12 +182,12 @@ export default function PosPage() {
         }
       }
 
-      if (articulo) {
-        handleAddItemWithLinkedPart(articulo, 1);
-        mostrarAvisoEscaner("ok", `Agregado: ${articulo.Nombre}`);
-      } else {
-        mostrarAvisoEscaner("error", `Código no encontrado (${limpio})`);
-      }
+      if (articulo) handleAddItemWithLinkedPart(articulo, 1);
+      const aviso = articulo
+        ? { tipo: "ok", texto: `Agregado: ${articulo.Nombre}` }
+        : { tipo: "error", texto: `Código no encontrado (${limpio})` };
+      mostrarAvisoEscaner(aviso.tipo, aviso.texto);
+      return aviso;
     },
     [catalogo.articulos, handleAddItemWithLinkedPart, mostrarAvisoEscaner]
   );
@@ -229,7 +231,7 @@ export default function PosPage() {
     isSavingGasto,
     gastoError,
     handleSaveGasto,
-  } = useGastoRapido({ user, mostrarAviso });
+  } = useGastoRapido({ user, mostrarAviso, conCajaAbierta });
   const {
     showPrestamoModal,
     setShowPrestamoModal,
@@ -245,7 +247,7 @@ export default function PosPage() {
     prestamoError,
     setPrestamoError,
     handleGuardarPrestamo,
-  } = usePrestamoCambio({ user, mostrarAviso });
+  } = usePrestamoCambio({ user, mostrarAviso, conCajaAbierta });
   const { handlePrintTicket } = useImpresionTicket({ atajoP: Boolean(successModal) });
   const { previewImage, setPreviewImage } = useVistaPreviaImagen();
 
@@ -257,6 +259,7 @@ export default function PosPage() {
       showDesperdicioModal ||
       showRecibirModal ||
       vincularModal.isOpen ||
+      pidiendoCaja ||
       previewImage
   );
 
@@ -533,6 +536,7 @@ export default function PosPage() {
           articulosParaMostrar={articulosParaMostrar}
           coincidenciasFueraDeCategoria={coincidenciasFueraDeCategoria}
           onBuscarEnter={handleBuscarEnter}
+          onCodigoCamara={handleCodigoBarrasDetectado}
           autoBrandFilter={autoBrandFilter}
           setAutoBrandFilter={setAutoBrandFilter}
           articulosSubcategoriaAutomotriz={articulosSubcategoriaAutomotriz}
@@ -620,6 +624,9 @@ export default function PosPage() {
           isCharging={isCharging}
         />
       )}
+
+      {/* Caja cerrada: pide el fondo inicial y continúa con lo que se estaba haciendo */}
+      {abrirCajaModal}
 
       {/* ===================== 3. MODAL DE VENTA COMPLETADA ===================== */}
       {successModal && (

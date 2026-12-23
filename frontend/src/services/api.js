@@ -105,6 +105,23 @@ async function parseResponse(response) {
 
 export const STORAGE_TOKEN_KEY = "softsmith.token";
 export const AUTH_EXPIRED_EVENT = "auth:expired";
+// AvisoConexion lo escucha para comprobar de inmediato si hay servidor.
+export const CONEXION_EVENT = "api:sin-conexion";
+const MENSAJE_SIN_CONEXION =
+	"Sin conexión con la computadora principal. Revisa el WiFi y vuelve a intentarlo.";
+
+export async function hayServidor({ esperaMs = 4000 } = {}) {
+	const control = new AbortController();
+	const limite = setTimeout(() => control.abort(), esperaMs);
+	try {
+		const res = await fetch(buildUrl("/health"), { cache: "no-store", signal: control.signal });
+		return res.ok;
+	} catch {
+		return false;
+	} finally {
+		clearTimeout(limite);
+	}
+}
 
 function getStoredToken() {
 	try {
@@ -122,16 +139,26 @@ export async function apiRequest(
 	const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
 	const token = getStoredToken();
 
-	const response = await fetch(url, {
-		method,
-		headers: {
-			...(isFormData ? {} : { "Content-Type": "application/json" }),
-			...(token ? { Authorization: `Bearer ${token}` } : {}),
-			...(headers || {}),
-		},
-		body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
-		signal,
-	});
+	let response;
+	try {
+		response = await fetch(url, {
+			method,
+			headers: {
+				...(isFormData ? {} : { "Content-Type": "application/json" }),
+				...(token ? { Authorization: `Bearer ${token}` } : {}),
+				...(headers || {}),
+			},
+			body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
+			signal,
+		});
+	} catch (err) {
+		if (err?.name === "AbortError") throw err;
+		// fetch solo falla así cuando no hubo respuesta (WiFi caído o computadora principal apagada)
+		if (typeof window !== "undefined") window.dispatchEvent(new Event(CONEXION_EVENT));
+		const error = new Error(MENSAJE_SIN_CONEXION);
+		error.sinConexion = true;
+		throw error;
+	}
 
 	const data = await parseResponse(response);
 

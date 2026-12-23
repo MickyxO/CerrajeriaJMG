@@ -7,6 +7,7 @@ const DEFAULTS = {
 	confirmText: "Aceptar",
 	cancelText: "Cancelar",
 	tone: "primary",
+	enfocarCancelar: false,
 };
 
 export function useConfirmModal() {
@@ -45,6 +46,7 @@ export function useConfirmModal() {
 				confirmText={state.confirmText}
 				cancelText={state.cancelText}
 				tone={state.tone}
+				enfocarCancelar={state.enfocarCancelar}
 				onConfirm={() => close(true)}
 				onCancel={() => close(false)}
 			/>

@@ -31,7 +31,7 @@ export default function SelectorFecha({
         {/* CHIPS DE FECHAS RECIENTES */}
         {Array.isArray(fechasDisponibles) && fechasDisponibles.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 py-0.5">
-            <span className="text-[11px] font-bold text-slate-400">Recientes:</span>
+            <span className="text-[12px] font-bold text-slate-400">Recientes:</span>
             {fechasDisponibles.slice(0, 6).map((f) => {
               const d = String(f).slice(0, 10);
               const active = d === selectedDate;

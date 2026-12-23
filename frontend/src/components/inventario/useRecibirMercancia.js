@@ -5,6 +5,7 @@ import { categoriaService } from "../../services/categoria.service";
 import { useLectorCodigoBarras } from "../../pages/pos/hooks/useLectorCodigoBarras";
 import { useImpresionEtiquetas } from "../../pages/items/hooks/useImpresionEtiquetas";
 import { useConfirmModal } from "../../hooks/useConfirmModal";
+import { esDispositivoTactil } from "../../utils/dispositivo";
 import { round2 } from "../../utils/formato";
 import {
   FORMATOS_ETIQUETA,
@@ -17,11 +18,6 @@ import { coincideArticulo, prepararConsulta } from "../../utils/busquedaPalabras
 
 const MAX_RESULTADOS_BUSQUEDA = 8;
 const MAX_ETIQUETAS_POR_ENTRADA = 100; // límite interno de useImpresionEtiquetas por entrada
-
-function esDispositivoTactil() {
-  if (typeof window === "undefined") return false;
-  return "ontouchstart" in window || navigator.maxTouchPoints > 0;
-}
 
 function parseCantidadRenglon(cantidadInput) {
   const parsed = parseInt(String(cantidadInput ?? "").trim(), 10);
@@ -179,7 +175,7 @@ export function useRecibirMercancia({
   const handleCodigoDetectado = useCallback(
     async (codigoRaw) => {
       const codigo = String(codigoRaw ?? "").trim();
-      if (!codigo) return;
+      if (!codigo) return null;
 
       setAvisoEscaneo(null);
 
@@ -203,20 +199,21 @@ export function useRecibirMercancia({
           texto: `El código ${codigo} no existe en el catálogo.`,
           codigo,
         });
-        return;
+        return { tipo: "error", texto: `El código ${codigo} no está en el catálogo. Cierra la cámara para registrarlo.` };
       }
 
       if (encontrado.EsServicio) {
         setAvisoEscaneo(`«${encontrado.Nombre}» es un servicio y no lleva existencias.`);
-        return;
+        return { tipo: "error", texto: `«${encontrado.Nombre}» es un servicio y no lleva existencias.` };
       }
 
       if (encontrado.Activo === false) {
         setAvisoEscaneo(`«${encontrado.Nombre}» está desactivado.`);
-        return;
+        return { tipo: "error", texto: `«${encontrado.Nombre}» está desactivado.` };
       }
 
       agregarProducto(encontrado);
+      return { tipo: "ok", texto: `+1 pieza: ${encontrado.Nombre}` };
     },
     [articulos, agregarProducto]
   );
@@ -456,21 +453,6 @@ export function useRecibirMercancia({
     onClose?.();
   }, [isSaving, renglones.length, resultado, confirm, onClose]);
 
-  // Escape cierra el modal (respetando ConfirmModal encima)
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    const handleKeyDown = (e) => {
-      if (e.key !== "Escape" || isSaving || showNuevoProductoModal) return;
-      if (document.querySelector(".confirmModal")) return;
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation?.();
-      intentarCerrar();
-    };
-    window.addEventListener("keydown", handleKeyDown, { capture: true });
-    return () => window.removeEventListener("keydown", handleKeyDown, { capture: true });
-  }, [isOpen, isSaving, showNuevoProductoModal, intentarCerrar]);
-
   const handleRegistrar = useCallback(async () => {
     if (isSaving || renglonesCalculados.length === 0) return;
     setErrorServidor("");
@@ -584,6 +566,7 @@ export function useRecibirMercancia({
 
   return {
     searchInputRef,
+    handleCodigoDetectado,
     fechaHoy,
     busqueda,
     setBusqueda,

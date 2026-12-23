@@ -1,8 +1,20 @@
+import Ventana from "../../../components/common/Ventana";
 import { formatMoney } from "../../../utils/formato";
 
 export default function ModalVentaExitosa({ successModal, handlePrintTicket, setSuccessModal, searchInputRef }) {
+  const empezarNueva = () => {
+    setSuccessModal(null);
+    if (!("ontouchstart" in window || navigator.maxTouchPoints > 0)) {
+      searchInputRef.current?.focus();
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+    <Ventana
+      etiqueta="Venta registrada"
+      onCerrar={empezarNueva}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+    >
       <div className="flex w-full max-w-sm flex-col items-center rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-2xl">
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
           <svg className="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -74,18 +86,14 @@ export default function ModalVentaExitosa({ successModal, handlePrintTicket, set
 
           <button
             type="button"
-            onClick={() => {
-              setSuccessModal(null);
-              if (!("ontouchstart" in window || navigator.maxTouchPoints > 0)) {
-                searchInputRef.current?.focus();
-              }
-            }}
+            data-cerrar-ventana
+            data-foco-inicial
             className="w-full rounded-2xl bg-slate-900 py-3 text-sm font-bold text-white shadow-md hover:bg-slate-800 active:scale-98 cursor-pointer"
           >
             Nueva Venta (Enter)
           </button>
         </div>
       </div>
-    </div>
+    </Ventana>
   );
 }

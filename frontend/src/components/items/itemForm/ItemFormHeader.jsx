@@ -1,6 +1,6 @@
 import { Copy, Pencil, Plus, X } from "lucide-react";
 
-export default function ItemFormHeader({ initialItem, plantillaItem = null, onClose }) {
+export default function ItemFormHeader({ initialItem, plantillaItem = null }) {
   const esDuplicacion = Boolean(!initialItem && plantillaItem);
 
   return (
@@ -23,7 +23,7 @@ export default function ItemFormHeader({ initialItem, plantillaItem = null, onCl
               ? "Duplicar producto"
               : "Registrar en Inventario / Catálogo"}
           </h3>
-          <p className="text-[11px] font-medium text-slate-500">
+          <p className="text-[12px] font-medium text-slate-500">
             {initialItem
               ? `ID #${initialItem.IdItem || initialItem.id_item}`
               : esDuplicacion
@@ -34,8 +34,8 @@ export default function ItemFormHeader({ initialItem, plantillaItem = null, onCl
       </div>
       <button
         type="button"
-        onClick={onClose}
-        className="rounded-full bg-slate-100 p-1.5 text-slate-500 hover:bg-slate-200 cursor-pointer"
+        data-cerrar-ventana
+        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 cursor-pointer" aria-label="Cerrar"
         title="Cerrar ventana"
       >
         <X className="h-4 w-4" />

@@ -61,14 +61,14 @@ export default function ResidencialCuadros({
                 </span>
                 {keyBtn.hasSubmenu ? (
                   <span
-                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                    className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold ${
                       isSubmenuOpen ? "bg-amber-600 text-white" : "bg-slate-100 text-slate-600"
                     }`}
                   >
                     {isSubmenuOpen ? "▲ Cerrar" : "▼ Modelos"}
                   </span>
                 ) : (
-                  <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                  <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-bold text-emerald-800">
                     Directo
                   </span>
                 )}
@@ -99,7 +99,7 @@ export default function ResidencialCuadros({
           <strong className="mt-1.5 text-xs font-bold text-slate-800 leading-tight group-hover:text-amber-700">
             Chapas
           </strong>
-          <span className="mt-1 rounded-lg bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
+          <span className="mt-1 rounded-lg bg-slate-100 px-2.5 py-0.5 text-[12px] font-bold text-slate-600">
             {chapaCount > 0 ? `${chapaCount} productos` : "Ver catálogo"}
           </span>
         </div>
@@ -126,7 +126,7 @@ export default function ResidencialCuadros({
           <strong className="mt-1.5 text-xs font-bold text-slate-800 leading-tight group-hover:text-amber-700">
             Candados
           </strong>
-          <span className="mt-1 rounded-lg bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
+          <span className="mt-1 rounded-lg bg-slate-100 px-2.5 py-0.5 text-[12px] font-bold text-slate-600">
             {candadoCount > 0 ? `${candadoCount} productos` : "Ver catálogo"}
           </span>
         </div>

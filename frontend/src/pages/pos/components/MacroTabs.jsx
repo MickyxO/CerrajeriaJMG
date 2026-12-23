@@ -6,7 +6,7 @@ export default function MacroTabs({ handleMacroTabChange, macroTab }) {
       <button
         type="button"
         onClick={() => handleMacroTabChange("RESIDENCIAL")}
-        className={`flex items-center justify-center gap-2 rounded-2xl border px-3 py-3.5 text-xs font-bold uppercase tracking-wider lg:max-xl:flex-col lg:max-xl:gap-0.5 lg:max-xl:px-1 lg:max-xl:py-1.5 lg:max-xl:text-[11px] lg:max-xl:tracking-normal transition-all active:scale-95 cursor-pointer ${
+        className={`flex items-center justify-center gap-2 rounded-2xl border px-3 py-3.5 text-xs font-bold uppercase tracking-wider lg:max-xl:flex-col lg:max-xl:gap-0.5 lg:max-xl:px-1 lg:max-xl:py-1.5 lg:max-xl:text-[12px] lg:max-xl:tracking-normal transition-all active:scale-95 cursor-pointer ${
           macroTab === "RESIDENCIAL"
             ? "border-amber-400 bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-md shadow-amber-500/20"
             : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
@@ -22,7 +22,7 @@ export default function MacroTabs({ handleMacroTabChange, macroTab }) {
       <button
         type="button"
         onClick={() => handleMacroTabChange("AUTOMOTRIZ")}
-        className={`flex items-center justify-center gap-2 rounded-2xl border px-3 py-3.5 text-xs font-bold uppercase tracking-wider lg:max-xl:flex-col lg:max-xl:gap-0.5 lg:max-xl:px-1 lg:max-xl:py-1.5 lg:max-xl:text-[11px] lg:max-xl:tracking-normal transition-all active:scale-95 cursor-pointer ${
+        className={`flex items-center justify-center gap-2 rounded-2xl border px-3 py-3.5 text-xs font-bold uppercase tracking-wider lg:max-xl:flex-col lg:max-xl:gap-0.5 lg:max-xl:px-1 lg:max-xl:py-1.5 lg:max-xl:text-[12px] lg:max-xl:tracking-normal transition-all active:scale-95 cursor-pointer ${
           macroTab === "AUTOMOTRIZ"
             ? "border-blue-500 bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20"
             : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
@@ -40,7 +40,7 @@ export default function MacroTabs({ handleMacroTabChange, macroTab }) {
       <button
         type="button"
         onClick={() => handleMacroTabChange("ACCESORIOS")}
-        className={`flex items-center justify-center gap-2 rounded-2xl border px-3 py-3.5 text-xs font-bold uppercase tracking-wider lg:max-xl:flex-col lg:max-xl:gap-0.5 lg:max-xl:px-1 lg:max-xl:py-1.5 lg:max-xl:text-[11px] lg:max-xl:tracking-normal transition-all active:scale-95 cursor-pointer ${
+        className={`flex items-center justify-center gap-2 rounded-2xl border px-3 py-3.5 text-xs font-bold uppercase tracking-wider lg:max-xl:flex-col lg:max-xl:gap-0.5 lg:max-xl:px-1 lg:max-xl:py-1.5 lg:max-xl:text-[12px] lg:max-xl:tracking-normal transition-all active:scale-95 cursor-pointer ${
           macroTab === "ACCESORIOS"
             ? "border-teal-400 bg-gradient-to-r from-teal-500 to-emerald-600 text-white shadow-md shadow-teal-500/20"
             : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
@@ -57,7 +57,7 @@ export default function MacroTabs({ handleMacroTabChange, macroTab }) {
       <button
         type="button"
         onClick={() => handleMacroTabChange("SERVICIOS")}
-        className={`flex items-center justify-center gap-2 rounded-2xl border px-3 py-3.5 text-xs font-bold uppercase tracking-wider lg:max-xl:flex-col lg:max-xl:gap-0.5 lg:max-xl:px-1 lg:max-xl:py-1.5 lg:max-xl:text-[11px] lg:max-xl:tracking-normal transition-all active:scale-95 cursor-pointer ${
+        className={`flex items-center justify-center gap-2 rounded-2xl border px-3 py-3.5 text-xs font-bold uppercase tracking-wider lg:max-xl:flex-col lg:max-xl:gap-0.5 lg:max-xl:px-1 lg:max-xl:py-1.5 lg:max-xl:text-[12px] lg:max-xl:tracking-normal transition-all active:scale-95 cursor-pointer ${
           macroTab === "SERVICIOS"
             ? "border-purple-400 bg-gradient-to-r from-purple-600 to-violet-600 text-white shadow-md shadow-purple-500/20"
             : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100"

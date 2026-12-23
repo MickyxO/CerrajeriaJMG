@@ -43,7 +43,7 @@ export default function TabsMovil({ setMobileView, mobileView, lines }) {
         Ticket
         {/* Badge con cantidad de artículos */}
         {totalArticulos > 0 && (
-          <span className={`ml-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[11px] font-black ${
+          <span className={`ml-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[12px] font-black ${
             mobileView === "ticket" ? "bg-white text-blue-600" : "bg-blue-600 text-white"
           }`}>
             {totalArticulos}

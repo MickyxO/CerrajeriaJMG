@@ -21,7 +21,7 @@ export default function SeccionServicio({ form }) {
         <Wrench className="h-4 w-4 text-amber-600 shrink-0" />
         <span>Registro de Servicio / Mano de Obra</span>
       </div>
-      <p className="text-[11px] text-amber-800 font-medium leading-relaxed">
+      <p className="text-[12px] text-amber-800 font-medium leading-relaxed">
         Los servicios no descuentan existencias físicas de sí mismos ni requieren coordenadas de gavetas.
       </p>
 

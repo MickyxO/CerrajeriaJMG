@@ -396,20 +396,20 @@ export default function InventarioReporte({
           {totalProductos > 0 && (
             <div className="flex flex-wrap items-center gap-3 bg-slate-50 px-3.5 py-2 rounded-2xl border border-slate-200 max-w-full">
               <div className="text-right">
-                <span className="block text-[11px] font-black text-slate-400 uppercase tracking-wider">
+                <span className="block text-[12px] font-black text-slate-400 uppercase tracking-wider">
                   Dinero detenido
                 </span>
                 <span className={`text-sm font-black flex items-center justify-end gap-1 whitespace-nowrap ${claseDineroDetenido}`}>
                   <Coins className={`h-4 w-4 shrink-0 ${totalProductos > 0 && productosConCosto === 0 ? "text-slate-400" : "text-rose-500"}`} />
                   {textoDineroDetenido}
                 </span>
-                <span className="block text-[11px] font-semibold text-slate-500">
+                <span className="block text-[12px] font-semibold text-slate-500">
                   {textoCoberturaCosto}
                 </span>
               </div>
               <div className="h-9 w-px bg-slate-200" />
               <div className="text-left">
-                <span className="block text-[11px] font-black text-slate-400 uppercase tracking-wider">
+                <span className="block text-[12px] font-black text-slate-400 uppercase tracking-wider">
                   Piezas
                 </span>
                 <span className="text-sm font-black text-slate-800 whitespace-nowrap">
@@ -514,13 +514,13 @@ export default function InventarioReporte({
                     {/* Fila media: Existencias y Dinero detenido */}
                     <div className="flex flex-wrap items-start justify-between gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-100">
                       <div>
-                        <span className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                        <span className="block text-[12px] font-bold text-slate-500 uppercase mb-1">
                           Existencias
                         </span>
                         <BadgeExistenciasStock stockActual={item.stock_actual} />
                       </div>
                       <div className="text-right">
-                        <span className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                        <span className="block text-[12px] font-bold text-slate-500 uppercase mb-1">
                           Dinero detenido
                         </span>
                         <BloqueDineroDetenido

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { cajaService } from "../../../services/caja.service";
 
-export default function useCajaPrestamo({ user, userId, refresh }) {
+export default function useCajaPrestamo({ user, userId, refresh, conCajaAbierta }) {
   // Modal de Préstamo / Devolución de Cambio
   const [showPrestamoModal, setShowPrestamoModal] = useState(false);
   const [prestamoTipo, setPrestamoTipo] = useState("ENTRADA"); // 'ENTRADA' | 'SALIDA'
@@ -37,13 +37,15 @@ export default function useCajaPrestamo({ user, userId, refresh }) {
 
     setIsSavingPrestamo(true);
     try {
-      await cajaService.registrarPrestamoCambio({
-        Monto: montoNum,
-        Tipo: prestamoTipo,
-        Trabajador: prestamoTrabajador.trim(),
-        Nota: prestamoNota.trim(),
-        IdUsuario: userId ?? 1,
-      });
+      await conCajaAbierta(() =>
+        cajaService.registrarPrestamoCambio({
+          Monto: montoNum,
+          Tipo: prestamoTipo,
+          Trabajador: prestamoTrabajador.trim(),
+          Nota: prestamoNota.trim(),
+          IdUsuario: userId ?? 1,
+        })
+      );
 
       setShowPrestamoModal(false);
       setPrestamoMonto("");

@@ -13,7 +13,7 @@ export default function CajaEncabezado({
   return (
     <header className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-xs">
       <div className="flex items-center gap-3">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/15 border border-amber-500/25 text-amber-700 shadow-xs">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-500/15 border border-amber-500/25 text-amber-700 shadow-xs">
           <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <rect x="2" y="6" width="20" height="12" rx="2" />
             <circle cx="12" cy="12" r="2" />
@@ -26,7 +26,7 @@ export default function CajaEncabezado({
               Control de Caja y Arqueo
             </h1>
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-extrabold uppercase tracking-wider ${
                 estado === "ABIERTA"
                   ? "border border-emerald-200 bg-emerald-50 text-emerald-800"
                   : "border border-slate-200 bg-slate-100 text-slate-600"
