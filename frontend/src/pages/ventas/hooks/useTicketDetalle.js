@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { ventasService } from "../../../services/ventas.service";
 import { normalizeLinea, esVentaAnulada } from "../../../utils/ventas";
 import { useImpresionTicket } from "../../../components/ticket/useImpresionTicket";
-import { esVentaDiaAnterior, formatoFechaAnulacion } from "../../../utils/anulacion";
+import { formatoFechaAnulacion } from "../../../utils/anulacion";
 
 export default function useTicketDetalle({ user, loadVentas }) {
   // Estado del modal de detalle de ticket
@@ -45,17 +45,21 @@ export default function useTicketDetalle({ user, loadVentas }) {
   }
 
   // Anular ticket: regresa inventario; si es de un día anterior o corte cerrado registra devolución en la caja de hoy
-  async function handleAnularTicket() {
-    if (!ticketDetalle?.id_venta && !ticketDetalle?.IdVenta) return;
+  async function handleAnularTicket({ conDevolucionEsperada } = {}) {
+    if (!ticketDetalle?.id_venta && !ticketDetalle?.IdVenta) return { ok: false, conflicto: false };
     const id = ticketDetalle?.IdVenta ?? ticketDetalle?.id_venta;
 
     setIsAnulando(true);
     setAnularError(null);
     try {
-      await ventasService.anularVenta(id, {
+      const payload = {
         idUsuario: user?.IdUsuario ?? user?.id_usuario,
         motivo: motivoAnular.trim(),
-      });
+      };
+      if (typeof conDevolucionEsperada === "boolean") {
+        payload.conDevolucionEsperada = conDevolucionEsperada;
+      }
+      await ventasService.anularVenta(id, payload);
 
       // Recargar ticket actual y lista general
       const updated = await ventasService.getVenta(id);
@@ -63,8 +67,10 @@ export default function useTicketDetalle({ user, loadVentas }) {
       setShowAnularModal(false);
       setMotivoAnular("");
       await loadVentas();
+      return { ok: true, conflicto: false };
     } catch (e) {
       setAnularError(e?.message || "No se pudo anular el ticket.");
+      return { ok: false, conflicto: e?.status === 409 };
     } finally {
       setIsAnulando(false);
     }
@@ -75,12 +81,6 @@ export default function useTicketDetalle({ user, loadVentas }) {
     return Array.isArray(items) ? items.map(normalizeLinea) : [];
   }, [ticketDetalle]);
 
-  const ticketDiaAnterior = useMemo(
-    () => esVentaDiaAnterior(ticketDetalle?.FechaVenta ?? ticketDetalle?.fecha_venta),
-    [ticketDetalle]
-  );
-  const ticketEsEfectivo =
-    String(ticketDetalle?.MetodoPago ?? ticketDetalle?.metodo_pago ?? "").toLowerCase() === "efectivo";
   const ticketAnulacionFecha = formatoFechaAnulacion(ticketDetalle?.FechaAnulacion ?? ticketDetalle?.fecha_anulacion);
   const ticketAnulacionMotivo = ticketDetalle?.MotivoAnulacion ?? ticketDetalle?.motivo_anulacion ?? null;
 
@@ -102,8 +102,6 @@ export default function useTicketDetalle({ user, loadVentas }) {
     cerrarTicket,
     handleAnularTicket,
     detalleLineas,
-    ticketDiaAnterior,
-    ticketEsEfectivo,
     ticketAnulacionFecha,
     ticketAnulacionMotivo,
     ticketEsAnulado,

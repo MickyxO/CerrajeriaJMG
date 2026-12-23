@@ -13,8 +13,6 @@ export default function TicketDetalleModal({
   ticketAnulacionMotivo,
   showAnularModal,
   setShowAnularModal,
-  ticketDiaAnterior,
-  ticketEsEfectivo,
   motivoAnular,
   setMotivoAnular,
   isAnulando,
@@ -78,8 +76,7 @@ export default function TicketDetalleModal({
               {/* Formulario de Anulación (desplegable si se solicita) */}
               {showAnularModal && (
                 <FormularioAnulacion
-                  ticketDiaAnterior={ticketDiaAnterior}
-                  ticketEsEfectivo={ticketEsEfectivo}
+                  idVenta={ticketDetalle?.IdVenta ?? ticketDetalle?.id_venta ?? selectedTicketId}
                   motivoAnular={motivoAnular}
                   setMotivoAnular={setMotivoAnular}
                   isAnulando={isAnulando}

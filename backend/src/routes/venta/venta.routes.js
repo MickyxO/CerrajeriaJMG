@@ -214,6 +214,34 @@ router.put("/putventa/:id", requireAuth, VentaController.update);
 
 /**
  * @swagger
+ * /getanulacionprevia/{id}:
+ *   get:
+ *     tags:
+ *       - Venta
+ *     summary: Consultar qué ocurrirá al anular una venta (solo lectura)
+ *     description: >
+ *       Evalúa con la base de datos si la venta pertenece a la caja abierta actual o a un corte ya cerrado,
+ *       y si puede anularse o está bloqueada. No abre ni cierra cajas ni modifica registros.
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Información previa de anulación
+ *       400:
+ *         description: ID de venta inválido o fuera de rango
+ *       404:
+ *         description: Venta no encontrada
+ *       500:
+ *         description: Error interno
+ */
+router.get("/getanulacionprevia/:id", requireAuth, VentaController.getAnulacionPrevia);
+
+/**
+ * @swagger
  * /anularventa/{id}:
  *   post:
  *     tags:
@@ -224,6 +252,7 @@ router.put("/putventa/:id", requireAuth, VentaController.update);
  *       registra ningún movimiento de caja (la venta simplemente sale de las ventas del día). Si es de un
  *       día anterior o de un corte de caja ya cerrado, se registra hoy un movimiento de caja tipo DEVOLUCION
  *       (en efectivo requiere caja abierta). Los montos de la venta no se modifican.
+ *       Si se envía conDevolucionEsperada y no coincide con la evaluación actual bajo bloqueo, responde 409 sin modificar datos.
  *     parameters:
  *       - in: path
  *         name: id
@@ -244,14 +273,20 @@ router.put("/putventa/:id", requireAuth, VentaController.update);
  *               motivo:
  *                 type: string
  *                 minLength: 3
+ *               conDevolucionEsperada:
+ *                 type: boolean
+ *                 description: Valor opcional leído en /getanulacionprevia/:id para detectar cambios concurrentes de caja
  *           example:
  *             idUsuario: 1
  *             motivo: "Cantidad incorrecta"
+ *             conDevolucionEsperada: false
  *     responses:
  *       200:
  *         description: Venta anulada
  *       400:
- *         description: Motivo faltante o muy corto, venta ya anulada, o sin caja abierta para devolución en efectivo
+ *         description: Motivo faltante o muy corto, conDevolucionEsperada no booleano, venta ya anulada, o sin caja abierta para devolución en efectivo
+ *       409:
+ *         description: La caja cambió desde que se consultó la previa; no se realizó ningún cambio
  */
 router.post("/anularventa/:id", requireAuth, VentaController.anular);
 

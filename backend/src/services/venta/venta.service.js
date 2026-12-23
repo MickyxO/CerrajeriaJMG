@@ -474,9 +474,102 @@ class VentaService {
     //         anulada_con_devolucion = TRUE (sigue contando en su día).
     //    Los montos de la venta NO se ponen en 0; se guarda fecha/usuario/motivo de anulación.
     // =========================================================================
-    async anularVenta(idVenta, { idUsuario, motivo } = {}) {
+    _validarIdVenta(idVenta) {
         const id = Number(idVenta);
-        if (!Number.isInteger(id) || id <= 0 || id > 2147483647) throw this._errorHttp(400, "ID de venta inválido.");
+        if (!Number.isInteger(id) || id <= 0 || id > 2147483647) {
+            throw this._errorHttp(400, "ID de venta inválido.");
+        }
+        return id;
+    }
+
+    async _evaluarAnulacion(db, venta, { bloquear = false } = {}) {
+        const idVenta = Number(venta.id_venta);
+        const total = Number(venta.total ?? 0);
+        const metodoPago = (venta.metodo_pago ?? '').toString();
+        const esEfectivo = metodoPago === 'Efectivo';
+
+        if (this._isAnuladaVentaRow(venta)) {
+            return {
+                idVenta,
+                total,
+                metodoPago,
+                esEfectivo,
+                conDevolucion: false,
+                puedeAnular: false,
+                motivoBloqueo: "La venta ya se encuentra anulada.",
+                idCajaDevolucion: null,
+                yaAnulada: true,
+            };
+        }
+
+        // Caja abierta actual y si la venta cae dentro de su periodo (fecha_venta >= hora_apertura,
+        // mismo criterio que calcularEfectivoEnCaja).
+        const sqlCaja = `SELECT c.id_caja, (v.fecha_venta >= c.hora_apertura) AS en_periodo
+                 FROM caja c, ventas v
+                 WHERE v.id_venta = $1 AND c.estado = 'ABIERTA'
+                 ORDER BY c.fecha_apertura DESC, c.hora_apertura DESC
+                 LIMIT 1${bloquear ? '\n                 FOR UPDATE OF c' : ''}`;
+        const resCaja = await db.query(sqlCaja, [idVenta]);
+        const cajaAbierta = resCaja.rows[0] ?? null;
+        const sinDevolucion = Boolean(cajaAbierta && cajaAbierta.en_periodo);
+        const conDevolucion = !sinDevolucion;
+
+        // Devolución: se asienta en la caja de HOY (la abierta). Efectivo exige caja abierta.
+        const idCajaDevolucion = conDevolucion ? (cajaAbierta?.id_caja ?? null) : null;
+        if (conDevolucion && esEfectivo && idCajaDevolucion === null) {
+            return {
+                idVenta,
+                total,
+                metodoPago,
+                esEfectivo,
+                conDevolucion,
+                puedeAnular: false,
+                motivoBloqueo: "No hay caja abierta en el sistema. No se puede devolver una venta en efectivo de un corte cerrado.",
+                idCajaDevolucion: null,
+                yaAnulada: false,
+            };
+        }
+
+        return {
+            idVenta,
+            total,
+            metodoPago,
+            esEfectivo,
+            conDevolucion,
+            puedeAnular: true,
+            motivoBloqueo: null,
+            idCajaDevolucion,
+            yaAnulada: false,
+        };
+    }
+
+    async getAnulacionPrevia(idVenta) {
+        const id = this._validarIdVenta(idVenta);
+
+        const resVenta = await pool.query(
+            "SELECT id_venta, fecha_venta, total, subtotal, monto_iva, metodo_pago, notas, estado, fecha_anulacion FROM ventas WHERE id_venta = $1",
+            [id]
+        );
+        if (resVenta.rows.length === 0) throw this._errorHttp(404, "Venta no encontrada.");
+
+        const evaluacion = await this._evaluarAnulacion(pool, resVenta.rows[0], { bloquear: false });
+        return {
+            idVenta: evaluacion.idVenta,
+            total: evaluacion.total,
+            metodoPago: evaluacion.metodoPago,
+            esEfectivo: evaluacion.esEfectivo,
+            conDevolucion: evaluacion.conDevolucion,
+            puedeAnular: evaluacion.puedeAnular,
+            motivoBloqueo: evaluacion.motivoBloqueo,
+        };
+    }
+
+    async anularVenta(idVenta, { idUsuario, motivo, conDevolucionEsperada } = {}) {
+        const id = this._validarIdVenta(idVenta);
+
+        if (conDevolucionEsperada !== undefined && typeof conDevolucionEsperada !== 'boolean') {
+            throw this._errorHttp(400, "El campo conDevolucionEsperada debe ser un valor booleano.");
+        }
 
         const motivoTxt = (motivo ?? '').toString().trim();
         if (motivoTxt.length < 3) {
@@ -495,34 +588,19 @@ class VentaService {
             if (resVenta.rows.length === 0) throw this._errorHttp(404, "Venta no encontrada.");
 
             const venta = resVenta.rows[0];
-            if (this._isAnuladaVentaRow(venta)) {
-                throw this._errorHttp(400, "La venta ya se encuentra anulada.");
+            const evaluacion = await this._evaluarAnulacion(client, venta, { bloquear: true });
+
+            if (evaluacion.yaAnulada) {
+                throw this._errorHttp(400, evaluacion.motivoBloqueo);
+            }
+            if (conDevolucionEsperada !== undefined && evaluacion.conDevolucion !== conDevolucionEsperada) {
+                throw this._errorHttp(409, "La caja cambió mientras revisabas. Vuelve a leer qué pasará y confirma de nuevo.");
+            }
+            if (!evaluacion.puedeAnular) {
+                throw this._errorHttp(400, evaluacion.motivoBloqueo);
             }
 
-            // Caja abierta actual y si la venta cae dentro de su periodo (fecha_venta >= hora_apertura,
-            // mismo criterio que calcularEfectivoEnCaja).
-            const resCaja = await client.query(
-                `SELECT c.id_caja, (v.fecha_venta >= c.hora_apertura) AS en_periodo
-                 FROM caja c, ventas v
-                 WHERE v.id_venta = $1 AND c.estado = 'ABIERTA'
-                 ORDER BY c.fecha_apertura DESC, c.hora_apertura DESC
-                 LIMIT 1
-                 FOR UPDATE OF c`,
-                [id]
-            );
-            const cajaAbierta = resCaja.rows[0] ?? null;
-            const sinDevolucion = Boolean(cajaAbierta && cajaAbierta.en_periodo);
-            const conDevolucion = !sinDevolucion;
-
-            const total = Number(venta.total ?? 0);
-            const metodoPago = (venta.metodo_pago ?? '').toString();
-            const esEfectivo = metodoPago === 'Efectivo';
-
-            // Devolución: se asienta en la caja de HOY (la abierta). Efectivo exige caja abierta.
-            const idCajaDevolucion = conDevolucion ? (cajaAbierta?.id_caja ?? null) : null;
-            if (conDevolucion && esEfectivo && idCajaDevolucion === null) {
-                throw this._errorHttp(400, "No hay caja abierta en el sistema. No se puede devolver una venta en efectivo de un corte cerrado.");
-            }
+            const { total, metodoPago, conDevolucion, idCajaDevolucion } = evaluacion;
 
             // 1) Revertir inventario (solo items físicos)
             // Sumamos cantidades por item vendido, excluyendo servicios.

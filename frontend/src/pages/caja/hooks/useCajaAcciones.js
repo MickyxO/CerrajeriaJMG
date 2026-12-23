@@ -39,21 +39,27 @@ export default function useCajaAcciones({ userId, refresh }) {
     });
   }
 
-  async function doAnularVenta() {
-    if (!ventaAccion?.id) return;
+  async function doAnularVenta({ conDevolucionEsperada } = {}) {
+    if (!ventaAccion?.id) return { ok: false, conflicto: false };
     if (!userId) {
       setAccionError("No se encontró el usuario.");
-      return;
+      return { ok: false, conflicto: false };
     }
     setIsAccionando(true);
     setAccionError(null);
     try {
-      await ventasService.anularVenta(ventaAccion.id, { idUsuario: userId, motivo: motivoAccion.trim() });
+      const payload = { idUsuario: userId, motivo: motivoAccion.trim() };
+      if (typeof conDevolucionEsperada === "boolean") {
+        payload.conDevolucionEsperada = conDevolucionEsperada;
+      }
+      await ventasService.anularVenta(ventaAccion.id, payload);
       await refresh();
       setVentaAccion(null);
       setMotivoAccion("");
+      return { ok: true, conflicto: false };
     } catch (e) {
       setAccionError(e?.message || "No se pudo anular la venta.");
+      return { ok: false, conflicto: e?.status === 409 };
     } finally {
       setIsAccionando(false);
     }

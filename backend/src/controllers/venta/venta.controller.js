@@ -150,6 +150,16 @@ class VentaController {
 		}
 	}
 
+	// GET: Consultar qué pasará si se anula una venta (solo lectura)
+	async getAnulacionPrevia(req, res) {
+		try {
+			const data = await VentaService.getAnulacionPrevia(req.params.id);
+			return res.status(200).json({ success: true, data });
+		} catch (err) {
+			return res.status(err.status || 500).json({ error: err.message });
+		}
+	}
+
 	// POST: Anular venta (revierte inventario; las de días anteriores o de corte cerrado generan devolución en la caja de hoy)
 	async anular(req, res) {
 		try {
@@ -157,8 +167,9 @@ class VentaController {
 			const body = req.body || {};
 			const idUsuario = body.idUsuario ?? body.IdUsuario;
 			const motivo = body.motivo ?? body.Motivo;
+			const conDevolucionEsperada = body.conDevolucionEsperada;
 
-			const result = await VentaService.anularVenta(id, { idUsuario, motivo });
+			const result = await VentaService.anularVenta(id, { idUsuario, motivo, conDevolucionEsperada });
 			return res.status(200).json({ message: result.yaAnulada ? "Venta ya estaba anulada." : "Venta anulada.", result });
 		} catch (err) {
 			return res.status(err.status || 400).json({ error: err.message });
