@@ -43,11 +43,20 @@ export const ventasService = {
 		});
 	},
 
+	/** Backend: GET /getanulacionprevia/:id */
+	getAnulacionPrevia(id, { signal } = {}) {
+		return apiRequest(`/getanulacionprevia/${id}`, { signal });
+	},
+
 	/** Backend: POST /anularventa/:id */
-	anularVenta(id, { idUsuario, motivo } = {}) {
+	anularVenta(id, { idUsuario, motivo, conDevolucionEsperada } = {}) {
+		const body = { idUsuario, motivo };
+		if (conDevolucionEsperada !== undefined) {
+			body.conDevolucionEsperada = conDevolucionEsperada;
+		}
 		return apiRequest(`/anularventa/${id}`, {
 			method: "POST",
-			body: { idUsuario, motivo },
+			body,
 		});
 	},
 

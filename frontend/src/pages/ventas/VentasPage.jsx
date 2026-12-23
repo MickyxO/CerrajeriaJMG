@@ -51,8 +51,6 @@ export default function VentasPage() {
     cerrarTicket,
     handleAnularTicket,
     detalleLineas,
-    ticketDiaAnterior,
-    ticketEsEfectivo,
     ticketAnulacionFecha,
     ticketAnulacionMotivo,
     ticketEsAnulado,
@@ -110,8 +108,6 @@ export default function VentasPage() {
           ticketAnulacionMotivo={ticketAnulacionMotivo}
           showAnularModal={showAnularModal}
           setShowAnularModal={setShowAnularModal}
-          ticketDiaAnterior={ticketDiaAnterior}
-          ticketEsEfectivo={ticketEsEfectivo}
           motivoAnular={motivoAnular}
           setMotivoAnular={setMotivoAnular}
           isAnulando={isAnulando}

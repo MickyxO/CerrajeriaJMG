@@ -1,8 +1,9 @@
-import { motivoAnulacionValido, textoAnulacion } from "../../../utils/anulacion";
+import { RefreshCw } from "lucide-react";
+import { useAnulacionPrevia } from "../../../components/ventas/useAnulacionPrevia";
+import { estadoAvisoAnulacion, motivoAnulacionValido } from "../../../utils/anulacion";
 
 export default function FormularioAnulacion({
-  ticketDiaAnterior,
-  ticketEsEfectivo,
+  idVenta,
   motivoAnular,
   setMotivoAnular,
   isAnulando,
@@ -10,6 +11,17 @@ export default function FormularioAnulacion({
   setShowAnularModal,
   handleAnularTicket,
 }) {
+  const { previa, cargando, error, recargar } = useAnulacionPrevia(idVenta, Boolean(idVenta));
+  const aviso = estadoAvisoAnulacion({ previa, cargando, error });
+  const confirmarDeshabilitado =
+    isAnulando || !aviso.puedeConfirmar || !motivoAnulacionValido(motivoAnular);
+
+  async function handleConfirmar() {
+    if (confirmarDeshabilitado) return;
+    const res = await handleAnularTicket({ conDevolucionEsperada: previa.conDevolucion });
+    if (res?.conflicto) recargar();
+  }
+
   return (
               <div className="p-4 bg-rose-50 border-2 border-rose-200 rounded-2xl space-y-3">
                 <div className="font-black text-rose-800 text-sm flex items-center gap-1.5">
@@ -20,9 +32,19 @@ export default function FormularioAnulacion({
                   </svg>
                   <span>¿Anular este ticket de venta?</span>
                 </div>
-                <p className="text-xs text-rose-700 font-medium">
-                  {textoAnulacion({ diaAnterior: ticketDiaAnterior, esEfectivo: ticketEsEfectivo })}
-                </p>
+                <div className={`p-2.5 rounded-xl border text-xs font-medium ${aviso.claseCaja}`}>
+                  <p>{aviso.texto}</p>
+                  {aviso.tipo === "error" && (
+                    <button
+                      type="button"
+                      onClick={recargar}
+                      className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-rose-300 text-rose-700 rounded-xl text-xs font-bold hover:bg-rose-50 cursor-pointer"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      <span>Reintentar</span>
+                    </button>
+                  )}
+                </div>
                 <input
                   type="text"
                   value={motivoAnular}
@@ -49,8 +71,8 @@ export default function FormularioAnulacion({
                   </button>
                   <button
                     type="button"
-                    onClick={handleAnularTicket}
-                    disabled={isAnulando || !motivoAnulacionValido(motivoAnular)}
+                    onClick={handleConfirmar}
+                    disabled={confirmarDeshabilitado}
                     className="px-4 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isAnulando ? "Anulando..." : "Confirmar Anulación"}

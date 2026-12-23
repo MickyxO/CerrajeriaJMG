@@ -1,3 +1,5 @@
+import { formatMoney } from "./formato";
+
 // Reglas de anulación de ventas compartidas por Ventas, Detalle de venta y Caja.
 
 export const MOTIVO_ANULACION_MIN = 3;
@@ -7,32 +9,69 @@ export function esUsuarioAdmin(user) {
   return rol === "admin" || rol === "administrador";
 }
 
-function claveDia(value) {
-  const d = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(d.getTime())) return null;
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-}
-
-// Pista para el usuario: true si la venta es de un día calendario anterior al de hoy (hora local del equipo).
-// La decisión real la toma el backend según si la venta pertenece al periodo de la caja abierta actual.
-export function esVentaDiaAnterior(fechaVenta) {
-  if (!fechaVenta) return false;
-  const dia = claveDia(fechaVenta);
-  return dia !== null && dia !== claveDia(new Date());
-}
-
 export function motivoAnulacionValido(motivo) {
   return String(motivo ?? "").trim().length >= MOTIVO_ANULACION_MIN;
 }
 
-// Texto explicativo del diálogo de anulación según la venta y el usuario.
-export function textoAnulacion({ diaAnterior, esEfectivo }) {
-  if (!diaAnterior) {
-    return "Se regresarán las piezas al inventario y la venta dejará de contar en las ventas de hoy. No se registra ningún movimiento de caja.";
+// Texto explicativo del diálogo de anulación según la respuesta de GET /getanulacionprevia/:id.
+export function textoAnulacion(previa) {
+  const datos = previa?.data ?? previa;
+  if (!datos) return "";
+
+  if (datos.puedeAnular === false) {
+    return datos.motivoBloqueo || "Esta venta no se puede anular.";
   }
-  return esEfectivo
-    ? "La venta es de un corte anterior o ya cerrado: se regresarán las piezas al inventario y se registrará hoy una devolución en efectivo que baja el efectivo de la caja abierta. El corte de aquel día no se modifica."
-    : "La venta es de un corte anterior o ya cerrado: se regresarán las piezas al inventario y se registrará hoy una devolución que resta de las ventas netas de hoy (no afecta el efectivo).";
+
+  if (!datos.conDevolucion) {
+    return "Las piezas regresan al inventario y la venta deja de contar en las ventas de hoy. No se registra ningún movimiento de caja.";
+  }
+
+  const totalFmt = formatMoney(datos.total);
+  if (datos.esEfectivo) {
+    return `Esta venta es de un corte ya cerrado. Las piezas regresan al inventario y hoy se registra una devolución de ${totalFmt} en efectivo: saca ese dinero de la caja. El corte anterior no cambia.`;
+  }
+
+  const metodo = datos.metodoPago || "otro método";
+  return `Esta venta es de un corte ya cerrado. Las piezas regresan al inventario y hoy se registra una devolución de ${totalFmt} por ${metodo}, que se resta de las ventas de hoy. El efectivo de la caja no cambia.`;
+}
+
+// Fuente única de texto, estilo y permiso de confirmación para los tres diálogos de anulación.
+export function estadoAvisoAnulacion({ previa, cargando, error }) {
+  if (cargando || (!previa && !error)) {
+    return {
+      tipo: "cargando",
+      texto: "Revisando qué pasará con el dinero…",
+      puedeConfirmar: false,
+      claseCaja: "bg-slate-100 border-slate-200 text-slate-600",
+    };
+  }
+
+  if (error) {
+    return {
+      tipo: "error",
+      texto: "No se pudo revisar la venta.",
+      puedeConfirmar: false,
+      claseCaja: "bg-rose-100 border-rose-200 text-rose-800",
+    };
+  }
+
+  if (previa.puedeAnular === false) {
+    return {
+      tipo: "bloqueado",
+      texto: previa.motivoBloqueo || "Esta venta no se puede anular.",
+      puedeConfirmar: false,
+      claseCaja: "bg-amber-50 border-amber-200 text-amber-900",
+    };
+  }
+
+  return {
+    tipo: previa.conDevolucion ? "devolucion" : "sin_devolucion",
+    texto: textoAnulacion(previa),
+    puedeConfirmar: true,
+    claseCaja: previa.conDevolucion
+      ? "bg-amber-50 border-amber-200 text-amber-900"
+      : "bg-white/70 border-rose-200 text-rose-800",
+  };
 }
 
 export function formatoFechaAnulacion(value) {

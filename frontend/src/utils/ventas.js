@@ -1,3 +1,4 @@
+import { formatoFechaAnulacion } from "./anulacion";
 import { formatFechaHoraDetallada } from "./formato";
 // Reglas y normalización de ventas compartidas entre Ventas, Detalle de venta y tickets.
 
@@ -75,6 +76,13 @@ export function ventaATicketProps(venta, lineas) {
   const hayAjuste = ajusteNum !== 0 && !Number.isNaN(ajusteNum);
   const metodoPago = venta.MetodoPago ?? venta.metodo_pago ?? "Efectivo";
   const montoIva = Number(venta.MontoIva ?? venta.monto_iva ?? 0);
+  const anulado = esVentaAnulada(venta);
+  const fechaAnulacion = anulado
+    ? formatoFechaAnulacion(venta.FechaAnulacion ?? venta.fecha_anulacion)
+    : null;
+  const motivoRaw = anulado
+    ? (venta.MotivoAnulacion ?? venta.motivo_anulacion ?? "").toString().trim()
+    : "";
   return {
     subtitulo: "Duplicados de Llaves • Programación de Módulos",
     folio: venta.IdVenta ?? venta.id_venta,
@@ -100,5 +108,8 @@ export function ventaATicketProps(venta, lineas) {
       Number(venta.MontoRecibido ?? venta.monto_recibido ?? 0) > 0,
     montoRecibido: venta.MontoRecibido ?? venta.monto_recibido ?? 0,
     cambio: venta.Cambio ?? venta.cambio ?? 0,
+    anulado,
+    fechaAnulacion,
+    motivoAnulacion: motivoRaw || null,
   };
 }

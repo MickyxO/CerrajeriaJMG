@@ -25,6 +25,9 @@ export default function TicketTermico({
   mostrarRecibido = false,
   montoRecibido,
   cambio,
+  anulado = false,
+  fechaAnulacion = null,
+  motivoAnulacion = null,
 }) {
   return createPortal(
     <div id="printable-pos-ticket" className="hidden" aria-hidden="true">
@@ -44,6 +47,39 @@ export default function TicketTermico({
       </div>
 
       <div style={{ borderTop: "1px dashed #000", margin: "4px 0" }} />
+
+      {anulado && (
+        <div style={{ margin: "4px 0", color: "#000" }}>
+          <div
+            style={{
+              border: "2px solid #000",
+              padding: "4px 2px",
+              textAlign: "center",
+              fontSize: "22px",
+              fontWeight: "900",
+              letterSpacing: "1px",
+              lineHeight: "1.1",
+            }}
+          >
+            ANULADO
+          </div>
+          {(fechaAnulacion || motivoAnulacion) && (
+            <div
+              style={{
+                fontSize: "9px",
+                lineHeight: "1.25",
+                marginTop: "3px",
+                whiteSpace: "pre-wrap",
+                overflowWrap: "anywhere",
+                wordBreak: "break-word",
+              }}
+            >
+              {fechaAnulacion && <div>Fecha anulación: {fechaAnulacion}</div>}
+              {motivoAnulacion && <div>Motivo: {motivoAnulacion}</div>}
+            </div>
+          )}
+        </div>
+      )}
 
       <div style={{ fontSize: "10px", lineHeight: "1.4" }}>
         <div>
@@ -108,6 +144,9 @@ export default function TicketTermico({
         )}
         <div style={{ fontSize: "13px", fontWeight: "900", marginTop: "2px" }}>
           TOTAL: {formatMoney(total)}
+          {anulado && (
+            <div style={{ fontSize: "11px", fontWeight: "900" }}>(ANULADO)</div>
+          )}
         </div>
         <div>Método: {metodoPago}</div>
         {mostrarRecibido && (
@@ -125,8 +164,16 @@ export default function TicketTermico({
       <div style={{ borderTop: "1px dashed #000", margin: "6px 0" }} />
 
       <div style={{ textAlign: "center", fontSize: "9px", lineHeight: "1.3" }}>
-        <div style={{ fontWeight: "bold" }}>¡Gracias por su preferencia!</div>
-        <div>Garantía en duplicados presentando este comprobante y llave original.</div>
+        {anulado ? (
+          <div style={{ fontWeight: "bold" }}>
+            Este ticket no es válido como comprobante de compra.
+          </div>
+        ) : (
+          <>
+            <div style={{ fontWeight: "bold" }}>¡Gracias por su preferencia!</div>
+            <div>Garantía en duplicados presentando este comprobante y llave original.</div>
+          </>
+        )}
       </div>
     </div>,
     document.body

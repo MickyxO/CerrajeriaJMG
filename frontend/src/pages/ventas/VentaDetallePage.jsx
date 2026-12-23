@@ -6,12 +6,12 @@ import TicketTermico from "../../components/ticket/TicketTermico";
 import { useImpresionTicket } from "../../components/ticket/useImpresionTicket";
 import { formatFechaHoraDetallada, formatMoney } from "../../utils/formato";
 import { esVentaAnulada, normalizeLinea, normalizeVentaDetalle, ventaATicketProps } from "../../utils/ventas";
-import { Ban } from "lucide-react";
+import { Ban, RefreshCw } from "lucide-react";
+import { useAnulacionPrevia } from "../../components/ventas/useAnulacionPrevia";
 import {
-  esVentaDiaAnterior,
+  estadoAvisoAnulacion,
   formatoFechaAnulacion,
   motivoAnulacionValido,
-  textoAnulacion,
 } from "../../utils/anulacion";
 
 export default function VentaDetallePage() {
@@ -52,26 +52,40 @@ export default function VentaDetallePage() {
 
   const isAnulada = useMemo(() => esVentaAnulada(venta), [venta]);
 
-  const diaAnterior = useMemo(() => esVentaDiaAnterior(venta?.FechaVenta), [venta]);
-  const esEfectivo = String(venta?.MetodoPago ?? "").toLowerCase() === "efectivo";
+  const {
+    previa: previaAnulacion,
+    cargando: cargandoPrevia,
+    error: previaError,
+    recargar: recargarPrevia,
+  } = useAnulacionPrevia(venta?.IdVenta, showAnular);
+  const avisoAnulacion = estadoAvisoAnulacion({
+    previa: previaAnulacion,
+    cargando: cargandoPrevia,
+    error: previaError,
+  });
+  const confirmarDeshabilitado =
+    isAnulando || !avisoAnulacion.puedeConfirmar || !motivoAnulacionValido(motivoAnular);
+
   const fechaAnulacionTxt = formatoFechaAnulacion(venta?.FechaAnulacion);
 
   const { handlePrintTicket } = useImpresionTicket();
 
   async function handleAnular() {
-    if (!venta?.IdVenta) return;
+    if (!venta?.IdVenta || confirmarDeshabilitado) return;
     setIsAnulando(true);
     setAnularError(null);
     try {
       await ventasService.anularVenta(venta.IdVenta, {
         idUsuario: user?.IdUsuario ?? user?.id_usuario,
         motivo: motivoAnular.trim(),
+        conDevolucionEsperada: previaAnulacion.conDevolucion,
       });
       await loadTicket();
       setShowAnular(false);
       setMotivoAnular("");
     } catch (e) {
       setAnularError(e?.message || "No se pudo anular la venta");
+      if (e?.status === 409) recargarPrevia();
     } finally {
       setIsAnulando(false);
     }
@@ -115,7 +129,10 @@ export default function VentaDetallePage() {
           {!isAnulada && !showAnular && (
             <button
               type="button"
-              onClick={() => setShowAnular(true)}
+              onClick={() => {
+                setAnularError(null);
+                setShowAnular(true);
+              }}
               className="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-2xl font-black text-xs sm:text-sm border border-rose-200 transition-all cursor-pointer"
             >
               Anular / Devolver
@@ -155,9 +172,19 @@ export default function VentaDetallePage() {
             </svg>
             <span>Anular Ticket #{id} con Reversión</span>
           </div>
-          <p className="text-xs text-rose-700 font-medium max-w-xl">
-            {textoAnulacion({ diaAnterior, esEfectivo })}
-          </p>
+          <div className={`max-w-xl p-3 rounded-2xl border text-xs font-medium ${avisoAnulacion.claseCaja}`}>
+            <p>{avisoAnulacion.texto}</p>
+            {avisoAnulacion.tipo === "error" && (
+              <button
+                type="button"
+                onClick={recargarPrevia}
+                className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-rose-300 text-rose-700 rounded-xl text-xs font-bold hover:bg-rose-50 cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>Reintentar</span>
+              </button>
+            )}
+          </div>
           <input
             type="text"
             value={motivoAnular}
@@ -183,7 +210,7 @@ export default function VentaDetallePage() {
             <button
               type="button"
               onClick={handleAnular}
-              disabled={isAnulando || !motivoAnulacionValido(motivoAnular)}
+              disabled={confirmarDeshabilitado}
               className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-2xl text-xs font-black shadow-md shadow-rose-200 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isAnulando ? "Anulando..." : "Confirmar Anulación Definitiva"}
