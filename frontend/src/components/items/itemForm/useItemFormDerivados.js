@@ -17,6 +17,8 @@ export function useItemFormDerivados({
   resForja,
   servicioNombre,
   refaccionSeleccionadaId,
+  editando,
+  idCategoria,
 }) {
   // Extraer lista de coordenadas únicas existentes para sugerir
   const ubicacionesExistentes = useMemo(() => {
@@ -148,6 +150,14 @@ export function useItemFormDerivados({
       );
       return servCats.length > 0 ? servCats : categorias;
     }
+    if (editando) {
+      // Al editar se puede pasar a cualquier categoría de producto, sin perder de vista la actual
+      return categorias.filter(
+        (c) =>
+          !(c.Clasificacion || c.clasificacion || "").toLowerCase().includes("servicio") ||
+          Number(c.IdCategoria ?? c.id_categoria) === Number(idCategoria)
+      );
+    }
     if (activeTab === "AUTOMOTRIZ") {
       const autoCats = categorias.filter(
         (c) => (c.Clasificacion || c.clasificacion || "").toLowerCase().includes("automotriz")
@@ -159,7 +169,7 @@ export function useItemFormDerivados({
       return clas.includes("residencial") || clas.includes("accesorio");
     });
     return resCats.length > 0 ? resCats : categorias;
-  }, [categorias, activeTab]);
+  }, [categorias, activeTab, editando, idCategoria]);
 
   return {
     ubicacionesExistentes,

@@ -46,7 +46,6 @@ export default function ItemFormModal({
   const {
     activeTab,
     esEdicion,
-    esServicioEditado,
     handleTabChange,
     handleSubmit,
     isSaving,
@@ -76,13 +75,8 @@ export default function ItemFormModal({
         {/* Cabecera Pinned */}
         <ItemFormHeader initialItem={initialItem} plantillaItem={plantillaItem} />
 
-        {/* Pestañas de Familia de Producto Pinned */}
-        <ItemFormTabs
-          activeTab={activeTab}
-          handleTabChange={handleTabChange}
-          esEdicion={esEdicion}
-          esServicioEditado={esServicioEditado}
-        />
+        {/* Pestañas para elegir qué se registra (al editar manda la categoría) */}
+        {!esEdicion && <ItemFormTabs activeTab={activeTab} handleTabChange={handleTabChange} />}
 
         <form noValidate onSubmit={(e) => handleSubmit(e, "cerrar")} className="flex-1 flex flex-col min-h-0 overflow-hidden">
           {/* Cuerpo scrolleable del formulario */}

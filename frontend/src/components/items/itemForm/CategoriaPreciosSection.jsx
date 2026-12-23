@@ -6,7 +6,7 @@ export default function CategoriaPreciosSection({ form }) {
   const {
     activeTab,
     idCategoria,
-    setIdCategoria,
+    handleCategoriaChange,
     categoriasFiltradas,
     codigoUbicacion,
     setCodigoUbicacion,
@@ -37,10 +37,13 @@ export default function CategoriaPreciosSection({ form }) {
             required
             placeholder="-- Selecciona Categoría --"
             value={idCategoria}
-            onChange={(e) => setIdCategoria(e.target.value)}
+            onChange={(e) => handleCategoriaChange(e.target.value)}
             options={categoriasFiltradas.map((c) => ({
               value: c.IdCategoria ?? c.id_categoria,
-              label: c.NombreCategoria ?? c.nombre,
+              label:
+                editItemId && activeTab !== "SERVICIO"
+                  ? `${c.NombreCategoria ?? c.nombre} · ${c.Clasificacion ?? c.clasificacion}`
+                  : (c.NombreCategoria ?? c.nombre),
             }))}
           />
         </div>

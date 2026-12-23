@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { itemsService } from "../../../services/items.service";
 import { useItemFormDerivados } from "./useItemFormDerivados";
+import { seccionDeCategoria } from "./seccionDeCategoria";
 import { useDuplicadoNombre } from "./useDuplicadoNombre";
 import { useCatalogoVehiculos } from "../../../hooks/useCatalogoVehiculos";
 import { ANIO_MINIMO_VEHICULO, obtenerAnioMaximoVehiculo } from "../../../utils/compatibilidad";
@@ -146,6 +147,8 @@ export function useItemForm({
     resForja,
     servicioNombre,
     refaccionSeleccionadaId: "",
+    editando: Boolean(initialItem || createdItemId),
+    idCategoria,
   });
 
   // Referencia a categorías actuales para inicializar sin reiniciar al recargar catálogo
@@ -189,17 +192,10 @@ export function useItemForm({
         (initialItem.Nombre || "").toLowerCase().includes("chip");
 
       // Manda la categoría del producto; los datos de vehículo solo deciden si la categoría no lo dice
-      const categoria = categoriasRef.current.find(
-        (cat) => Number(cat.IdCategoria ?? cat.id_categoria) === Number(initialItem.IdCategoria)
-      );
-      const clasificacion = String(categoria?.Clasificacion ?? categoria?.clasificacion ?? "").toLowerCase();
-      const esAutomotriz = clasificacion.includes("automotriz")
-        ? true
-        : clasificacion.includes("residencial")
-          ? false
-          : isAuto;
-
-      const tab = esServ ? "SERVICIO" : esAutomotriz ? "AUTOMOTRIZ" : "RESIDENCIAL";
+      const tab = esServ
+        ? "SERVICIO"
+        : seccionDeCategoria(categoriasRef.current, initialItem.IdCategoria) ??
+          (isAuto ? "AUTOMOTRIZ" : "RESIDENCIAL");
       setActiveTab(tab);
 
       setIsManualNameEdit(true);
@@ -370,11 +366,6 @@ export function useItemForm({
   // Al cambiar de pestaña en modo creación, preseleccionar categoría afín
   const handleTabChange = useCallback(
     (nextTab) => {
-      if (esEdicion) {
-        if (esServicioEditado && nextTab !== "SERVICIO") return;
-        if (!esServicioEditado && nextTab === "SERVICIO") return;
-      }
-
       setActiveTab(nextTab);
       setDuplicateWarning(null);
 
@@ -400,7 +391,18 @@ export function useItemForm({
         }
       }
     },
-    [categorias, initialItem, esEdicion, esServicioEditado]
+    [categorias, initialItem]
+  );
+
+  // Al editar no hay pestañas: los campos siguen a la categoría elegida
+  const handleCategoriaChange = useCallback(
+    (nuevoId) => {
+      setIdCategoria(nuevoId);
+      if (!esEdicion || esServicioEditado) return;
+      const seccion = seccionDeCategoria(categorias, nuevoId);
+      if (seccion) setActiveTab(seccion);
+    },
+    [categorias, esEdicion, esServicioEditado]
   );
 
   useEffect(() => {
@@ -1131,7 +1133,7 @@ export function useItemForm({
     handleActualizarFilaCompatibilidad,
     handleQuitarFilaCompatibilidad,
     idCategoria,
-    setIdCategoria,
+    handleCategoriaChange,
     precioVenta,
     setPrecioVenta,
     costoReferencia,
@@ -1184,7 +1186,6 @@ export function useItemForm({
     categoriasFiltradas,
     editItemId,
     esEdicion,
-    esServicioEditado,
     stockLoRecibe: Boolean(stockLoRecibe),
     codigoGuardado,
     isGeneratingBarcode,
