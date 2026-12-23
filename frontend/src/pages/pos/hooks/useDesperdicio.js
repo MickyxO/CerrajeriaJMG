@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { inventarioService } from "../../../services/inventario.service";
 
-export function useDesperdicio({ catalogo, user, setCatalogo, reloadCatalog, setAddedFeedback }) {
+export function useDesperdicio({ catalogo, user, setCatalogo, reloadCatalog, mostrarAviso }) {
   // Modal de Material Desperdiciado (Llaves mordidas, fallos de corte, garantías)
   const [showDesperdicioModal, setShowDesperdicioModal] = useState(false);
   const [desperdicioSearch, setDesperdicioSearch] = useState("");
@@ -83,11 +83,7 @@ export function useDesperdicio({ catalogo, user, setCatalogo, reloadCatalog, set
       // Refrescar en segundo plano
       reloadCatalog(false).catch(() => {});
 
-      setAddedFeedback({
-        name: `Desperdicio: -${cant} ${desperdicioItem.Nombre}`,
-        code: motivoFinal,
-      });
-      setTimeout(() => setAddedFeedback(null), 2500);
+      mostrarAviso?.("ok", `Desperdicio registrado: -${cant} ${desperdicioItem.Nombre}`);
 
       // Limpiar y cerrar modal
       setShowDesperdicioModal(false);

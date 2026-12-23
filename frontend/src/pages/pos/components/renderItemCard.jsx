@@ -1,4 +1,5 @@
 import { Package, Car } from "lucide-react";
+import { ZoomIn } from "lucide-react";
 import { formatMoney } from "../../../utils/formato";
 import { resolveImagenUrl, iconTextFromName } from "../utils/formato";
 import { IMAGE_VARIANTS } from "../../../utils/image";
@@ -19,36 +20,38 @@ export function renderItemCard(item, addItem, onPreviewImage) {
     Boolean(item?.AlertaStock) &&
     Number(item?.StockActual || 0) <= Number(item?.StockMinimo || 0);
 
+  const abrirVistaPrevia = (e) => {
+    e.stopPropagation();
+    if (!src || !onPreviewImage) return;
+    onPreviewImage({
+      src: resolveImagenUrl(rawImagen, IMAGE_VARIANTS.LARGE) || src,
+      name: item.Nombre,
+      price: item.PrecioVenta,
+      stock: item.StockActual,
+      brand: item.CompatibilidadMarca,
+      code: item.CodigoUbicacion,
+      category: item.NombreCategoria,
+      item,
+    });
+  };
+
   return (
     <div
       key={item.IdItem}
       role="button"
       tabIndex={0}
       onClick={() => addItem(item, 1)}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          addItem(item, 1);
+        }
+      }}
       className="group relative flex min-h-[220px] flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-2 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-blue-400 hover:shadow-md active:scale-95 cursor-pointer select-none"
     >
       {/* Imagen / Miniatura - Alta y con object-contain para ver toda la llave/carcasa */}
-      <div
-        className={`relative flex h-32 sm:h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-slate-100 bg-slate-50/80 p-1.5 ${
-          src ? "cursor-zoom-in group/img" : ""
-        }`}
-        onClick={(e) => {
-          if (src && onPreviewImage) {
-            e.stopPropagation();
-            onPreviewImage({
-              src: resolveImagenUrl(rawImagen, IMAGE_VARIANTS.LARGE) || src,
-              name: item.Nombre,
-              price: item.PrecioVenta,
-              stock: item.StockActual,
-              brand: item.CompatibilidadMarca,
-              code: item.CodigoUbicacion,
-              category: item.NombreCategoria,
-              item,
-            });
-          }
-        }}
-        title={src ? "Clic para ver en grande" : undefined}
-      >
+      <div className="relative flex h-32 sm:h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-slate-100 bg-slate-50/80 p-1.5">
         {/* Badge de Compatible con vehículo activo */}
         {item._compatibleVehiculo ? (
           <div className="absolute top-1.5 left-1.5 z-10 inline-flex items-center gap-0.5 rounded-md border border-emerald-200 bg-emerald-50/95 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-700 shadow-2xs">
@@ -87,33 +90,17 @@ export function renderItemCard(item, addItem, onPreviewImage) {
                 Categoría
               </span>
             ) : null}
-            {/* Botón flotante discreto de zoom para máxima descubribilidad */}
+            {/* Botón flotante de lupa siempre visible con zona táctil >= 44 px */}
             <button
               type="button"
-              className="absolute bottom-1.5 right-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-lg bg-slate-900/60 text-white opacity-0 backdrop-blur-xs transition-opacity hover:bg-slate-900/80 group-hover:opacity-100 group-hover/img:opacity-100 cursor-zoom-in"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (onPreviewImage) {
-                  onPreviewImage({
-                    src: resolveImagenUrl(rawImagen, IMAGE_VARIANTS.LARGE) || src,
-                    name: item.Nombre,
-                    price: item.PrecioVenta,
-                    stock: item.StockActual,
-                    brand: item.CompatibilidadMarca,
-                    code: item.CodigoUbicacion,
-                    category: item.NombreCategoria,
-                    item,
-                  });
-                }
-              }}
-              title="Ver imagen en grande"
+              aria-label={`Ver foto de ${item.Nombre || "producto"}`}
+              className="absolute bottom-0.5 right-0.5 z-10 flex h-11 w-11 items-center justify-center rounded-xl text-white cursor-zoom-in"
+              onClick={abrirVistaPrevia}
+              title={`Ver foto de ${item.Nombre || "producto"}`}
             >
-              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                <line x1="11" y1="8" x2="11" y2="14" />
-                <line x1="8" y1="11" x2="14" y2="11" />
-              </svg>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900/65 shadow-xs backdrop-blur-xs transition-colors hover:bg-slate-900/85">
+                <ZoomIn className="h-4 w-4" aria-hidden="true" />
+              </span>
             </button>
           </>
         ) : (
