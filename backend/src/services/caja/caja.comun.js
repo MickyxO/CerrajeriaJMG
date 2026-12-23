@@ -8,4 +8,12 @@ function toIsoDate(value) {
     return match ? match[1] : null;
 }
 
-module.exports = { BUSINESS_TZ, toIsoDate };
+// El frontend reconoce el código CAJA_CERRADA y pide abrir la caja con su fondo inicial.
+function errorCajaCerrada() {
+    const err = new Error("La caja está cerrada. Ábrela con su fondo inicial para continuar.");
+    err.status = 409;
+    err.codigo = "CAJA_CERRADA";
+    return err;
+}
+
+module.exports = { BUSINESS_TZ, errorCajaCerrada, toIsoDate };

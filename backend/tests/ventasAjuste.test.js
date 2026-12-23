@@ -135,7 +135,12 @@ describe("POST /postventa - subtotal editable como ajuste", () => {
 describe("POST /postventa - idempotencia", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockPool.query.mockImplementation(async () => ({ rows: [], rowCount: 0 }));
+    mockPool.query.mockImplementation(async (sql) => {
+      const t = typeof sql === "string" ? sql : sql?.text || "";
+      return t.includes("caja") && t.includes("ABIERTA")
+        ? { rows: [{ id_caja: 1, estado: "ABIERTA", monto_inicial: 0, monto_actual: 0 }], rowCount: 1 }
+        : { rows: [], rowCount: 0 };
+    });
   });
 
   const payload = (clave) => ({

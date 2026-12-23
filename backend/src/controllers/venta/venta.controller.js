@@ -134,8 +134,8 @@ class VentaController {
 				err.message?.includes("no encontrado") ||
 				err.message?.includes("Caja cerrada");
 
-			const statusCode = isClientError ? 400 : 500;
-			return res.status(statusCode).json({ error: err.message });
+			const statusCode = err.status || (isClientError ? 400 : 500);
+			return res.status(statusCode).json({ error: err.message, ...(err.codigo ? { codigo: err.codigo } : {}) });
 		}
 	}
 

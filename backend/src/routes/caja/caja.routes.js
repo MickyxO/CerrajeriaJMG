@@ -216,6 +216,8 @@ router.put("/putmontoinicialcaja", requireAuth, CajaController.actualizarMontoIn
  *         description: Gasto registrado correctamente
  *       400:
  *         description: Error de validación
+ *       409:
+ *         description: La caja está cerrada (codigo CAJA_CERRADA)
  *       500:
  *         description: Error interno
  */
@@ -251,6 +253,8 @@ router.post("/postgasto", requireAuth, CajaController.registrarGasto);
  *         description: Movimiento registrado correctamente
  *       400:
  *         description: Error de validación
+ *       409:
+ *         description: La caja está cerrada (codigo CAJA_CERRADA)
  *       500:
  *         description: Error interno
  */

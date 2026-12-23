@@ -107,15 +107,17 @@ class VentaService {
             }
 
             // ---------------------------------------------------------
-            // PASO A: ASEGURAR CAJA ABIERTA (Solo si es Efectivo)
-            // Se asegura ANTES de BEGIN porque getOrCreateCajaAbierta usa otra conexión
-            // y en PostgreSQL now() toma la hora del BEGIN; si se abriera después, fecha_venta
-            // quedaría antes de hora_apertura y la primera venta no contaría en el corte.
+            // PASO A: EXIGIR CAJA ABIERTA
+            // Toda venta la necesita (también con tarjeta o transferencia: si no, no saldría en ningún corte).
+            // Si está cerrada se responde CAJA_CERRADA y el POS pide abrirla con su fondo inicial.
             // ---------------------------------------------------------
             let idCajaActual = null;
-            if (datosVenta.metodoPago === 'Efectivo') {
+            if (datosVenta.metodoPago !== 'Efectivo') {
+                await CajaService.exigirCajaAbierta();
+                await client.query('BEGIN');
+            } else {
                 for (let intento = 0; intento < 2; intento++) {
-                    const cajaActual = await CajaService.getOrCreateCajaAbierta(datosVenta.idUsuario);
+                    const cajaActual = await CajaService.exigirCajaAbierta();
                     idCajaActual = cajaActual.IdCaja;
 
                     await client.query('BEGIN');
@@ -127,15 +129,13 @@ class VentaService {
                         break;
                     }
 
-                    // La caja se cerró entre getOrCreateCajaAbierta y el bloqueo: reintentamos una vez.
+                    // La caja se cerró entre la consulta y el bloqueo: reintentamos una vez.
                     if (intento === 0) {
                         await client.query('ROLLBACK');
                     } else {
                         throw this._errorHttp(409, "La caja se cerró durante el registro de la venta. Intenta nuevamente.");
                     }
                 }
-            } else {
-                await client.query('BEGIN');
             }
 
             // ---------------------------------------------------------
@@ -528,7 +528,7 @@ class VentaService {
                 esEfectivo,
                 conDevolucion,
                 puedeAnular: false,
-                motivoBloqueo: "No hay caja abierta en el sistema. No se puede devolver una venta en efectivo de un corte cerrado.",
+                motivoBloqueo: "La caja está cerrada. Ábrela para poder devolver el efectivo de esta venta.",
                 idCajaDevolucion: null,
                 yaAnulada: false,
             };

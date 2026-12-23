@@ -170,6 +170,8 @@ router.get("/buscarventafecha", requireAuth, VentaController.getByFecha);
  *         description: Venta creada exitosamente
  *       400:
  *         description: Error de validación / reglas de negocio
+ *       409:
+ *         description: La caja está cerrada (codigo CAJA_CERRADA); hay que abrirla con su fondo inicial y reintentar con la misma claveIdempotencia
  *       500:
  *         description: Error interno
  */

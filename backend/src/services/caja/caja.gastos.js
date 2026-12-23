@@ -1,5 +1,5 @@
 const pool = require("../../config/db");
-const { BUSINESS_TZ } = require("./caja.comun");
+const { BUSINESS_TZ, errorCajaCerrada } = require("./caja.comun");
 
 // Gastos y préstamos de cambio: registrar, actualizar y anular.
 // Métodos que se mezclan en el prototipo de CajaService (conservan `this`).
@@ -10,8 +10,8 @@ module.exports = {
 
         if (!Monto || Monto <= 0) throw new Error("El monto del gasto debe ser mayor a 0.");
 
-        // Aseguramos que exista una caja abierta (se auto-abre silenciosamente si no hay)
-        const cajaActual = await this.getOrCreateCajaAbierta(IdUsuario);
+        // Sin caja abierta no se registra: primero hay que abrirla con su fondo inicial
+        const cajaActual = await this.exigirCajaAbierta();
         const idCaja = cajaActual.IdCaja;
 
         const client = await pool.connect();
@@ -20,7 +20,11 @@ module.exports = {
             await client.query('BEGIN');
 
             // Bloqueamos la fila de la caja
-            await client.query("SELECT id_caja FROM caja WHERE id_caja = $1 FOR UPDATE", [idCaja]);
+            const bloqueo = await client.query(
+                "SELECT id_caja FROM caja WHERE id_caja = $1 AND estado = 'ABIERTA' FOR UPDATE",
+                [idCaja]
+            );
+            if (bloqueo.rows.length === 0) throw errorCajaCerrada();
 
             // 1. Insertar el Gasto con el MetodoPago
             const queryMov = `
@@ -66,8 +70,8 @@ module.exports = {
             ? `Préstamo cambio - ${trabajadorNombre}${notaTxt ? ` (${notaTxt})` : ''}`
             : `Devolución préstamo cambio - ${trabajadorNombre}${notaTxt ? ` (${notaTxt})` : ''}`;
 
-        // Aseguramos que exista una caja abierta (se auto-abre silenciosamente si no hay)
-        const cajaActual = await this.getOrCreateCajaAbierta(IdUsuario);
+        // Sin caja abierta no se registra: primero hay que abrirla con su fondo inicial
+        const cajaActual = await this.exigirCajaAbierta();
         const idCaja = cajaActual.IdCaja;
 
         const client = await pool.connect();
@@ -76,7 +80,11 @@ module.exports = {
             await client.query('BEGIN');
 
             // Bloqueamos la fila de la caja
-            await client.query("SELECT id_caja FROM caja WHERE id_caja = $1 FOR UPDATE", [idCaja]);
+            const bloqueo = await client.query(
+                "SELECT id_caja FROM caja WHERE id_caja = $1 AND estado = 'ABIERTA' FOR UPDATE",
+                [idCaja]
+            );
+            if (bloqueo.rows.length === 0) throw errorCajaCerrada();
 
             // 1. Insertar el movimiento en efectivo
             const queryMov = `

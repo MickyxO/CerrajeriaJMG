@@ -1,6 +1,6 @@
 const pool = require("../../config/db");
 const { Caja } = require("../../models/caja/caja.model.js");
-const { BUSINESS_TZ, toIsoDate } = require("./caja.comun");
+const { BUSINESS_TZ, errorCajaCerrada, toIsoDate } = require("./caja.comun");
 
 // Apertura, cierre (manual y automático) y ajuste del monto inicial.
 // Métodos que se mezclan en el prototipo de CajaService (conservan `this`).
@@ -90,7 +90,7 @@ module.exports = {
         }
     },
 
-    async autoCloseOpenCajaIfNeeded() {
+    async autoCloseOpenCajaIfNeeded({ soloDiaPrevio = false } = {}) {
         const cajaAbierta = await this.getCajaAbierta();
         if (!cajaAbierta) return { closed: false };
 
@@ -102,7 +102,7 @@ module.exports = {
 
         const esCajaDeDiaPrevio = fechaApertura < fechaLocal;
         const esMomentoProgramado =
-            fechaApertura === fechaLocal && biz.horaLocal === 23 && biz.minutoLocal >= 59;
+            !soloDiaPrevio && fechaApertura === fechaLocal && biz.horaLocal === 23 && biz.minutoLocal >= 59;
 
         if (!esCajaDeDiaPrevio && !esMomentoProgramado) {
             return { closed: false };
@@ -117,50 +117,15 @@ module.exports = {
         };
     },
 
-    // Obtiene la caja abierta actual o crea una automáticamente (silenciosa / just-in-time)
-    async getOrCreateCajaAbierta(idUsuario = null, montoInicialDefault = 0) {
-        // 1. Cerrar caja anterior si quedó abierta de un día previo
-        await this.autoCloseOpenCajaIfNeeded();
+    // Devuelve la caja abierta o rechaza la operación con CAJA_CERRADA: la caja nunca se abre sola,
+    // quien atiende debe abrirla indicando su fondo inicial.
+    async exigirCajaAbierta() {
+        // Solo se cierra aquí la que quedó de un día previo; el cierre de las 23:59 lo hace el temporizador.
+        await this.autoCloseOpenCajaIfNeeded({ soloDiaPrevio: true });
 
-        // 2. Si ya hay una caja abierta, la devolvemos de inmediato
-        let caja = await this.getCajaAbierta();
-        if (caja) {
-            return caja;
-        }
-
-        // 3. Si no hay caja abierta, la abrimos automáticamente para hoy
-        let userId = idUsuario;
-        if (!userId) {
-            const uRes = await pool.query("SELECT id_usuario FROM usuarios WHERE activo = true ORDER BY id_usuario ASC LIMIT 1");
-            userId = uRes.rows[0]?.id_usuario || null;
-        }
-
-        try {
-            const query = `
-                INSERT INTO caja (fecha_apertura, hora_apertura, monto_inicial, monto_actual, id_usuario_apertura, estado)
-                VALUES (timezone($3, now())::date, timezone('UTC', now()), $1, $1, $2, 'ABIERTA')
-                RETURNING id_caja, fecha_apertura, hora_apertura, monto_inicial, monto_actual, estado, id_usuario_apertura
-            `;
-            const { rows } = await pool.query(query, [montoInicialDefault, userId, BUSINESS_TZ]);
-            const r = rows[0];
-            return new Caja(
-                r.id_caja,
-                r.fecha_apertura,
-                r.hora_apertura,
-                r.monto_inicial,
-                r.monto_actual,
-                r.estado,
-                r.id_usuario_apertura
-            );
-        } catch (err) {
-            // Si hubo concurrencia y otra petición la abrió en el mismo instante
-            if (err.code === '23505') {
-                const cajaExistente = await this.getCajaAbierta();
-                if (cajaExistente) return cajaExistente;
-            }
-            console.error("Error en getOrCreateCajaAbierta: ", err.message);
-            throw err;
-        }
+        const caja = await this.getCajaAbierta();
+        if (!caja) throw errorCajaCerrada();
+        return caja;
     },
 
     // Consulta el estado actual de caja sin abrir una nueva automáticamente

@@ -228,6 +228,9 @@ class CajaController {
             });
 
         } catch (err) {
+            if (err.codigo === "CAJA_CERRADA") {
+                return res.status(err.status).json({ success: false, message: err.message, codigo: err.codigo });
+            }
             return res.status(500).json({ success: false, error: err.message });
         }
     }
@@ -258,6 +261,9 @@ class CajaController {
             });
 
         } catch (err) {
+            if (err.codigo === "CAJA_CERRADA") {
+                return res.status(err.status).json({ success: false, message: err.message, codigo: err.codigo });
+            }
             return res.status(500).json({ success: false, error: err.message });
         }
     }

@@ -55,6 +55,11 @@ describe("Autenticación por sesión", () => {
 
   it("La venta queda a nombre del usuario de la sesión, no del idUsuario del body", async () => {
     validarSpy = jest.spyOn(SesionService, "validar").mockResolvedValue(USUARIO_EMPLEADO);
+    mockPool.query.mockImplementation(async (sql) =>
+      sqlDe(sql).includes("ABIERTA")
+        ? { rows: [{ id_caja: 1, estado: "ABIERTA", monto_inicial: 0, monto_actual: 0 }], rowCount: 1 }
+        : { rows: [], rowCount: 0 }
+    );
     mockClient.query.mockImplementation(async (sql) => {
       const text = sqlDe(sql);
       if (text.includes("INSERT INTO ventas")) return { rows: [{ id_venta: 77, estado: "COMPLETADA" }], rowCount: 1 };

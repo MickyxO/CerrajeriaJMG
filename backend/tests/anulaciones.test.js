@@ -212,7 +212,7 @@ describe("POST /anularventa/:id - Anulación de ventas (mismo día y devolucione
       .send({ idUsuario: 1, motivo: "Producto defectuoso" });
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toContain("caja abierta");
+    expect(res.body.error).toContain("La caja está cerrada");
     const queries = consultas();
     expect(queries).toContain("ROLLBACK");
     expect(queries.find((q) => q.includes("INSERT INTO movimientos_caja"))).toBeUndefined();
