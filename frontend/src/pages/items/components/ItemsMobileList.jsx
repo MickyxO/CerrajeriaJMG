@@ -1,10 +1,10 @@
-import { Copy, Wrench } from "lucide-react";
+import { Copy, History, Wrench } from "lucide-react";
 import { resolveImageUrl } from "../../../utils/image";
 import ImagenMiniatura from "../../../components/common/ImagenMiniatura";
 import { API_URL } from "../../../services/api";
 import { formatMoney } from "../../../utils/formato";
 
-export default function ItemsMobileList({ itemsFiltrados, isLoading, catMap, setZoomSrc, openCountModal, openVincularRefaccionModal, openEditItemModal, openDuplicarItemModal, handleReactivarItem, handleDeleteItem }) {
+export default function ItemsMobileList({ itemsFiltrados, isLoading, catMap, setZoomSrc, openCountModal, openMovimientosItem, openVincularRefaccionModal, openEditItemModal, openDuplicarItemModal, handleReactivarItem, handleDeleteItem }) {
   return (
     <div className="lg:hidden divide-y divide-slate-100">
     {itemsFiltrados.length === 0 && !isLoading && (
@@ -155,6 +155,20 @@ export default function ItemsMobileList({ itemsFiltrados, isLoading, catMap, set
               >
                 <Wrench className="h-3.5 w-3.5 text-purple-600" />
                 <span>{item.IdItemRefaccion ? `Refacción (x${item.CantidadRefaccion || 1})` : "+ Refacción"}</span>
+              </button>
+            )}
+
+            {/* Movimientos (solo productos físicos) */}
+            {!esServicio && (
+              <button
+                type="button"
+                onClick={() => openMovimientosItem(item)}
+                title={`Ver movimientos de ${item.Nombre}`}
+                aria-label={`Movimientos de ${item.Nombre}`}
+                className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 active:scale-95 cursor-pointer"
+              >
+                <History className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                <span>Movimientos</span>
               </button>
             )}
 

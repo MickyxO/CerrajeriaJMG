@@ -164,16 +164,22 @@ export default function CategoriaPreciosSection({ form }) {
 
         {activeTab !== "SERVICIO" && (
           <div className="flex flex-col gap-1">
-            <label className="font-bold text-slate-700">Costo Referencia ($)</label>
+            <label htmlFor="item-costo-referencia" className="font-bold text-slate-700">
+              Costo (opcional)
+            </label>
             <input
+              id="item-costo-referencia"
               type="number"
               step="0.01"
               min="0"
-              placeholder="0.00"
+              placeholder="Sin costo"
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:bg-white focus:outline-none"
               value={costoReferencia}
               onChange={(e) => setCostoReferencia(e.target.value)}
             />
+            <p className="text-[11px] font-medium text-slate-500">
+              Déjalo vacío si no lo sabes.
+            </p>
           </div>
         )}
       </div>

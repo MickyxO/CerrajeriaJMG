@@ -87,6 +87,69 @@ describe("Validador de Items - Reglas de Negocio y Sanitización", () => {
       });
     }).toThrow("El precio de venta no puede ser menor a 0.");
   });
+
+  test("Al crear, CostoReferencia ausente, vacío, null o 0 se normaliza a null", () => {
+    const base = { Nombre: "Llave Honda", IdCategoria: 1, PrecioVenta: 120 };
+
+    expect(validateCreateItem({ ...base }).CostoReferencia).toBeNull();
+    expect(validateCreateItem({ ...base, CostoReferencia: null }).CostoReferencia).toBeNull();
+    expect(validateCreateItem({ ...base, CostoReferencia: "" }).CostoReferencia).toBeNull();
+    expect(validateCreateItem({ ...base, CostoReferencia: "   " }).CostoReferencia).toBeNull();
+    expect(validateCreateItem({ ...base, CostoReferencia: 0 }).CostoReferencia).toBeNull();
+    expect(validateCreateItem({ ...base, CostoReferencia: "0" }).CostoReferencia).toBeNull();
+    expect(validateCreateItem({ ...base, CostoReferencia: "0.00" }).CostoReferencia).toBeNull();
+    expect(validateCreateItem({ ...base, CostoReferencia: 45.5 }).CostoReferencia).toBe(45.5);
+    expect(validateCreateItem({ ...base, CostoReferencia: "45.50" }).CostoReferencia).toBe(45.5);
+  });
+
+  test("Al crear, CostoReferencia negativo o texto inválido lanza error", () => {
+    const base = { Nombre: "Llave Honda", IdCategoria: 1, PrecioVenta: 120 };
+
+    expect(() => validateCreateItem({ ...base, CostoReferencia: -5 })).toThrow(
+      "El costo de referencia no puede ser menor a 0."
+    );
+    expect(() => validateCreateItem({ ...base, CostoReferencia: "abc" })).toThrow(
+      "El costo de referencia debe ser un valor numérico válido."
+    );
+  });
+
+  test("Al actualizar, CostoReferencia vacío, null o 0 pasa a null; ausente no se incluye; negativo o texto falla", () => {
+    expect(validateUpdateItem({ Nombre: "Llave Actualizada" }).CostoReferencia).toBeUndefined();
+    expect(validateUpdateItem({ CostoReferencia: null }).CostoReferencia).toBeNull();
+    expect(validateUpdateItem({ CostoReferencia: "" }).CostoReferencia).toBeNull();
+    expect(validateUpdateItem({ CostoReferencia: "   " }).CostoReferencia).toBeNull();
+    expect(validateUpdateItem({ CostoReferencia: 0 }).CostoReferencia).toBeNull();
+    expect(validateUpdateItem({ CostoReferencia: "0.00" }).CostoReferencia).toBeNull();
+    expect(validateUpdateItem({ CostoReferencia: 45.5 }).CostoReferencia).toBe(45.5);
+    expect(validateUpdateItem({ CostoReferencia: "45.50" }).CostoReferencia).toBe(45.5);
+
+    expect(() => validateUpdateItem({ CostoReferencia: -1 })).toThrow(
+      "El costo de referencia no puede ser menor a 0."
+    );
+    expect(() => validateUpdateItem({ CostoReferencia: "texto" })).toThrow(
+      "El costo de referencia debe ser un valor numérico válido."
+    );
+  });
+
+  test("Los demás campos numéricos conservan su comportamiento previo (parseNumber sin cambios)", () => {
+    const creado = validateCreateItem({
+      Nombre: "Forja Residencial",
+      IdCategoria: 1,
+      PrecioVenta: 0,
+      StockActual: "",
+      StockMinimo: "",
+    });
+    expect(creado.PrecioVenta).toBe(0);
+    expect(creado.StockActual).toBe(0);
+    expect(creado.StockMinimo).toBe(2);
+
+    const actualizado = validateUpdateItem({
+      PrecioVenta: 0,
+      StockMinimo: "",
+    });
+    expect(actualizado.PrecioVenta).toBe(0);
+    expect(actualizado.StockMinimo).toBe(0);
+  });
 });
 
 describe("Endpoint GET /items/verificar-nombre", () => {

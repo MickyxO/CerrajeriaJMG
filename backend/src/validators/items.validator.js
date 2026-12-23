@@ -36,6 +36,23 @@ function parseNumber(value, fieldName, { min = 0, required = false, allowFloat =
     return num;
 }
 
+function parseCostoReferencia(value) {
+    if (value === undefined || value === null) return null;
+    if (typeof value === "string" && value.trim() === "") return null;
+    if (typeof value === "boolean") {
+        throw new Error("El costo de referencia debe ser un valor numérico válido.");
+    }
+    const num = Number(value);
+    if (!Number.isFinite(num) || Number.isNaN(num)) {
+        throw new Error("El costo de referencia debe ser un valor numérico válido.");
+    }
+    if (num < 0) {
+        throw new Error("El costo de referencia no puede ser menor a 0.");
+    }
+    if (num === 0) return null;
+    return num;
+}
+
 /**
  * Valida y sanitiza los datos para la creación de un nuevo item
  * @param {Object} datos - Payload recibido en POST /postitem
@@ -72,9 +89,9 @@ function validateCreateItem(datos) {
         errors.push(e.message);
     }
 
-    let costoReferencia = 0;
+    let costoReferencia = null;
     try {
-        costoReferencia = parseNumber(datos.CostoReferencia, "El costo de referencia", { min: 0, required: false });
+        costoReferencia = parseCostoReferencia(datos.CostoReferencia);
     } catch (e) {
         errors.push(e.message);
     }
@@ -230,7 +247,7 @@ function validateUpdateItem(datos) {
 
     if (datos.CostoReferencia !== undefined) {
         try {
-            sanitized.CostoReferencia = parseNumber(datos.CostoReferencia, "El costo de referencia", { min: 0, required: false });
+            sanitized.CostoReferencia = parseCostoReferencia(datos.CostoReferencia);
         } catch (e) {
             errors.push(e.message);
         }

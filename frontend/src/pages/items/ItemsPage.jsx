@@ -29,16 +29,38 @@ export default function ItemsPage() {
 
   // Tabs: ITEMS | CATEGORIAS | KARDEX
   const [activeTab, setActiveTab] = useState("ITEMS");
+  const [kardexItemId, setKardexItemId] = useState(null);
 
   // Datos principales (items, categorías, kardex)
-  const { isLoading, error, items, setItems, categorias, movimientos, movsLoading, loadAll, loadMovimientos } =
-    useItemsData(activeTab);
+  const {
+    isLoading,
+    error,
+    items,
+    setItems,
+    categorias,
+    movimientos,
+    movsLoading,
+    movsError,
+    loadAll,
+    loadMovimientos,
+  } = useItemsData(activeTab, kardexItemId);
+
+  const kardexSelectedItem =
+    kardexItemId == null
+      ? null
+      : items.find((it) => Number(it.IdItem ?? it.id_item) === Number(kardexItemId)) || null;
+
+  const openMovimientosItem = (item) => {
+    const id = Number(item?.IdItem ?? item?.id_item);
+    if (!Number.isInteger(id) || id <= 0) return;
+    setKardexItemId(id);
+    setActiveTab("KARDEX");
+  };
 
   // Filtros de Items + Picker de categorías
   const filtros = useItemsFiltros(items, categorias);
   const {
     filtroStock,
-    setFiltroStock,
     selectedCategoria,
     setSelectedCategoria,
     filtroMacro,
@@ -51,6 +73,7 @@ export default function ItemsPage() {
     setCatPickerMacro,
     countPorCategoria,
     categoriasParaPicker,
+    toggleFiltroStockDesdeKpi,
     itemsFiltrados,
     metricas,
   } = filtros;
@@ -123,10 +146,14 @@ export default function ItemsPage() {
       (prev || []).map((it) => {
         const cambio = porId.get(Number(it.IdItem ?? it.id_item));
         if (!cambio) return it;
+        const costoActualizado =
+          cambio.CostoNuevo !== undefined && cambio.CostoNuevo !== cambio.CostoAnterior
+            ? cambio.CostoNuevo
+            : it.CostoReferencia;
         return {
           ...it,
           StockActual: cambio.StockActual ?? it.StockActual,
-          CostoReferencia: cambio.CostoNuevo ?? it.CostoReferencia,
+          CostoReferencia: costoActualizado,
         };
       })
     );
@@ -175,7 +202,7 @@ export default function ItemsPage() {
         metricas={metricas}
         filtroStock={filtroStock}
         setActiveTab={setActiveTab}
-        setFiltroStock={setFiltroStock}
+        toggleFiltroStockDesdeKpi={toggleFiltroStockDesdeKpi}
       />
 
       {/* 3. TABS PRINCIPALES */}
@@ -189,6 +216,7 @@ export default function ItemsPage() {
           isLoading={isLoading}
           setZoomSrc={setZoomSrc}
           openCountModal={openCountModal}
+          openMovimientosItem={openMovimientosItem}
           openVincularRefaccionModal={openVincularRefaccionModal}
           openEditItemModal={openEditItemModal}
           openDuplicarItemModal={openDuplicarItemModal}
@@ -211,7 +239,16 @@ export default function ItemsPage() {
 
       {/* TAB 3: HISTORIAL DE MOVIMIENTOS (KARDEX) */}
       {activeTab === "KARDEX" && (
-        <KardexTab movimientos={movimientos} movsLoading={movsLoading} loadMovimientos={loadMovimientos} />
+        <KardexTab
+          items={items}
+          selectedItem={kardexSelectedItem}
+          onSelectItem={(it) => setKardexItemId(Number(it.IdItem ?? it.id_item))}
+          onClearItem={() => setKardexItemId(null)}
+          movimientos={movimientos}
+          movsLoading={movsLoading}
+          movsError={movsError}
+          loadMovimientos={loadMovimientos}
+        />
       )}
 
       {/* MODAL: CONTEO FÍSICO RÁPIDO & ESPECÍFICO */}
