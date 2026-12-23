@@ -92,7 +92,7 @@ export default function VentaDetallePage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 p-4 sm:p-6 lg:p-8 space-y-6">
+    <div className="min-h-screen bg-slate-50 text-slate-800 p-0 sm:p-6 lg:p-8 space-y-6">
       {/* Cabecera */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-200 shadow-sm print:hidden">
         <div className="flex items-center gap-3">
@@ -223,11 +223,11 @@ export default function VentaDetallePage() {
       {!isLoading && !error && venta && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           {/* Formato Ticket Recibo (8 columnas) */}
-          <div className="xl:col-span-8 bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm space-y-6">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+          <div className="xl:col-span-8 bg-white p-4 sm:p-8 rounded-3xl border border-slate-200 shadow-sm space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
               <span className="font-black text-slate-900 text-lg">Productos Facturados</span>
               <span
-                className={`text-xs font-black px-3 py-1 rounded-full border ${
+                className={`text-xs font-black px-3 py-1 rounded-full border shrink-0 ${
                   isAnulada
                     ? "bg-rose-50 text-rose-700 border-rose-200"
                     : "bg-emerald-50 text-emerald-700 border-emerald-200"
@@ -237,36 +237,64 @@ export default function VentaDetallePage() {
               </span>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-black text-xs uppercase tracking-wider">
-                  <tr>
-                    <th className="py-3 px-4">Producto / Servicio</th>
-                    <th className="py-3 px-4 text-right">Cantidad</th>
-                    <th className="py-3 px-4 text-right">Precio Unitario</th>
-                    <th className="py-3 px-4 text-right">Subtotal</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
+            {lineas.length === 0 ? (
+              <div className="p-6 text-center text-sm text-slate-400 font-medium bg-slate-50 rounded-2xl border border-slate-200">
+                Sin productos
+              </div>
+            ) : (
+              <>
+                {/* Vista móvil (< sm): lista sin desplazamiento horizontal */}
+                <ul className="sm:hidden divide-y divide-slate-100">
                   {lineas.map((l, idx) => (
-                    <tr key={idx} className="hover:bg-slate-50/80">
-                      <td className="py-3.5 px-4 font-bold text-slate-900">
+                    <li key={idx} className="py-3 first:pt-0 last:pb-0 space-y-1">
+                      <div className="font-bold text-sm text-slate-900 break-words">
                         {l.nombre_producto || "Producto"}
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-black text-slate-700">
-                        {l.cantidad}
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-semibold text-slate-600">
-                        {formatMoney(l.precio_unitario)}
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-black text-slate-900">
-                        {formatMoney(l.subtotal)}
-                      </td>
-                    </tr>
+                      </div>
+                      <div className="flex items-baseline justify-between gap-3 text-xs">
+                        <span className="font-semibold text-slate-500">
+                          {l.cantidad} × {formatMoney(l.precio_unitario)}
+                        </span>
+                        <span className="font-black text-sm text-slate-900 shrink-0 tabular-nums">
+                          {formatMoney(l.subtotal)}
+                        </span>
+                      </div>
+                    </li>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </ul>
+
+                {/* Vista tablet/escritorio (≥ sm): tabla */}
+                <div className="hidden sm:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-sm">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-black text-xs uppercase tracking-wider">
+                      <tr>
+                        <th className="py-3 px-4">Producto / Servicio</th>
+                        <th className="py-3 px-4 text-right">Cantidad</th>
+                        <th className="py-3 px-4 text-right">Precio Unitario</th>
+                        <th className="py-3 px-4 text-right">Subtotal</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {lineas.map((l, idx) => (
+                        <tr key={idx} className="hover:bg-slate-50/80">
+                          <td className="py-3.5 px-4 font-bold text-slate-900">
+                            {l.nombre_producto || "Producto"}
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-black text-slate-700">
+                            {l.cantidad}
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-semibold text-slate-600">
+                            {formatMoney(l.precio_unitario)}
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-black text-slate-900">
+                            {formatMoney(l.subtotal)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
           </div>
 
           {/* Resumen Financiero Lateral (4 columnas) */}
