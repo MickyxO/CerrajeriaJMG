@@ -1,11 +1,15 @@
-import { Receipt } from "lucide-react";
+import { CalendarRange, Receipt } from "lucide-react";
 import { formatFechaHoraDetallada, formatMoney } from "../../../utils/formato";
 import { DetalleAnulacionTicket, EtiquetaEstadoTicket } from "./EstadoTicket";
+import { obtenerClienteVisible } from "../hooks/useVentasLista";
 
 export default function TicketsTabla({
   ventas,
   isLoading,
   abrirTicket,
+  mensajeVacio,
+  mostrarBuscarTodas,
+  onBuscarTodas,
 }) {
   return (
     <div className="hidden xl:block overflow-x-auto">
@@ -27,10 +31,22 @@ export default function TicketsTabla({
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {!isLoading && ventas.length === 0 ? (
+          {!isLoading && ventas.length === 0 && mensajeVacio ? (
             <tr>
-              <td colSpan={5} className="py-12 text-center text-sm text-slate-400 font-medium">
-                No se encontraron tickets con los filtros aplicados.
+              <td colSpan={5} className="py-12 px-4 text-center">
+                <div className="flex flex-col items-center gap-3">
+                  <p className="text-sm text-slate-500 font-medium">{mensajeVacio}</p>
+                  {mostrarBuscarTodas && (
+                    <button
+                      type="button"
+                      onClick={onBuscarTodas}
+                      className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold text-xs border border-blue-200 transition-colors cursor-pointer"
+                    >
+                      <CalendarRange className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>Buscar en todas las fechas</span>
+                    </button>
+                  )}
+                </div>
               </td>
             </tr>
           ) : null}
@@ -38,6 +54,7 @@ export default function TicketsTabla({
           {ventas.map((v) => {
             const concepto = v.Concepto || "Venta en mostrador";
             const metodoPago = v.MetodoPago || "Efectivo";
+            const clienteVisible = obtenerClienteVisible(v);
 
             return (
               <tr key={v.IdVenta} className="hover:bg-slate-50/80 transition-colors">
@@ -58,6 +75,14 @@ export default function TicketsTabla({
                   >
                     {concepto}
                   </p>
+                  {clienteVisible && (
+                    <p
+                      className="mt-0.5 text-xs font-medium text-slate-500 truncate"
+                      title={clienteVisible}
+                    >
+                      Cliente: {clienteVisible}
+                    </p>
+                  )}
                   <DetalleAnulacionTicket venta={v} className="mt-1" />
                 </td>
 

@@ -6,6 +6,9 @@ export default function ListadoTickets({
   isLoading,
   error,
   abrirTicket,
+  mensajeVacio,
+  mostrarBuscarTodas,
+  onBuscarTodas,
 }) {
   return (
     <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden print:hidden">
@@ -25,9 +28,23 @@ export default function ListadoTickets({
         </div>
       )}
 
-      <TicketsCards ventas={ventas} isLoading={isLoading} abrirTicket={abrirTicket} />
+      <TicketsCards
+        ventas={ventas}
+        isLoading={isLoading}
+        abrirTicket={abrirTicket}
+        mensajeVacio={mensajeVacio}
+        mostrarBuscarTodas={mostrarBuscarTodas}
+        onBuscarTodas={onBuscarTodas}
+      />
 
-      <TicketsTabla ventas={ventas} isLoading={isLoading} abrirTicket={abrirTicket} />
+      <TicketsTabla
+        ventas={ventas}
+        isLoading={isLoading}
+        abrirTicket={abrirTicket}
+        mensajeVacio={mensajeVacio}
+        mostrarBuscarTodas={mostrarBuscarTodas}
+        onBuscarTodas={onBuscarTodas}
+      />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { formatMoney } from "../../../utils/formato";
 
 export default function ResumenTickets({
   metricas,
+  enTodasLasFechas = false,
 }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 print:hidden">
@@ -40,7 +41,7 @@ export default function ResumenTickets({
           {metricas.totalTickets}
         </div>
         <div className="text-xs text-slate-500 font-medium mt-2">
-          En el rango de fechas seleccionado
+          {enTodasLasFechas ? "En todas las fechas" : "En el rango de fechas seleccionado"}
         </div>
       </div>
 
