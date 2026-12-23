@@ -30,16 +30,123 @@ function tieneCostoProducto(item) {
 function resolverBadgeRotacion(diasSinRotacion) {
   const esNunca = String(diasSinRotacion).toLowerCase() === "nunca";
   if (esNunca) {
-    return { variant: "purple", texto: "Nunca vendido", esNunca: true };
+    return {
+      variant: "purple",
+      texto: "Nunca vendido",
+      esNunca: true,
+      claseIcono: "text-purple-600",
+    };
   }
   const diasNumero = Number(diasSinRotacion);
   if (diasNumero >= 180) {
-    return { variant: "danger", texto: `${diasSinRotacion} días`, esNunca: false };
+    return {
+      variant: "danger",
+      texto: `${diasSinRotacion} días`,
+      esNunca: false,
+      claseIcono: "text-rose-600",
+    };
   }
   if (diasNumero >= 90) {
-    return { variant: "warning", texto: `${diasSinRotacion} días`, esNunca: false };
+    return {
+      variant: "warning",
+      texto: `${diasSinRotacion} días`,
+      esNunca: false,
+      claseIcono: "text-amber-600",
+    };
   }
-  return { variant: "info", texto: `${diasSinRotacion} días`, esNunca: false };
+  return {
+    variant: "info",
+    texto: `${diasSinRotacion} días`,
+    esNunca: false,
+    claseIcono: "text-blue-600",
+  };
+}
+
+function formatFechaUltimaVenta(fecha) {
+  if (!fecha) return null;
+  const d = new Date(fecha);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleDateString("es-MX", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function BadgeExistenciasStock({ stockActual }) {
+  return (
+    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 text-slate-800 font-extrabold text-sm border border-slate-200 whitespace-nowrap">
+      {stockActual}
+      <span className="text-xs font-semibold text-slate-500">pzas</span>
+    </span>
+  );
+}
+
+function BloqueDineroDetenido({ item, umbralAlerta, align = "right" }) {
+  const tieneCosto = tieneCostoProducto(item);
+  const capital = tieneCosto ? Number(item.capital_estancado || 0) : null;
+  const esCritico = tieneCosto && capital >= umbralAlerta;
+  const alineacion = align === "right" ? "items-end text-right" : "items-start text-left";
+
+  if (!tieneCosto) {
+    return (
+      <span className="font-semibold text-slate-400 text-xs whitespace-nowrap">
+        Sin costo
+      </span>
+    );
+  }
+
+  return (
+    <div className={`inline-flex flex-col ${alineacion}`}>
+      {esCritico ? (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-rose-50 text-rose-600 font-black text-sm border border-rose-200 shadow-2xs whitespace-nowrap">
+          <ShieldAlert className="h-3.5 w-3.5 text-rose-500 shrink-0" />
+          {formatMoney(capital)}
+        </span>
+      ) : (
+        <span className="font-extrabold text-slate-800 text-sm whitespace-nowrap">
+          {formatMoney(capital)}
+        </span>
+      )}
+      <span className="text-xs font-medium text-slate-500 mt-0.5 whitespace-nowrap">
+        Costo: {formatMoney(item.costo_referencia)} c/u
+      </span>
+      {esCritico && (
+        <span className="text-xs font-semibold text-rose-600 whitespace-nowrap">
+          Alerta &gt; {formatMoney(umbralAlerta)}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function EstadoRotacion({ diasSinRotacion, ultimaFechaVenta, align = "center" }) {
+  const badgeRotacion = resolverBadgeRotacion(diasSinRotacion);
+  const fechaFormateada = badgeRotacion.esNunca ? null : formatFechaUltimaVenta(ultimaFechaVenta);
+  const alineacion =
+    align === "left"
+      ? "items-start text-left"
+      : align === "right"
+      ? "items-end text-right"
+      : "items-center text-center";
+
+  return (
+    <div className={`inline-flex flex-col gap-1 ${alineacion}`}>
+      <Badge variant={badgeRotacion.variant} className="whitespace-nowrap">
+        {badgeRotacion.esNunca ? (
+          <AlertTriangle className={`h-3.5 w-3.5 shrink-0 ${badgeRotacion.claseIcono}`} />
+        ) : (
+          <Clock className={`h-3.5 w-3.5 shrink-0 ${badgeRotacion.claseIcono}`} />
+        )}
+        {badgeRotacion.texto}
+      </Badge>
+      {fechaFormateada && (
+        <span className="text-xs text-slate-500 font-medium whitespace-nowrap">
+          {fechaFormateada}
+        </span>
+      )}
+    </div>
+  );
 }
 
 // ============================================================================
@@ -60,7 +167,7 @@ export function Card({ className = "", children, ...props }) {
 export function CardHeader({ className = "", children, ...props }) {
   return (
     <div
-      className={`flex flex-col space-y-1.5 p-6 border-b border-slate-100 ${className}`}
+      className={`flex flex-col p-4 sm:p-6 border-b border-slate-100 ${className}`}
       {...props}
     >
       {children}
@@ -246,15 +353,15 @@ export default function InventarioReporte({
   return (
     <Card className="w-full bg-white shadow-sm border border-slate-200">
       {/* ENCABEZADO DE LA TARJETA */}
-      <CardHeader className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5">
-        <div className="flex items-start gap-3">
+      <CardHeader className="sm:flex-row sm:flex-wrap sm:items-start xl:items-center sm:justify-between gap-4">
+        <div className="flex items-start gap-3 min-w-0 flex-1 basis-[280px]">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 border border-rose-100 shadow-sm">
             <PackageX className="h-6 w-6" />
           </div>
-          <div>
+          <div className="min-w-0">
             <CardTitle className="text-slate-900 font-extrabold flex items-center gap-2 flex-wrap">
               Productos con Menos Movimiento
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black bg-rose-50 text-rose-700 border border-rose-200">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap">
                 Stock Estancado
               </span>
             </CardTitle>
@@ -265,8 +372,8 @@ export default function InventarioReporte({
         </div>
 
         {/* FILTRO, RESUMEN GLOBAL Y RECARGAR */}
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="w-44">
+        <div className="flex flex-wrap items-center gap-3 min-w-0 max-w-full">
+          <div className="w-44 max-w-full">
             <Select
               value={selectedMinDias}
               onValueChange={(val) => setSelectedMinDias(Number(val))}
@@ -280,32 +387,32 @@ export default function InventarioReporte({
             type="button"
             onClick={fetchStockEstancado}
             disabled={loading}
-            className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-all cursor-pointer border border-transparent hover:border-slate-200 active:scale-95 disabled:opacity-50"
+            className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-all cursor-pointer border border-transparent hover:border-slate-200 active:scale-95 disabled:opacity-50"
             title="Actualizar datos"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-blue-600" : ""}`} />
           </button>
 
           {totalProductos > 0 && (
-            <div className="flex items-center gap-3 bg-slate-50 px-4 py-2 rounded-2xl border border-slate-200">
+            <div className="flex flex-wrap items-center gap-3 bg-slate-50 px-3.5 py-2 rounded-2xl border border-slate-200 max-w-full">
               <div className="text-right">
-                <span className="block text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                <span className="block text-[11px] font-black text-slate-400 uppercase tracking-wider">
                   Dinero detenido
                 </span>
-                <span className={`text-sm font-black flex items-center justify-end gap-1 ${claseDineroDetenido}`}>
-                  <Coins className={`h-4 w-4 ${totalProductos > 0 && productosConCosto === 0 ? "text-slate-400" : "text-rose-500"}`} />
+                <span className={`text-sm font-black flex items-center justify-end gap-1 whitespace-nowrap ${claseDineroDetenido}`}>
+                  <Coins className={`h-4 w-4 shrink-0 ${totalProductos > 0 && productosConCosto === 0 ? "text-slate-400" : "text-rose-500"}`} />
                   {textoDineroDetenido}
                 </span>
-                <span className="block text-[10px] font-semibold text-slate-500">
+                <span className="block text-[11px] font-semibold text-slate-500">
                   {textoCoberturaCosto}
                 </span>
               </div>
               <div className="h-9 w-px bg-slate-200" />
               <div className="text-left">
-                <span className="block text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                <span className="block text-[11px] font-black text-slate-400 uppercase tracking-wider">
                   Piezas
                 </span>
-                <span className="text-sm font-black text-slate-800">
+                <span className="text-sm font-black text-slate-800 whitespace-nowrap">
                   {totalUnidades}
                 </span>
               </div>
@@ -318,11 +425,11 @@ export default function InventarioReporte({
       <CardContent className="p-0">
         {/* 1. ESTADO DE ERROR */}
         {error && (
-          <div className="m-5 p-4 bg-rose-50 text-rose-700 rounded-2xl border border-rose-200 text-xs font-semibold flex items-center justify-between">
+          <div className="m-5 p-4 bg-rose-50 text-rose-700 rounded-2xl border border-rose-200 text-xs font-semibold flex items-center justify-between gap-3">
             <span>{error}</span>
             <button
               onClick={fetchStockEstancado}
-              className="text-xs font-bold underline hover:text-rose-900 cursor-pointer"
+              className="text-xs font-bold underline hover:text-rose-900 cursor-pointer whitespace-nowrap"
             >
               Reintentar
             </button>
@@ -357,100 +464,88 @@ export default function InventarioReporte({
           </div>
         ) : (
           <div className={actualizando ? "opacity-60 transition-opacity" : "transition-opacity"}>
-            {/* VISTA MÓVIL: TARJETAS RESPONSIVAS (< md) - NUNCA SE RECORTA */}
-            <div className="md:hidden divide-y divide-slate-100 bg-white">
-              {items.map((item) => {
+            {/* VISTA TARJETAS (< xl, 2 columnas desde md) */}
+            <div className="xl:hidden grid grid-cols-1 md:grid-cols-2 gap-3 p-4 bg-slate-50/40">
+              {items.map((item, idx) => {
                 const tieneCosto = tieneCostoProducto(item);
                 const capital = tieneCosto ? Number(item.capital_estancado || 0) : null;
                 const esCritico = tieneCosto && capital >= umbralAlerta;
-                const badgeRotacion = resolverBadgeRotacion(item.dias_sin_rotacion);
+                const categoria = item.categoria || "Sin categoría";
 
                 return (
                   <div
                     key={item.id_item}
-                    className="p-4 space-y-3 transition-colors hover:bg-slate-50/80"
+                    className={`rounded-2xl border bg-white p-4 flex flex-col justify-between gap-3 transition-colors hover:bg-slate-50/80 ${
+                      esCritico ? "border-rose-200/80" : "border-slate-200"
+                    }`}
                   >
-                    {/* Fila superior: Nombre, Categoría y Badge Días sin Venta */}
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <div
-                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${
-                            esCritico
-                              ? "bg-rose-50 text-rose-600 border-rose-200"
-                              : "bg-slate-100 text-slate-600 border-slate-200"
-                          }`}
-                        >
-                          <KeyRound className="h-4 w-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <h4 className="font-bold text-sm text-slate-900 truncate">
-                            {item.producto}
-                          </h4>
-                          <span className="text-[11px] font-semibold text-slate-400">
-                            {item.categoria || "Sin categoría"} • #{item.id_item}
-                          </span>
-                        </div>
+                    {/* Fila superior: Número, Nombre y Categoría */}
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <div
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+                          esCritico
+                            ? "bg-rose-50 text-rose-600 border-rose-200"
+                            : "bg-slate-100 text-slate-600 border-slate-200"
+                        }`}
+                      >
+                        <KeyRound className="h-4 w-4" />
                       </div>
-
-                      <div className="shrink-0">
-                        <Badge variant={badgeRotacion.variant}>{badgeRotacion.texto}</Badge>
+                      <div className="min-w-0 flex-1">
+                        <h4
+                          className="font-bold text-sm text-slate-900 line-clamp-2 break-words"
+                          title={item.producto}
+                        >
+                          <span className="text-slate-400 font-bold mr-1.5">#{idx + 1}</span>
+                          {item.producto}
+                        </h4>
+                        <p
+                          className="text-xs font-medium text-slate-500 line-clamp-2 break-words mt-0.5"
+                          title={`${categoria} • ID #${item.id_item}`}
+                        >
+                          <span className="text-slate-600">{categoria}</span>
+                          <span className="mx-1 text-slate-400">•</span>
+                          <span className="text-slate-400 whitespace-nowrap">
+                            ID #{item.id_item}
+                          </span>
+                        </p>
                       </div>
                     </div>
 
-                    {/* Fila media: Métricas financieras en pill boxes */}
-                    <div className="grid grid-cols-2 gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-100 text-xs">
+                    {/* Fila media: Existencias y Dinero detenido */}
+                    <div className="flex flex-wrap items-start justify-between gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-100">
                       <div>
-                        <span className="block text-[10px] font-bold text-slate-400 uppercase">
-                          Stock Físico
+                        <span className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
+                          Existencias
                         </span>
-                        <span className="font-black text-slate-800 text-xs">
-                          {item.stock_actual} pzas{" "}
-                          {tieneCosto ? (
-                            <span className="text-[10px] text-slate-400 font-medium">
-                              (@{formatMoney(item.costo_referencia)})
-                            </span>
-                          ) : (
-                            <span className="text-[10px] text-slate-400 font-medium">
-                              (Sin costo)
-                            </span>
-                          )}
-                        </span>
+                        <BadgeExistenciasStock stockActual={item.stock_actual} />
                       </div>
                       <div className="text-right">
-                        <span className="block text-[10px] font-bold text-slate-400 uppercase">
+                        <span className="block text-[11px] font-bold text-slate-500 uppercase mb-1">
                           Dinero detenido
                         </span>
-                        {tieneCosto ? (
-                          <span
-                            className={`font-black text-xs ${
-                              esCritico ? "text-rose-600" : "text-slate-800"
-                            }`}
-                          >
-                            {formatMoney(capital)}
-                          </span>
-                        ) : (
-                          <span className="font-semibold text-xs text-slate-400">
-                            Sin costo
-                          </span>
-                        )}
+                        <BloqueDineroDetenido
+                          item={item}
+                          umbralAlerta={umbralAlerta}
+                          align="right"
+                        />
                       </div>
                     </div>
 
-                    {/* Fila inferior: Última venta y botón Ver Detalle */}
-                    <div className="flex items-center justify-between text-xs pt-0.5">
-                      <span className="text-[11px] text-slate-400 font-medium">
-                        {item.ultima_fecha_venta
-                          ? `Última venta: ${new Date(item.ultima_fecha_venta).toLocaleDateString("es-MX")}`
-                          : "Sin registro de venta previa"}
-                      </span>
+                    {/* Fila inferior: Sin venderse y botón Ver */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                      <EstadoRotacion
+                        diasSinRotacion={item.dias_sin_rotacion}
+                        ultimaFechaVenta={item.ultima_fecha_venta}
+                        align="left"
+                      />
                       {onSelectItem && (
                         <button
                           type="button"
                           onClick={() => onSelectItem(item.id_item)}
-                          className="inline-flex items-center gap-1 px-3 py-1 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 font-bold rounded-xl transition-all cursor-pointer border border-slate-200 text-xs active:scale-95"
+                          className="inline-flex min-h-[44px] items-center gap-1 px-3.5 py-2 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 font-bold rounded-xl transition-all cursor-pointer border border-slate-200 text-xs whitespace-nowrap active:scale-95"
                         >
-                          <span>Ver detalle</span>
-                          <ChevronRight className="h-3 w-3" />
+                          <span>Ver</span>
+                          <ChevronRight className="h-3.5 w-3.5" />
                         </button>
                       )}
                     </div>
@@ -459,19 +554,18 @@ export default function InventarioReporte({
               })}
             </div>
 
-            {/* VISTA DESKTOP: TABLA HORIZONTAL AMPLIA (≥ md) */}
-            <div className="hidden md:block overflow-x-auto">
+            {/* VISTA DESKTOP: TABLA (≥ xl) */}
+            <div className="hidden xl:block overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-600 text-xs font-black uppercase tracking-wider">
-                    <th className="py-3.5 px-4 text-center">#</th>
-                    <th className="py-3.5 px-5">Producto & Categoría</th>
-                    <th className="py-3.5 px-4 text-center">Stock Actual</th>
-                    <th className="py-3.5 px-4 text-right">Costo Unitario</th>
-                    <th className="py-3.5 px-5 text-right">Dinero detenido</th>
-                    <th className="py-3.5 px-5 text-center">Días sin Rotación</th>
-                    <th className="py-3.5 px-4 text-center">Última Venta</th>
-                    {onSelectItem && <th className="py-3.5 px-4 text-center">Acción</th>}
+                  <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-600 text-xs font-black uppercase tracking-wide">
+                    <th className="py-3.5 px-3">Producto y categoría</th>
+                    <th className="py-3.5 px-3 text-center whitespace-nowrap">Existencias</th>
+                    <th className="py-3.5 px-3 text-right whitespace-nowrap">Dinero detenido</th>
+                    <th className="py-3.5 px-3 text-center whitespace-nowrap">Sin venderse</th>
+                    {onSelectItem && (
+                      <th className="py-3.5 px-3 text-center whitespace-nowrap">Acción</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -479,128 +573,80 @@ export default function InventarioReporte({
                     const tieneCosto = tieneCostoProducto(item);
                     const capital = tieneCosto ? Number(item.capital_estancado || 0) : null;
                     const esCritico = tieneCosto && capital >= umbralAlerta;
-                    const badgeRotacion = resolverBadgeRotacion(item.dias_sin_rotacion);
+                    const categoria = item.categoria || "Sin categoría";
 
                     return (
                       <tr
                         key={item.id_item}
                         className="group transition-colors hover:bg-slate-50/90"
                       >
-                        {/* 1. INDEX */}
-                        <td className="py-4 px-4 text-center font-bold text-slate-400 text-xs">
-                          #{idx + 1}
-                        </td>
-
-                        {/* 2. PRODUCTO */}
-                        <td className="py-4 px-5">
-                          <div className="flex items-center gap-3">
+                        {/* 1. PRODUCTO Y CATEGORÍA (con número de fila en gris) */}
+                        <td className="py-3.5 px-3 min-w-0">
+                          <div className="flex items-start gap-3 min-w-0">
                             <div
-                              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors ${
+                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors mt-0.5 ${
                                 esCritico
                                   ? "bg-rose-50 text-rose-600 border-rose-200 group-hover:bg-rose-100/80"
                                   : "bg-slate-100 text-slate-600 border-slate-200 group-hover:bg-slate-200/70"
                               }`}
                             >
-                              <KeyRound className="h-5 w-5" />
+                              <KeyRound className="h-4 w-4" />
                             </div>
-                            <div className="min-w-0 max-w-[280px]">
-                              <span className="font-bold text-slate-900 block truncate group-hover:text-blue-600 transition-colors">
+                            <div className="min-w-0 max-w-[300px] 2xl:max-w-[380px]">
+                              <div
+                                className="font-bold text-sm text-slate-900 line-clamp-2 break-words group-hover:text-blue-600 transition-colors"
+                                title={item.producto}
+                              >
+                                <span className="text-slate-400 font-bold mr-1.5">#{idx + 1}</span>
                                 {item.producto}
-                              </span>
-                              <div className="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500">
-                                <span className="font-semibold text-slate-600">
-                                  {item.categoria || "Sin categoría"}
+                              </div>
+                              <div
+                                className="mt-0.5 text-xs text-slate-500 line-clamp-2 break-words"
+                                title={`${categoria} • ID #${item.id_item}`}
+                              >
+                                <span className="font-semibold text-slate-600">{categoria}</span>
+                                <span className="mx-1 text-slate-400">•</span>
+                                <span className="text-slate-400 whitespace-nowrap">
+                                  ID #{item.id_item}
                                 </span>
-                                <span>•</span>
-                                <span className="text-slate-400">ID #{item.id_item}</span>
                               </div>
                             </div>
                           </div>
                         </td>
 
-                        {/* 3. STOCK ACTUAL */}
-                        <td className="py-4 px-4 text-center">
-                          <span className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-slate-100 text-slate-800 font-extrabold text-sm border border-slate-200 group-hover:border-slate-300">
-                            {item.stock_actual}
-                            <span className="text-[11px] font-semibold text-slate-500">
-                              pzas
-                            </span>
-                          </span>
+                        {/* 2. EXISTENCIAS */}
+                        <td className="py-3.5 px-3 text-center">
+                          <BadgeExistenciasStock stockActual={item.stock_actual} />
                         </td>
 
-                        {/* 4. COSTO UNITARIO */}
-                        <td className="py-4 px-4 text-right font-semibold text-xs">
-                          {tieneCosto ? (
-                            <span className="text-slate-600">{formatMoney(item.costo_referencia)}</span>
-                          ) : (
-                            <span className="text-slate-400">Sin costo</span>
-                          )}
+                        {/* 3. DINERO DETENIDO + COSTO UNITARIO O SIN COSTO */}
+                        <td className="py-3.5 px-3 text-right">
+                          <BloqueDineroDetenido
+                            item={item}
+                            umbralAlerta={umbralAlerta}
+                            align="right"
+                          />
                         </td>
 
-                        {/* 5. DINERO DETENIDO */}
-                        <td className="py-4 px-5 text-right">
-                          {tieneCosto ? (
-                            <div className="inline-flex flex-col items-end">
-                              {esCritico ? (
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 font-black text-sm border border-rose-200 shadow-2xs">
-                                  <ShieldAlert className="h-3.5 w-3.5 text-rose-500" />
-                                  {formatMoney(capital)}
-                                </span>
-                              ) : (
-                                <span className="font-extrabold text-slate-800 text-sm">
-                                  {formatMoney(capital)}
-                                </span>
-                              )}
-                              <span className="text-[10px] font-semibold text-slate-400 mt-0.5">
-                                {esCritico ? `Alerta > ${formatMoney(umbralAlerta)}` : "Normal"}
-                              </span>
-                            </div>
-                          ) : (
-                            <span className="font-semibold text-slate-400 text-xs">Sin costo</span>
-                          )}
+                        {/* 4. SIN VENDERSE + FECHA DE ÚLTIMA VENTA */}
+                        <td className="py-3.5 px-3 text-center">
+                          <EstadoRotacion
+                            diasSinRotacion={item.dias_sin_rotacion}
+                            ultimaFechaVenta={item.ultima_fecha_venta}
+                            align="center"
+                          />
                         </td>
 
-                        {/* 6. DÍAS SIN ROTACIÓN */}
-                        <td className="py-4 px-5 text-center">
-                          <Badge variant={badgeRotacion.variant}>
-                            {badgeRotacion.esNunca ? (
-                              <AlertTriangle className="h-3.5 w-3.5 text-purple-600" />
-                            ) : (
-                              <Clock
-                                className={`h-3.5 w-3.5 ${
-                                  badgeRotacion.variant === "danger"
-                                    ? "text-rose-600"
-                                    : badgeRotacion.variant === "warning"
-                                    ? "text-amber-600"
-                                    : "text-blue-600"
-                                }`}
-                              />
-                            )}
-                            {badgeRotacion.texto}
-                          </Badge>
-                        </td>
-
-                        {/* 7. ÚLTIMA VENTA */}
-                        <td className="py-4 px-4 text-center text-xs text-slate-500 font-medium">
-                          {item.ultima_fecha_venta
-                            ? new Date(item.ultima_fecha_venta).toLocaleDateString("es-MX", {
-                                year: "numeric",
-                                month: "short",
-                                day: "numeric",
-                              })
-                            : "-"}
-                        </td>
-
-                        {/* 8. ACCIÓN */}
+                        {/* 5. ACCIÓN */}
                         {onSelectItem && (
-                          <td className="py-4 px-4 text-center">
+                          <td className="py-3.5 px-3 text-center">
                             <button
                               type="button"
                               onClick={() => onSelectItem(item.id_item)}
-                              className="inline-flex items-center gap-1 px-3 py-1 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 font-bold rounded-xl transition-all cursor-pointer border border-slate-200 text-xs active:scale-95"
+                              className="inline-flex min-h-[32px] items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 font-bold rounded-xl transition-all cursor-pointer border border-slate-200 text-xs whitespace-nowrap active:scale-95"
                             >
                               <span>Ver</span>
-                              <ChevronRight className="h-3 w-3" />
+                              <ChevronRight className="h-3.5 w-3.5" />
                             </button>
                           </td>
                         )}
@@ -615,17 +661,19 @@ export default function InventarioReporte({
 
         {/* PIE DE TABLA INFORMATIVO */}
         {items.length > 0 && (
-          <div className="flex flex-col sm:flex-row items-center justify-between p-4 bg-slate-50/75 border-t border-slate-200 text-xs text-slate-500 gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-4 bg-slate-50/75 border-t border-slate-200 text-xs text-slate-500 gap-2">
             <div className="flex items-center gap-2">
-              <span className="flex h-2 w-2 rounded-full bg-rose-500" />
+              <span className="flex h-2 w-2 shrink-0 rounded-full bg-rose-500" />
               <span className="font-medium text-slate-600">
                 Mostrando {items.length} de {totalProductos} productos
               </span>
             </div>
-            <div className="flex items-center gap-4 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              <span>Piezas: <strong className="text-slate-800">{totalUnidades}</strong></span>
-              <span>•</span>
-              <span>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold text-slate-500">
+              <span className="whitespace-nowrap">
+                Piezas: <strong className="text-slate-800">{totalUnidades}</strong>
+              </span>
+              <span className="text-slate-300">•</span>
+              <span className="whitespace-nowrap">
                 Dinero detenido:{" "}
                 <strong className={claseDineroDetenido}>{textoDineroDetenido}</strong>
               </span>
