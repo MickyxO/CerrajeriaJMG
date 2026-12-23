@@ -55,8 +55,7 @@ class CajaController {
                 });
             }
 
-            const userId = req.user?.id_usuario || null;
-            const { cajaAbierta, bizNow, ultimoCierreAuto } = await CajaService.getEstadoCajaConAutoApertura(userId);
+            const { cajaAbierta, bizNow, ultimoCierreAuto } = await CajaService.getEstadoCajaActual();
 
             let autoCloseNotice = null;
             if (ultimoCierreAuto) {
@@ -126,14 +125,21 @@ class CajaController {
     // POST: Abrir caja
     async abrirCaja(req, res) {
         try {
-            const { montoInicial, idUsuario } = req.body;
+            const { montoInicial, idUsuario } = req.body || {};
 
-            // Validación básica
-            if (montoInicial === undefined) {
-                return res.status(400).json({ success: false, message: "El monto inicial es requerido." });
+            const esCadenaNoVacia = typeof montoInicial === "string" && montoInicial.trim() !== "";
+            const montoValidado = (typeof montoInicial === "number" || esCadenaNoVacia)
+                ? Number(montoInicial)
+                : NaN;
+
+            if (!Number.isFinite(montoValidado) || montoValidado < 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "El monto inicial es obligatorio y debe ser un número mayor o igual a 0.",
+                });
             }
 
-            const idCaja = await CajaService.abrirCaja(montoInicial, idUsuario);
+            const idCaja = await CajaService.abrirCaja(montoValidado, idUsuario);
             
             return res.status(201).json({ 
                 success: true, 
@@ -142,6 +148,9 @@ class CajaController {
             });
 
         } catch (err) {
+            if (err.status) {
+                return res.status(err.status).json({ success: false, message: err.message });
+            }
             // Manejo de errores específicos del servicio
             if (err.message.includes("Ya existe una caja abierta") || err.message.includes("Ya se abrió una caja")) {
                 return res.status(409).json({ success: false, message: err.message }); // 409 Conflict

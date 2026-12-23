@@ -163,16 +163,11 @@ module.exports = {
         }
     },
 
-    // Consulta el estado de caja para el día de hoy, con auto-apertura si es un nuevo día
-    async getEstadoCajaConAutoApertura(idUsuario = null) {
+    // Consulta el estado actual de caja sin abrir una nueva automáticamente
+    async getEstadoCajaActual() {
         await this.autoCloseOpenCajaIfNeeded();
 
-        let cajaAbierta = await this.getCajaAbierta();
-
-        // Si no hay caja abierta actualmente, la auto-abrimos de inmediato para hoy
-        if (!cajaAbierta) {
-            cajaAbierta = await this.getOrCreateCajaAbierta(idUsuario, 0);
-        }
+        const cajaAbierta = await this.getCajaAbierta();
 
         const [bizNow, ultimoCierreAuto] = await Promise.all([
             this.getBusinessNowInfo(),
@@ -187,7 +182,16 @@ module.exports = {
     },
 
     async abrirCaja(montoInicial, idUsuario) {
-        if (montoInicial === undefined || montoInicial < 0) throw new Error("Monto inicial inválido.");
+        const esCadenaNoVacia = typeof montoInicial === "string" && montoInicial.trim() !== "";
+        const montoValidado = (typeof montoInicial === "number" || esCadenaNoVacia)
+            ? Number(montoInicial)
+            : NaN;
+
+        if (!Number.isFinite(montoValidado) || montoValidado < 0) {
+            const err = new Error("El monto inicial es obligatorio y debe ser un número mayor o igual a 0.");
+            err.status = 400;
+            throw err;
+        }
 
         try {
             // Si una caja vieja quedó abierta, se intenta cerrar automáticamente.
@@ -201,7 +205,7 @@ module.exports = {
                 VALUES (timezone($3, now())::date, timezone('UTC', now()), $1, $1, $2, 'ABIERTA')
                 RETURNING id_caja
             `;
-            const { rows } = await pool.query(query, [montoInicial, idUsuario, BUSINESS_TZ]);
+            const { rows } = await pool.query(query, [montoValidado, idUsuario, BUSINESS_TZ]);
             return rows[0].id_caja;
 
         } catch (err) {

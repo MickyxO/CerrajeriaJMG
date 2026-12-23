@@ -1,6 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cajaService } from "../../../services/caja.service";
 import { sumByKey } from "../utils/formatos";
+
+function normalizarFechaIso(valor) {
+  if (typeof valor !== "string") return valor;
+  const match = valor.trim().match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : valor;
+}
 
 export default function useCajaDatos() {
   const todayStr = useMemo(() => {
@@ -11,7 +17,13 @@ export default function useCajaDatos() {
     return `${yyyy}-${mm}-${dd}`;
   }, []);
 
-  const [selectedDate, setSelectedDate] = useState(todayStr);
+  const [selectedDate, setSelectedDateRaw] = useState(todayStr);
+  const setSelectedDate = useCallback((valor) => {
+    setSelectedDateRaw((prev) => {
+      const siguiente = typeof valor === "function" ? valor(prev) : valor;
+      return normalizarFechaIso(siguiente);
+    });
+  }, []);
   const isToday = selectedDate === todayStr;
 
   const [fechasDisponibles, setFechasDisponibles] = useState([]);

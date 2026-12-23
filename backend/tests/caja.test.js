@@ -75,6 +75,61 @@ describe("Módulo de Caja - Integración, Concurrencia y Arqueo (MASTER_DOC 6.6)
       expect(res.body.success).toBe(false);
       expect(res.body.message).toContain("Ya existe una caja abierta en el sistema");
     });
+
+    it.each([
+      ["null", { montoInicial: null, idUsuario: 1 }],
+      ["cadena vacía", { montoInicial: "", idUsuario: 1 }],
+      ["solo espacios", { montoInicial: "   ", idUsuario: 1 }],
+      ["ausente", { idUsuario: 1 }],
+      ["texto no numérico", { montoInicial: "abc", idUsuario: 1 }],
+      ["negativo numérico", { montoInicial: -10, idUsuario: 1 }],
+      ["negativo en texto", { montoInicial: "-5", idUsuario: 1 }],
+    ])("Debe responder HTTP 400 sin tocar la base cuando montoInicial es %s", async (_caso, body) => {
+      const res = await request(app)
+        .post("/postabrircaja").set(AUTH_HEADER)
+        .send(body)
+        .set("Content-Type", "application/json");
+
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+      expect(res.body.message).toBeTruthy();
+      expect(mockPool.query).not.toHaveBeenCalled();
+      expect(mockPool.connect).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["número 0", 0, 0],
+      ['cadena "500"', "500", 500],
+    ])("Debe abrir la caja cuando montoInicial es %s", async (_caso, valor, esperado) => {
+      let paramsInsert = null;
+      mockPool.query.mockImplementation(async (sql, params) => {
+        const sqlText = typeof sql === "string" ? sql : sql?.text || "";
+
+        if (sqlText.includes("INSERT INTO caja")) {
+          paramsInsert = params;
+          return { rows: [{ id_caja: 88 }], rowCount: 1 };
+        }
+
+        if (sqlText.includes("SELECT") && sqlText.includes("caja") && sqlText.includes("ABIERTA")) {
+          return { rows: [], rowCount: 0 };
+        }
+
+        return { rows: [], rowCount: 0 };
+      });
+
+      const res = await request(app)
+        .post("/postabrircaja").set(AUTH_HEADER)
+        .send({ montoInicial: valor, idUsuario: 1 })
+        .set("Content-Type", "application/json");
+
+      expect(res.status).toBe(201);
+      expect(res.body).toEqual({
+        success: true,
+        message: "Caja abierta exitosamente.",
+        id_caja: 88,
+      });
+      expect(paramsInsert?.[0]).toBe(esperado);
+    });
   });
 
   describe("POST /postcerrarcaja", () => {
@@ -775,5 +830,126 @@ describe("Módulo de Caja - Integración, Concurrencia y Arqueo (MASTER_DOC 6.6)
         );
       }
     );
+  });
+
+  describe("GET /getcajaestado sin auto-apertura", () => {
+    const textoSql = (sql) => (typeof sql === "string" ? sql : sql?.text || "");
+
+    it("Debe responder CERRADA con data null y no ejecutar ningún INSERT cuando no hay caja abierta", async () => {
+      mockPool.query.mockImplementation(async (sql) => {
+        const sqlText = textoSql(sql);
+
+        if (sqlText.includes("AS fecha_local")) {
+          return {
+            rows: [{ now_local: "2026-12-12T15:00:00.000Z", fecha_local: "2026-12-12", hora_local: 9, minuto_local: 0 }],
+            rowCount: 1,
+          };
+        }
+
+        return { rows: [], rowCount: 0 };
+      });
+
+      const res = await request(app).get("/getcajaestado").set(AUTH_HEADER);
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.estado).toBe("CERRADA");
+      expect(res.body.data).toBeNull();
+
+      const consultasPool = mockPool.query.mock.calls.map((c) => textoSql(c[0]));
+      const consultasClient = mockClient.query.mock.calls.map((c) => textoSql(c[0]));
+      expect([...consultasPool, ...consultasClient].some((q) => /INSERT\s+INTO/i.test(q))).toBe(false);
+    });
+
+    it("Debe cerrar una caja abierta de ayer y responder CERRADA sin abrir otra", async () => {
+      let cajaAyerCerrada = false;
+
+      mockPool.query.mockImplementation(async (sql) => {
+        const sqlText = textoSql(sql);
+
+        if (sqlText.includes("FROM caja c") && sqlText.includes("c.estado = 'ABIERTA'")) {
+          if (cajaAyerCerrada) {
+            return { rows: [], rowCount: 0 };
+          }
+          return {
+            rows: [
+              {
+                id_caja: 90,
+                fecha_apertura: "2026-12-11",
+                hora_apertura: "2026-12-11T15:00:00.000Z",
+                monto_inicial: 300,
+                monto_actual: 450,
+                estado: "ABIERTA",
+                id_usuario_apertura: 1,
+              },
+            ],
+            rowCount: 1,
+          };
+        }
+
+        if (sqlText.includes("AS ventas_efectivo") && sqlText.includes("AS devoluciones_efectivo")) {
+          return {
+            rows: [{ monto_inicial: 300, ventas_efectivo: 150, entradas_efectivo: 0, salidas_efectivo: 0, devoluciones_efectivo: 0 }],
+            rowCount: 1,
+          };
+        }
+
+        if (sqlText.includes("AS fecha_local")) {
+          return {
+            rows: [{ now_local: "2026-12-12T15:00:00.000Z", fecha_local: "2026-12-12", hora_local: 9, minuto_local: 0 }],
+            rowCount: 1,
+          };
+        }
+
+        return { rows: [], rowCount: 0 };
+      });
+
+      mockClient.query.mockImplementation(async (sql) => {
+        const sqlText = textoSql(sql);
+
+        if (sqlText.includes("UPDATE caja") && sqlText.includes("SET estado = 'CERRADA'")) {
+          cajaAyerCerrada = true;
+          return { rows: [{ id_caja: 90 }], rowCount: 1 };
+        }
+
+        if (sqlText.includes("AS ventas_efectivo") && sqlText.includes("AS devoluciones_efectivo")) {
+          return {
+            rows: [{ monto_inicial: 300, ventas_efectivo: 150, entradas_efectivo: 0, salidas_efectivo: 0, devoluciones_efectivo: 0 }],
+            rowCount: 1,
+          };
+        }
+
+        if (sqlText.includes("SET monto_actual = COALESCE($2::numeric")) {
+          return {
+            rows: [
+              {
+                id_caja: 90,
+                fecha_apertura: "2026-12-11",
+                hora_apertura: "2026-12-11T15:00:00.000Z",
+                hora_cierre: "2026-12-12T05:59:59.000Z",
+                monto_inicial: 300,
+                monto_actual: 450,
+                monto_final: 450,
+              },
+            ],
+            rowCount: 1,
+          };
+        }
+
+        return { rows: [], rowCount: 0 };
+      });
+
+      const res = await request(app).get("/getcajaestado").set(AUTH_HEADER);
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.estado).toBe("CERRADA");
+      expect(res.body.data).toBeNull();
+      expect(cajaAyerCerrada).toBe(true);
+
+      const consultasPool = mockPool.query.mock.calls.map((c) => textoSql(c[0]));
+      const consultasClient = mockClient.query.mock.calls.map((c) => textoSql(c[0]));
+      expect([...consultasPool, ...consultasClient].some((q) => /INSERT\s+INTO/i.test(q))).toBe(false);
+    });
   });
 });

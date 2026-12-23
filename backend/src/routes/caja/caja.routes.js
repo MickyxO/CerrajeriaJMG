@@ -9,21 +9,23 @@ const CajaController = require("../../controllers/caja/caja.controller");
  *   get:
  *     tags:
  *       - Caja
- *     summary: Obtener el estado actual de la caja (ABIERTA/CERRADA)
+ *     summary: Obtener el estado actual de la caja (ABIERTA/CERRADA) sin abrirla automáticamente
  *     parameters:
  *       - in: query
  *         name: fecha
  *         schema:
  *           type: string
  *           example: 2026-01-16
- *         description: (Opcional) Fecha a consultar (YYYY-MM-DD). Si se envía, devuelve la caja registrada en esa fecha.
+ *         description: (Opcional) Fecha a consultar (YYYY-MM-DD). Si se envía, devuelve la caja registrada en esa fecha o `SIN_CAJA` si no existe.
  *     responses:
  *       200:
  *         description: >
- *           Estado de la caja del día. En un cierre automático (`CierreAutomatico: true`),
- *           `MontoFinal` y `Diferencia` se devuelven como `null` y `UsuarioCierreNombre` como `"Sistema"`.
- *           Sin parámetro `fecha`, incluye `autoCloseNotice` cuando hubo un cierre automático reciente,
+ *           Estado de la caja del día. Sin parámetro `fecha`, cierra una caja de un día anterior si quedó abierta,
+ *           no abre una nueva automáticamente y responde `estado: 'CERRADA'` con `data: null` si no hay caja abierta;
+ *           además incluye `autoCloseNotice` cuando hubo un cierre automático reciente,
  *           con `message` indicando la fecha y el efectivo que el sistema esperaba.
+ *           En un cierre automático (`CierreAutomatico: true`), `MontoFinal` y `Diferencia` se devuelven como `null`
+ *           y `UsuarioCierreNombre` como `"Sistema"`.
  *       500:
  *         description: Error interno
  */
@@ -98,9 +100,13 @@ router.get("/getcortescaja", requireAuth, CajaController.getHistorialCortes);
  *         application/json:
  *           schema:
  *             type: object
+ *             required:
+ *               - montoInicial
  *             properties:
  *               montoInicial:
  *                 type: number
+ *                 minimum: 0
+ *                 description: Fondo inicial en efectivo (número finito mayor o igual a 0; también se acepta texto numérico).
  *               idUsuario:
  *                 type: integer
  *             example:
@@ -110,7 +116,7 @@ router.get("/getcortescaja", requireAuth, CajaController.getHistorialCortes);
  *       201:
  *         description: Caja abierta exitosamente
  *       400:
- *         description: Error de validación
+ *         description: Monto inicial faltante o inválido (debe ser un número finito mayor o igual a 0)
  *       409:
  *         description: Ya existe una caja abierta
  *       500:

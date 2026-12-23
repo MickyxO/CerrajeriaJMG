@@ -9,7 +9,7 @@ export default function SelectorFecha({
   return (
     <section className="flex flex-col gap-2.5 rounded-3xl border border-slate-200/90 bg-white p-4 shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-extrabold text-slate-700">Fecha consultada:</span>
           <input
             type="date"
@@ -30,7 +30,7 @@ export default function SelectorFecha({
 
         {/* CHIPS DE FECHAS RECIENTES */}
         {Array.isArray(fechasDisponibles) && fechasDisponibles.length > 0 && (
-          <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
+          <div className="flex flex-wrap items-center gap-1.5 py-0.5">
             <span className="text-[11px] font-bold text-slate-400">Recientes:</span>
             {fechasDisponibles.slice(0, 6).map((f) => {
               const d = String(f).slice(0, 10);

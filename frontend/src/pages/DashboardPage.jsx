@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { Unlock } from "lucide-react";
 import { cajaService } from "../services/caja.service";
 import { useAuth } from "../hooks/useAuth";
 import { formatMoney, formatFechaHoraMedia } from "../utils/formato";
@@ -164,6 +165,37 @@ export default function DashboardPage() {
     return mi + ventasEfectivo - gastosEfectivo;
   }, [cajaData, resumen, ventasEfectivo, gastosEfectivo]);
 
+  const estadoCajaUi = useMemo(() => {
+    const abierta = estado === "ABIERTA";
+    if (abierta) {
+      return {
+        abierta: true,
+        cerrada: false,
+        etiquetaHeader: "Caja Activa (Turno de Hoy)",
+        idCajaTexto: cajaData?.IdCaja ? `#${cajaData.IdCaja}` : null,
+        etiquetaTarjeta: `Caja Activa #${cajaData?.IdCaja || "-"}`,
+        badgeHeaderClass: "border-emerald-200 bg-emerald-50/80 text-emerald-800",
+        badgeTarjetaClass: "border-emerald-200 bg-emerald-50 text-emerald-800",
+        puntoHeaderClass: "bg-emerald-500 animate-pulse",
+        puntoTarjetaClass: "bg-emerald-500",
+      };
+    }
+    // Sin respuesta del servidor no se sabe si la caja está abierta o cerrada
+    const cerrada = estado !== null;
+    const etiqueta = cerrada ? "Caja cerrada" : isLoading ? "Consultando caja…" : "Caja sin datos";
+    return {
+      abierta: false,
+      cerrada,
+      etiquetaHeader: etiqueta,
+      idCajaTexto: null,
+      etiquetaTarjeta: etiqueta,
+      badgeHeaderClass: "border-slate-200 bg-slate-100 text-slate-700",
+      badgeTarjetaClass: "border-slate-200 bg-slate-100 text-slate-700",
+      puntoHeaderClass: null,
+      puntoTarjetaClass: null,
+    };
+  }, [estado, cajaData, isLoading]);
+
   const ultimosMovimientos = useMemo(() => {
     const list = Array.isArray(movimientos) ? movimientos : [];
     return list.slice(-8).reverse();
@@ -239,10 +271,12 @@ export default function DashboardPage() {
 
         {/* ESTADO DE CAJA HEADER BADGE */}
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-xs font-extrabold text-emerald-800 shadow-2xs">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Caja Activa (Turno de Hoy)</span>
-            {cajaData?.IdCaja ? <span className="opacity-70">#{cajaData.IdCaja}</span> : null}
+          <div className={`flex items-center gap-2 rounded-2xl border px-3.5 py-2 text-xs font-extrabold shadow-2xs ${estadoCajaUi.badgeHeaderClass}`}>
+            {estadoCajaUi.puntoHeaderClass && (
+              <span className={`h-2.5 w-2.5 rounded-full ${estadoCajaUi.puntoHeaderClass}`} />
+            )}
+            <span>{estadoCajaUi.etiquetaHeader}</span>
+            {estadoCajaUi.idCajaTexto ? <span className="opacity-70">{estadoCajaUi.idCajaTexto}</span> : null}
           </div>
         </div>
       </header>
@@ -300,9 +334,11 @@ export default function DashboardPage() {
         >
           <div className="flex items-start justify-between gap-4">
             <div className="flex flex-col gap-1">
-              <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-extrabold text-emerald-800">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                Caja Activa #{cajaData?.IdCaja || "-"}
+              <span className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold ${estadoCajaUi.badgeTarjetaClass}`}>
+                {estadoCajaUi.puntoTarjetaClass && (
+                  <span className={`h-2 w-2 rounded-full ${estadoCajaUi.puntoTarjetaClass}`} />
+                )}
+                {estadoCajaUi.etiquetaTarjeta}
               </span>
               <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-800 sm:text-3xl">
                 Control de Caja
@@ -323,9 +359,15 @@ export default function DashboardPage() {
           <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-3">
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Efectivo esperado en caja</span>
-              <div className="text-base font-black text-emerald-600 sm:text-lg">
-                {formatMoney(efectivoEnCaja)}
-              </div>
+              {estadoCajaUi.abierta ? (
+                <div className="text-base font-black text-emerald-600 sm:text-lg">
+                  {formatMoney(efectivoEnCaja)}
+                </div>
+              ) : (
+                <div className="text-base font-bold text-slate-500 sm:text-lg">
+                  {estadoCajaUi.cerrada ? "Sin caja abierta" : "—"}
+                </div>
+              )}
             </div>
             <div className="flex items-center gap-1.5 text-sm font-black text-blue-600 group-hover:text-blue-800">
               <span>Ver Caja y Corte</span>
@@ -352,10 +394,23 @@ export default function DashboardPage() {
             </div>
           </div>
           <div className="mt-3">
-            <div className="text-2xl font-black text-emerald-700 sm:text-3xl">
-              {formatMoney(efectivoEnCaja)}
-            </div>
-            <span className="text-[11px] font-semibold text-emerald-600">Lo que debería haber en el cajón según el sistema.</span>
+            {estadoCajaUi.abierta ? (
+              <>
+                <div className="text-2xl font-black text-emerald-700 sm:text-3xl">
+                  {formatMoney(efectivoEnCaja)}
+                </div>
+                <span className="text-[11px] font-semibold text-emerald-600">Lo que debería haber en el cajón según el sistema.</span>
+              </>
+            ) : (
+              <>
+                <div className="text-xl font-black text-slate-600 sm:text-2xl">
+                  {estadoCajaUi.cerrada ? "Sin caja abierta" : "—"}
+                </div>
+                {estadoCajaUi.cerrada && (
+                  <span className="text-[11px] font-semibold text-slate-500">Ábrela para registrar el fondo inicial del turno.</span>
+                )}
+              </>
+            )}
           </div>
         </div>
 
@@ -414,62 +469,80 @@ export default function DashboardPage() {
             </div>
           </div>
           <div className="mt-3">
-            {isEditingMontoInicial ? (
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="number"
-                  className="w-24 rounded-lg border border-blue-500 bg-white px-2 py-1 text-sm font-extrabold text-slate-800 focus:outline-none"
-                  value={nuevoMontoInicial}
-                  onChange={(e) => setNuevoMontoInicial(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleGuardarMontoInicial();
-                    if (e.key === "Escape") setIsEditingMontoInicial(false);
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={handleGuardarMontoInicial}
-                  disabled={isSavingMonto}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
-                  title="Guardar"
-                >
-                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M20 6 9 17l-5-5" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsEditingMontoInicial(false)}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-200 text-slate-700 hover:bg-slate-300 cursor-pointer"
-                  title="Cancelar"
-                >
-                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M18 6 6 18M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
+            {estadoCajaUi.abierta ? (
+              <>
+                {isEditingMontoInicial ? (
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      className="w-24 rounded-lg border border-blue-500 bg-white px-2 py-1 text-sm font-extrabold text-slate-800 focus:outline-none"
+                      value={nuevoMontoInicial}
+                      onChange={(e) => setNuevoMontoInicial(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") handleGuardarMontoInicial();
+                        if (e.key === "Escape") setIsEditingMontoInicial(false);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleGuardarMontoInicial}
+                      disabled={isSavingMonto}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
+                      title="Guardar"
+                    >
+                      <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M20 6 9 17l-5-5" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingMontoInicial(false)}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-200 text-slate-700 hover:bg-slate-300 cursor-pointer"
+                      title="Cancelar"
+                    >
+                      <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M18 6 6 18M6 6l12 12" />
+                      </svg>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-baseline gap-2">
+                    <div className="text-2xl font-black text-slate-800 sm:text-3xl">
+                      {formatMoney(cajaData?.MontoInicial ?? resumen?.monto_inicial ?? 0)}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNuevoMontoInicial(String(cajaData?.MontoInicial ?? resumen?.monto_inicial ?? 0));
+                        setIsEditingMontoInicial(true);
+                      }}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+                      title="Modificar fondo inicial"
+                    >
+                      <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                      </svg>
+                      <span>Editar</span>
+                    </button>
+                  </div>
+                )}
+                <span className="text-[11px] font-semibold text-slate-400">Modificable en cualquier momento</span>
+              </>
+            ) : !estadoCajaUi.cerrada ? (
+              <div className="text-xl font-black text-slate-600 sm:text-2xl">—</div>
             ) : (
-              <div className="flex items-baseline gap-2">
-                <div className="text-2xl font-black text-slate-800 sm:text-3xl">
-                  {formatMoney(cajaData?.MontoInicial ?? resumen?.monto_inicial ?? 0)}
-                </div>
+              <div className="flex flex-col items-start gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setNuevoMontoInicial(String(cajaData?.MontoInicial ?? resumen?.monto_inicial ?? 0));
-                    setIsEditingMontoInicial(true);
-                  }}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
-                  title="Modificar fondo inicial"
+                  onClick={() => navigate("/caja")}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-blue-600 px-4 py-2 text-xs font-black text-white shadow-xs transition-colors hover:bg-blue-700 active:scale-[0.99] cursor-pointer"
                 >
-                  <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                  </svg>
-                  <span>Editar</span>
+                  <Unlock className="h-4 w-4" aria-hidden="true" />
+                  <span>Abrir caja</span>
                 </button>
+                <span className="text-[11px] font-semibold text-slate-500">Sin caja abierta en este turno</span>
               </div>
             )}
-            <span className="text-[11px] font-semibold text-slate-400">Modificable en cualquier momento</span>
           </div>
         </div>
       </div>

@@ -1,5 +1,7 @@
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import useCajaDatos from "./hooks/useCajaDatos";
+import useCajaApertura from "./hooks/useCajaApertura";
 import useCajaCierre from "./hooks/useCajaCierre";
 import useCajaPrestamo from "./hooks/useCajaPrestamo";
 import useCajaAcciones from "./hooks/useCajaAcciones";
@@ -7,6 +9,7 @@ import useCajaListados from "./hooks/useCajaListados";
 import CajaEncabezado from "./components/CajaEncabezado";
 import SelectorFecha from "./components/SelectorFecha";
 import MensajesCaja from "./components/MensajesCaja";
+import AbrirCajaTarjeta from "./components/AbrirCajaTarjeta";
 import TarjetaEfectivoCaja from "./components/TarjetaEfectivoCaja";
 import TarjetaFondoInicial from "./components/TarjetaFondoInicial";
 import BannerCorteRegistrado from "./components/BannerCorteRegistrado";
@@ -29,6 +32,7 @@ export default function CajaPage() {
     setSelectedDate,
     isToday,
     fechasDisponibles,
+    isLoading,
     error,
     estado,
     cajaData,
@@ -109,7 +113,19 @@ export default function CajaPage() {
     cortesFiltrados,
   } = useCajaListados({ movimientos, cortesHistorial });
 
+  const {
+    montoInicial: aperturaMontoInicial,
+    setMontoInicial: setAperturaMontoInicial,
+    normalizarMontoAlSalir: normalizarAperturaMontoAlSalir,
+    isOpening,
+    aperturaError,
+    aperturaInfo,
+    aperturaAviso,
+    handleAbrirCaja,
+  } = useCajaApertura({ userId, selectedDate, refresh });
+
   const canMutate = isToday && estado === "ABIERTA";
+  const mostrarAbrirCaja = isToday && !isLoading && !error && (estado === "CERRADA" || estado === "SIN_CAJA");
 
   return (
     <div className="flex flex-col gap-5 pb-10">
@@ -134,6 +150,38 @@ export default function CajaPage() {
 
       {/* MENSAJES DE ERROR */}
       <MensajesCaja error={error} montoInicialEditInfo={montoInicialEditInfo} />
+
+      {aperturaInfo && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-bold text-emerald-800 shadow-xs"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+          <span>{aperturaInfo}</span>
+        </div>
+      )}
+
+      {aperturaAviso && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs font-bold text-amber-900 shadow-xs"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+          <span>{aperturaAviso}</span>
+        </div>
+      )}
+
+      {/* APERTURA MANUAL DE CAJA (SOLO HOY Y CERRADA / SIN CAJA) */}
+      {mostrarAbrirCaja && (
+        <AbrirCajaTarjeta
+          montoInicial={aperturaMontoInicial}
+          setMontoInicial={setAperturaMontoInicial}
+          normalizarMontoAlSalir={normalizarAperturaMontoAlSalir}
+          isOpening={isOpening}
+          aperturaError={aperturaError}
+          handleAbrirCaja={handleAbrirCaja}
+        />
+      )}
 
       {/* 3. HERO ARQUEO DE CAJA (KPIs GRANDES) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
