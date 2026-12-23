@@ -16,10 +16,63 @@ function fmtMoney(value) {
   return money.format(n);
 }
 
-function fmtPercent(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return "0.0%";
-  return `${n.toFixed(1)}%`;
+const STORAGE_GANANCIA_ESTIMADA = "softsmith.reportes.gananciaEstimada";
+
+function leerGananciaEstimadaActiva() {
+  try {
+    return window.localStorage?.getItem(STORAGE_GANANCIA_ESTIMADA) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function guardarGananciaEstimadaActiva(activa) {
+  try {
+    window.localStorage?.setItem(STORAGE_GANANCIA_ESTIMADA, activa ? "true" : "false");
+  } catch {
+    // Ignorar errores de almacenamiento (modo privado, cuota llena o restringido)
+  }
+}
+
+function estiloSaldo(valor) {
+  const n = Number(valor);
+  const numero = Number.isFinite(n) ? n : 0;
+  const esNegativo = numero < 0;
+  return {
+    valor: numero,
+    esNegativo,
+    claseColor: esNegativo ? "text-rose-600" : "text-emerald-600",
+    prefijoSigno: esNegativo ? "" : "+",
+  };
+}
+
+function resolverVistaGananciaEstimada(activa, gananciaEstimada) {
+  if (!activa) {
+    return {
+      valorTexto: "Apagada",
+      claseValor: "text-slate-400",
+      descripcion: "Se calcula solo con los productos que tienen costo guardado.",
+    };
+  }
+
+  const ganancia = gananciaEstimada?.ganancia;
+  if (ganancia === null || ganancia === undefined || !Number.isFinite(Number(ganancia))) {
+    return {
+      valorTexto: "Sin datos",
+      claseValor: "text-slate-400",
+      descripcion: "Ningún producto vendido en este periodo tiene costo guardado.",
+    };
+  }
+
+  const saldo = estiloSaldo(ganancia);
+  const cobertura = Number(gananciaEstimada?.cobertura || 0).toFixed(1);
+  return {
+    valorTexto: fmtMoney(saldo.valor),
+    claseValor: saldo.claseColor,
+    descripcion: `Con ${fmtMoney(gananciaEstimada?.ventasConCosto)} de ${fmtMoney(
+      gananciaEstimada?.ventasProductos
+    )} vendidos en productos (${cobertura} %). No incluye servicios ni productos sin costo.`,
+  };
 }
 
 function fmtDate(value) {
@@ -49,6 +102,10 @@ export default function ReportesPage() {
 
   const itemId = (searchParams.get("itemId") ?? "").toString();
   const [range, setRange] = useState("7d");
+  const [bestOrden, setBestOrden] = useState("ingresos");
+  const [mostrarGananciaEstimada, setMostrarGananciaEstimada] = useState(() =>
+    leerGananciaEstimadaActiva()
+  );
 
   // Estados de datos
   const [resumenLoading, setResumenLoading] = useState(true);
@@ -58,11 +115,20 @@ export default function ReportesPage() {
   const [bestLoading, setBestLoading] = useState(true);
   const [bestError, setBestError] = useState(null);
   const [best, setBest] = useState([]);
+  const bestRequestIdRef = useRef(0);
 
   const [itemLoading, setItemLoading] = useState(false);
   const [itemError, setItemError] = useState(null);
   const [itemReport, setItemReport] = useState(null);
   const detailRef = useRef(null);
+
+  function toggleGananciaEstimada() {
+    setMostrarGananciaEstimada((prev) => {
+      const next = !prev;
+      guardarGananciaEstimadaActiva(next);
+      return next;
+    });
+  }
 
   // Sincronizar rango con query param inicial
   useEffect(() => {
@@ -113,8 +179,9 @@ export default function ReportesPage() {
         setResumenError(e?.message || "Error al cargar resumen financiero");
         setResumenData(null);
       } finally {
-        if (cancelled) return;
-        setResumenLoading(false);
+        if (!cancelled) {
+          setResumenLoading(false);
+        }
       }
     }
     loadResumen();
@@ -123,30 +190,31 @@ export default function ReportesPage() {
     };
   }, [range]);
 
-  // Cargar mejores vendidos
+  // Cargar mejores vendidos (conserva la lista anterior al cambiar orden y descarta respuestas viejas)
   useEffect(() => {
     let cancelled = false;
+    const requestId = ++bestRequestIdRef.current;
     async function loadBest() {
       setBestLoading(true);
       setBestError(null);
       try {
-        const res = await reportesService.getBestSellers({ range, limit: 10 });
-        if (cancelled) return;
+        const res = await reportesService.getBestSellers({ range, limit: 10, orden: bestOrden });
+        if (cancelled || requestId !== bestRequestIdRef.current) return;
         setBest(Array.isArray(res?.data) ? res.data : []);
       } catch (e) {
-        if (cancelled) return;
+        if (cancelled || requestId !== bestRequestIdRef.current) return;
         setBestError(e?.message || "Error al cargar mejores vendidos");
-        setBest([]);
       } finally {
-        if (cancelled) return;
-        setBestLoading(false);
+        if (!cancelled && requestId === bestRequestIdRef.current) {
+          setBestLoading(false);
+        }
       }
     }
     loadBest();
     return () => {
       cancelled = true;
     };
-  }, [range]);
+  }, [range, bestOrden]);
 
   // Cargar detalle de producto seleccionado
   useEffect(() => {
@@ -170,8 +238,9 @@ export default function ReportesPage() {
         setItemError(e?.message || "Error al cargar reporte del item");
         setItemReport(null);
       } finally {
-        if (cancelled) return;
-        setItemLoading(false);
+        if (!cancelled) {
+          setItemLoading(false);
+        }
       }
     }
 
@@ -183,8 +252,23 @@ export default function ReportesPage() {
 
   const kpis = resumenData?.resumen || {};
   const metodos = resumenData?.metodosPago || [];
-  const tendencia = resumenData?.tendenciaDiaria || [];
+  const tendencia = useMemo(
+    () => (Array.isArray(resumenData?.tendenciaDiaria) ? resumenData.tendenciaDiaria : []),
+    [resumenData]
+  );
   const vendedores = resumenData?.vendedores || [];
+
+  const totalDevoluciones = Number(kpis.totalDevoluciones || 0);
+  const ventasNetas = Number(kpis.ventasNetas ?? Number(kpis.totalVentas || 0) - totalDevoluciones);
+  const saldoVentasMenosGastos = estiloSaldo(kpis.ventasMenosGastos ?? kpis.gananciaNeta ?? 0);
+  const vistaGananciaEstimada = resolverVistaGananciaEstimada(
+    mostrarGananciaEstimada,
+    resumenData?.gananciaEstimada
+  );
+  const hayDevolucionesEnTendencia = useMemo(
+    () => tendencia.some((d) => Number(d.devoluciones || 0) > 0),
+    [tendencia]
+  );
 
   const maxDiaVenta = useMemo(() => {
     if (!tendencia.length) return 1;
@@ -207,7 +291,7 @@ export default function ReportesPage() {
             <div>
               <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Inteligencia y Reportes</h1>
               <p className="text-xs sm:text-sm text-slate-500 font-medium">
-                Análisis financiero, márgenes reales y rendimiento de productos para toma de decisiones
+                Resumen de ventas, gastos de caja y rendimiento de productos
               </p>
             </div>
           </div>
@@ -298,10 +382,10 @@ export default function ReportesPage() {
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Tarjeta Ventas Totales */}
+          {/* 1. Tarjeta Ventas */}
           <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-black text-slate-400 uppercase tracking-wider">Ventas Totales</span>
+              <span className="text-xs font-black text-slate-400 uppercase tracking-wider">Ventas</span>
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
                 <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="12" y1="1" x2="12" y2="23" />
@@ -316,12 +400,17 @@ export default function ReportesPage() {
               <span>{kpis.totalTickets || 0} tickets emitidos</span>
               <span className="text-slate-400">Prom: {fmtMoney(kpis.ticketPromedio)}</span>
             </div>
+            {totalDevoluciones > 0 && (
+              <div className="mt-2 text-xs font-bold text-rose-600">
+                Devoluciones: −{fmtMoney(totalDevoluciones)} · Quedan {fmtMoney(ventasNetas)}
+              </div>
+            )}
           </div>
 
-          {/* Tarjeta Gastos Operativos */}
+          {/* 2. Tarjeta Gastos de caja */}
           <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-black text-slate-400 uppercase tracking-wider">Gastos de Caja</span>
+              <span className="text-xs font-black text-slate-400 uppercase tracking-wider">Gastos de caja</span>
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
                 <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <circle cx="12" cy="12" r="10" />
@@ -337,10 +426,10 @@ export default function ReportesPage() {
             </div>
           </div>
 
-          {/* Tarjeta Ganancia Neta Real */}
+          {/* 3. Tarjeta Ventas menos gastos */}
           <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-black text-slate-400 uppercase tracking-wider">Ganancia Neta Real</span>
+              <span className="text-xs font-black text-slate-400 uppercase tracking-wider">Ventas menos gastos</span>
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
                 <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
@@ -348,43 +437,46 @@ export default function ReportesPage() {
                 </svg>
               </div>
             </div>
-            <div
-              className={`text-2xl lg:text-3xl font-black mt-2 ${
-                Number(kpis.gananciaNeta ?? 0) >= 0 ? "text-emerald-600" : "text-rose-600"
-              }`}
-            >
-              {fmtMoney(kpis.gananciaNeta)}
+            <div className={`text-2xl lg:text-3xl font-black mt-2 ${saldoVentasMenosGastos.claseColor}`}>
+              {fmtMoney(saldoVentasMenosGastos.valor)}
             </div>
             <div className="mt-3 text-xs font-semibold text-slate-500">
-              Ventas brutas menos gastos operativos
+              No descuenta el costo de los productos
             </div>
           </div>
 
-          {/* Tarjeta Margen Operativo */}
+          {/* 4. Tarjeta Ganancia estimada (opcional, apagada por defecto) */}
           <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-black text-slate-400 uppercase tracking-wider">Margen de Ganancia</span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="10" />
-                  <circle cx="12" cy="12" r="6" />
-                  <circle cx="12" cy="12" r="2" />
-                </svg>
-              </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-black text-slate-400 uppercase tracking-wider">Ganancia estimada</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={mostrarGananciaEstimada}
+                aria-label="Mostrar ganancia estimada"
+                onClick={toggleGananciaEstimada}
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-end -my-2 -mr-1 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-xl"
+              >
+                <span
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
+                    mostrarGananciaEstimada
+                      ? "bg-blue-600 border-blue-600"
+                      : "bg-slate-200 border-slate-300"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                      mostrarGananciaEstimada ? "translate-x-6" : "translate-x-1"
+                    }`}
+                  />
+                </span>
+              </button>
             </div>
-            <div
-              className={`text-2xl lg:text-3xl font-black mt-2 ${
-                Number(kpis.margenGanancia ?? 0) >= 20
-                  ? "text-emerald-600"
-                  : Number(kpis.margenGanancia ?? 0) >= 0
-                  ? "text-amber-600"
-                  : "text-rose-600"
-              }`}
-            >
-              {fmtPercent(kpis.margenGanancia)}
+            <div className={`text-2xl lg:text-3xl font-black mt-2 ${vistaGananciaEstimada.claseValor}`}>
+              {vistaGananciaEstimada.valorTexto}
             </div>
-            <div className="mt-3 text-xs text-slate-500 font-medium">
-              Rentabilidad sobre ventas totales
+            <div className="mt-3 text-xs text-slate-500 font-medium leading-relaxed">
+              {vistaGananciaEstimada.descripcion}
             </div>
           </div>
         </div>
@@ -522,19 +614,24 @@ export default function ReportesPage() {
             <div className="md:hidden divide-y divide-slate-100 bg-white">
               {tendencia.map((d) => {
                 const ventaPct = (d.ventas / maxDiaVenta) * 100;
+                const saldoDia = estiloSaldo(d.ventasMenosGastos ?? d.ganancia ?? 0);
+                const devDia = Number(d.devoluciones || 0);
                 return (
                   <div key={d.fecha} className="p-3.5 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-extrabold text-sm text-slate-900">{fmtDate(d.fecha)}</span>
-                      <span className={`text-sm font-black ${d.ganancia >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
-                        {d.ganancia >= 0 ? "+" : ""}{fmtMoney(d.ganancia)}
+                      <span className={`text-sm font-black ${saldoDia.claseColor}`}>
+                        {saldoDia.prefijoSigno}{fmtMoney(saldoDia.valor)}
                       </span>
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between text-xs text-slate-500 gap-1.5 font-medium">
                       <span>Ventas: <strong className="text-slate-800 font-bold">{fmtMoney(d.ventas)}</strong></span>
+                      {devDia > 0 && (
+                        <span>Devoluciones: <strong className="text-rose-600 font-bold">−{fmtMoney(devDia)}</strong></span>
+                      )}
                       {d.gastos > 0 && (
-                        <span>Gastos: <strong className="text-rose-600 font-bold">-{fmtMoney(d.gastos)}</strong></span>
+                        <span>Gastos: <strong className="text-rose-600 font-bold">−{fmtMoney(d.gastos)}</strong></span>
                       )}
                       <span className="text-slate-400 font-semibold">{d.tickets} {d.tickets === 1 ? "ticket" : "tickets"}</span>
                     </div>
@@ -558,8 +655,11 @@ export default function ReportesPage() {
                   <tr>
                     <th className="py-3 px-4">Fecha</th>
                     <th className="py-3 px-4 text-right">Ventas</th>
+                    {hayDevolucionesEnTendencia && (
+                      <th className="py-3 px-4 text-right">Devoluciones</th>
+                    )}
                     <th className="py-3 px-4 text-right">Gastos</th>
-                    <th className="py-3 px-4 text-right">Ganancia Neta</th>
+                    <th className="py-3 px-4 text-right">Ventas menos gastos</th>
                     <th className="py-3 px-4 text-right">Tickets</th>
                     <th className="py-3 px-4 w-1/4">Volumen</th>
                   </tr>
@@ -567,19 +667,22 @@ export default function ReportesPage() {
                 <tbody className="divide-y divide-slate-100">
                   {tendencia.map((d) => {
                     const ventaPct = (d.ventas / maxDiaVenta) * 100;
+                    const saldoDia = estiloSaldo(d.ventasMenosGastos ?? d.ganancia ?? 0);
+                    const devDia = Number(d.devoluciones || 0);
                     return (
                       <tr key={d.fecha} className="hover:bg-slate-50/80 transition-colors">
                         <td className="py-3 px-4 font-bold text-slate-900">{fmtDate(d.fecha)}</td>
                         <td className="py-3 px-4 text-right font-black text-slate-900">{fmtMoney(d.ventas)}</td>
+                        {hayDevolucionesEnTendencia && (
+                          <td className="py-3 px-4 text-right font-bold text-rose-600">
+                            {devDia > 0 ? `−${fmtMoney(devDia)}` : "-"}
+                          </td>
+                        )}
                         <td className="py-3 px-4 text-right font-bold text-rose-600">
                           {d.gastos > 0 ? fmtMoney(d.gastos) : "-"}
                         </td>
-                        <td
-                          className={`py-3 px-4 text-right font-black ${
-                            d.ganancia >= 0 ? "text-emerald-600" : "text-rose-600"
-                          }`}
-                        >
-                          {fmtMoney(d.ganancia)}
+                        <td className={`py-3 px-4 text-right font-black ${saldoDia.claseColor}`}>
+                          {fmtMoney(saldoDia.valor)}
                         </td>
                         <td className="py-3 px-4 text-right font-medium text-slate-500">{d.tickets}</td>
                         <td className="py-3 px-4">
@@ -600,13 +703,15 @@ export default function ReportesPage() {
         )}
       </section>
 
-      {/* 4. TOP PRODUCTOS MÁS VENDIDOS & RENTABILIDAD (HORIZONTAL) */}
+      {/* 4. TOP PRODUCTOS MÁS VENDIDOS */}
       <section>
         <ProductosMasVendidos
           items={best}
           loading={bestLoading}
           error={bestError}
-          totalVentasPeriodo={resumenData?.resumen?.totalVentas || 0}
+          orden={bestOrden}
+          onOrdenChange={setBestOrden}
+          subtotalVentasPeriodo={resumenData?.resumen?.subtotalVentas || 0}
           selectedItemId={itemId}
           onSelectItem={selectItem}
         />

@@ -58,7 +58,7 @@ describe("Autenticación por sesión", () => {
     mockClient.query.mockImplementation(async (sql) => {
       const text = sqlDe(sql);
       if (text.includes("INSERT INTO ventas")) return { rows: [{ id_venta: 77, estado: "COMPLETADA" }], rowCount: 1 };
-      if (text.includes("SELECT nombre, es_servicio FROM items")) return { rows: [{ nombre: "Duplicado", es_servicio: true }], rowCount: 1 };
+      if (text.includes("SELECT nombre, es_servicio, costo_referencia FROM items")) return { rows: [{ nombre: "Duplicado", es_servicio: true, costo_referencia: null }], rowCount: 1 };
       return { rows: [], rowCount: 0 };
     });
 

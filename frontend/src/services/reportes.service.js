@@ -5,8 +5,8 @@ export const reportesService = {
     return apiRequest("/reportes/resumen-general", { params: { range } });
   },
 
-  getBestSellers({ range = "7d", limit = 10 } = {}) {
-    return apiRequest("/reportes/best-sellers", { params: { range, limit } });
+  getBestSellers({ range = "7d", limit = 10, orden = "ingresos" } = {}) {
+    return apiRequest("/reportes/best-sellers", { params: { range, limit, orden } });
   },
 
   getWorstSellers({ range = "7d", limit = 10, incluyeInactivos = false } = {}) {

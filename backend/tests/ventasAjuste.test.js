@@ -18,7 +18,7 @@ function configurarClient({ items = {}, ventaPrevia = null, errorInsertVenta = n
       if (errorInsertVenta) throw errorInsertVenta;
       return { rows: [{ id_venta: 201, fecha_venta: "2026-10-04T12:00:00Z", estado: "COMPLETADA" }], rowCount: 1 };
     }
-    if (t.includes("SELECT nombre, es_servicio FROM items")) return { rows: [items.__ultimo || { nombre: "X", es_servicio: false }], rowCount: 1 };
+    if (t.includes("SELECT nombre, es_servicio, costo_referencia FROM items")) return { rows: [items.__ultimo || { nombre: "X", es_servicio: false, costo_referencia: null }], rowCount: 1 };
     return { rows: [], rowCount: 1 };
   });
 }
@@ -28,7 +28,7 @@ function configurarItems(listaPorOrden) {
   const base = mockClient.query.getMockImplementation();
   mockClient.query.mockImplementation(async (sql, params) => {
     const t = typeof sql === "string" ? sql : sql?.text || "";
-    if (t.includes("SELECT nombre, es_servicio FROM items")) {
+    if (t.includes("SELECT nombre, es_servicio, costo_referencia FROM items")) {
       const fila = listaPorOrden[n++] || listaPorOrden[listaPorOrden.length - 1];
       return { rows: [fila], rowCount: 1 };
     }

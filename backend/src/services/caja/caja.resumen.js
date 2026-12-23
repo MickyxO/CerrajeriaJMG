@@ -1,5 +1,6 @@
 const pool = require("../../config/db");
 const { sqlVentaVigente } = require("../../utils/ventaVigente");
+const { sqlGastoOperativo } = require("../../utils/gastoOperativo");
 const { BUSINESS_TZ } = require("./caja.comun");
 
 // Resumen financiero del día.
@@ -33,6 +34,7 @@ module.exports = {
         const idCajaDia = resCajaHoy.rows.length > 0 ? resCajaHoy.rows[0].id_caja : null;
 
         const vigente = sqlVentaVigente('v');
+        const gastoOperativo = sqlGastoOperativo("m");
 
         // 1. VENTAS POR METODO (Para gráficas o desglose). Solo ventas vigentes para su día.
         const ventasQuery = fecha
@@ -51,24 +53,24 @@ module.exports = {
                 GROUP BY v.metodo_pago
               `;
         
-        // 2. GASTOS OPERATIVOS POR METODO (Excluye devoluciones de préstamo para no distorsionar gastos del taller).
+        // 2. GASTOS OPERATIVOS POR METODO (Excluye devoluciones de préstamo y anulados para no distorsionar gastos del taller).
         // Las devoluciones de ventas (tipo DEVOLUCION) no son gasto: se reportan aparte.
         const gastosQuery = fecha
             ? `
-                SELECT metodo_pago, SUM(monto) as total_gastos
-                FROM movimientos_caja
-                WHERE DATE(timezone($2, fecha_hora AT TIME ZONE 'UTC')) = $1::date
-                  AND COALESCE(tipo_movimiento, 'SALIDA') = 'SALIDA'
-                  AND concepto NOT ILIKE '%devolución préstamo%'
-                GROUP BY metodo_pago
+                SELECT m.metodo_pago, SUM(m.monto) as total_gastos
+                FROM movimientos_caja m
+                WHERE DATE(timezone($2, m.fecha_hora AT TIME ZONE 'UTC')) = $1::date
+                  AND ${gastoOperativo}
+                  AND COALESCE(m.monto, 0) > 0
+                GROUP BY m.metodo_pago
               `
             : `
-                SELECT metodo_pago, SUM(monto) as total_gastos
-                FROM movimientos_caja
-                WHERE DATE(timezone($1, fecha_hora AT TIME ZONE 'UTC')) = timezone($1, now())::date
-                  AND COALESCE(tipo_movimiento, 'SALIDA') = 'SALIDA'
-                  AND concepto NOT ILIKE '%devolución préstamo%'
-                GROUP BY metodo_pago
+                SELECT m.metodo_pago, SUM(m.monto) as total_gastos
+                FROM movimientos_caja m
+                WHERE DATE(timezone($1, m.fecha_hora AT TIME ZONE 'UTC')) = timezone($1, now())::date
+                  AND ${gastoOperativo}
+                  AND COALESCE(m.monto, 0) > 0
+                GROUP BY m.metodo_pago
               `;
 
         // 3. Totales del día (Ventas vigentes y Gastos Operativos Reales)
@@ -88,18 +90,37 @@ module.exports = {
 
         const gastosTotalQuery = fecha
             ? `
-                SELECT COALESCE(SUM(monto), 0) as total_gastos
-                FROM movimientos_caja
-                WHERE DATE(timezone($2, fecha_hora AT TIME ZONE 'UTC')) = $1::date
-                  AND COALESCE(tipo_movimiento, 'SALIDA') = 'SALIDA'
-                  AND concepto NOT ILIKE '%devolución préstamo%'
+                SELECT COALESCE(SUM(m.monto), 0) as total_gastos
+                FROM movimientos_caja m
+                WHERE DATE(timezone($2, m.fecha_hora AT TIME ZONE 'UTC')) = $1::date
+                  AND ${gastoOperativo}
+                  AND COALESCE(m.monto, 0) > 0
               `
             : `
-                SELECT COALESCE(SUM(monto), 0) as total_gastos
-                FROM movimientos_caja
-                WHERE DATE(timezone($1, fecha_hora AT TIME ZONE 'UTC')) = timezone($1, now())::date
-                  AND COALESCE(tipo_movimiento, 'SALIDA') = 'SALIDA'
-                  AND concepto NOT ILIKE '%devolución préstamo%'
+                SELECT COALESCE(SUM(m.monto), 0) as total_gastos
+                FROM movimientos_caja m
+                WHERE DATE(timezone($1, m.fecha_hora AT TIME ZONE 'UTC')) = timezone($1, now())::date
+                  AND ${gastoOperativo}
+                  AND COALESCE(m.monto, 0) > 0
+              `;
+
+        // 3.b Desglose de devoluciones del día por método de pago
+        const devolucionesDesgloseQuery = fecha
+            ? `
+                SELECT m.metodo_pago, SUM(m.monto) as total_devoluciones
+                FROM movimientos_caja m
+                WHERE DATE(timezone($2, m.fecha_hora AT TIME ZONE 'UTC')) = $1::date
+                  AND m.tipo_movimiento = 'DEVOLUCION'
+                  AND COALESCE(m.monto, 0) > 0
+                GROUP BY m.metodo_pago
+              `
+            : `
+                SELECT m.metodo_pago, SUM(m.monto) as total_devoluciones
+                FROM movimientos_caja m
+                WHERE DATE(timezone($1, m.fecha_hora AT TIME ZONE 'UTC')) = timezone($1, now())::date
+                  AND m.tipo_movimiento = 'DEVOLUCION'
+                  AND COALESCE(m.monto, 0) > 0
+                GROUP BY m.metodo_pago
               `;
 
         // 4. Entradas, salidas y devoluciones de efectivo registradas en el día (informativo; el efectivo en caja
@@ -126,12 +147,13 @@ module.exports = {
 
         // Ejecutamos consultas en paralelo
         const params = fecha ? [fecha, BUSINESS_TZ] : [BUSINESS_TZ];
-        const [resVentas, resGastos, resVentasTotal, resGastosTotal, resMovEfectivo, calculoEfectivo] = await Promise.all([
+        const [resVentas, resGastos, resVentasTotal, resGastosTotal, resMovEfectivo, resDevolucionesDesglose, calculoEfectivo] = await Promise.all([
             pool.query(ventasQuery, params),
             pool.query(gastosQuery, params),
             pool.query(ventasTotalQuery, params),
             pool.query(gastosTotalQuery, params),
             pool.query(movimientosEfectivoQuery, params),
+            pool.query(devolucionesDesgloseQuery, params),
             idCajaDia !== null ? this.calcularEfectivoEnCaja(idCajaDia) : Promise.resolve(null)
         ]);
 
@@ -171,6 +193,10 @@ module.exports = {
             efectivo_en_caja: efectivoEnCaja,
             ventas_desglose: resVentas.rows, 
             gastos_desglose: resGastos.rows,
+            devoluciones_desglose: (resDevolucionesDesglose.rows || []).map((r) => ({
+                metodo_pago: r.metodo_pago,
+                total_devoluciones: Number(r.total_devoluciones || 0),
+            })),
             ganancia_dia: balanceNeto // Mantenido para retrocompatibilidad
         };
 

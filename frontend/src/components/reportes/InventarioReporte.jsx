@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   PackageX,
   AlertTriangle,
@@ -13,6 +13,34 @@ import {
 } from "lucide-react";
 import { reportesService } from "../../services/reportes.service";
 import { formatMoney } from "../../utils/formato";
+import Select from "../common/Select";
+
+const FILTRO_MIN_DIAS_OPTIONS = [
+  { value: 90, label: "90 días o más" },
+  { value: 180, label: "180 días o más" },
+  { value: 30, label: "30 días o más" },
+  { value: 0, label: "Todos" },
+];
+
+function tieneCostoProducto(item) {
+  const costo = item?.costo_referencia;
+  return costo !== null && costo !== undefined && Number.isFinite(Number(costo)) && Number(costo) > 0;
+}
+
+function resolverBadgeRotacion(diasSinRotacion) {
+  const esNunca = String(diasSinRotacion).toLowerCase() === "nunca";
+  if (esNunca) {
+    return { variant: "purple", texto: "Nunca vendido", esNunca: true };
+  }
+  const diasNumero = Number(diasSinRotacion);
+  if (diasNumero >= 180) {
+    return { variant: "danger", texto: `${diasSinRotacion} días`, esNunca: false };
+  }
+  if (diasNumero >= 90) {
+    return { variant: "warning", texto: `${diasSinRotacion} días`, esNunca: false };
+  }
+  return { variant: "info", texto: `${diasSinRotacion} días`, esNunca: false };
+}
 
 // ============================================================================
 // COMPONENTES ESTILO SHADCN/UI (Card Primitives & Badge)
@@ -101,22 +129,29 @@ export default function InventarioReporte({
   umbralAlerta = 2500,
   onSelectItem,
 }) {
+  const [selectedMinDias, setSelectedMinDias] = useState(
+    minDias !== undefined && minDias !== null ? Number(minDias) : 90
+  );
   const [items, setItems] = useState([]);
   const [resumen, setResumen] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const requestIdRef = useRef(0);
 
   const fetchStockEstancado = async () => {
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
 
     try {
       const response = await reportesService.getStockEstancado({
-        minDias,
+        minDias: selectedMinDias,
         limit,
         idCategoria,
         soloConStock,
       });
+
+      if (requestId !== requestIdRef.current) return;
 
       if (response && response.success) {
         setItems(Array.isArray(response.data) ? response.data : []);
@@ -125,16 +160,19 @@ export default function InventarioReporte({
         throw new Error(response?.error || "Error al obtener reporte de stock estancado");
       }
     } catch (err) {
+      if (requestId !== requestIdRef.current) return;
       console.error("Error en InventarioReporte:", err);
       setError(err?.message || "No se pudo cargar el reporte de stock estancado.");
-      setItems([]);
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
     let cancelled = false;
+    const requestId = ++requestIdRef.current;
 
     async function loadData() {
       setLoading(true);
@@ -142,13 +180,13 @@ export default function InventarioReporte({
 
       try {
         const response = await reportesService.getStockEstancado({
-          minDias,
+          minDias: selectedMinDias,
           limit,
           idCategoria,
           soloConStock,
         });
 
-        if (cancelled) return;
+        if (cancelled || requestId !== requestIdRef.current) return;
 
         if (response && response.success) {
           setItems(Array.isArray(response.data) ? response.data : []);
@@ -157,12 +195,11 @@ export default function InventarioReporte({
           throw new Error(response?.error || "Error al obtener reporte de stock estancado");
         }
       } catch (err) {
-        if (cancelled) return;
+        if (cancelled || requestId !== requestIdRef.current) return;
         console.error("Error en InventarioReporte:", err);
         setError(err?.message || "No se pudo cargar el reporte de stock estancado.");
-        setItems([]);
       } finally {
-        if (!cancelled) {
+        if (!cancelled && requestId === requestIdRef.current) {
           setLoading(false);
         }
       }
@@ -173,43 +210,72 @@ export default function InventarioReporte({
     return () => {
       cancelled = true;
     };
-  }, [minDias, limit, idCategoria, soloConStock]);
+  }, [selectedMinDias, limit, idCategoria, soloConStock]);
+
+  const totalProductos =
+    resumen?.totalProductos !== undefined ? Number(resumen.totalProductos) : items.length;
+  const productosSinCosto =
+    resumen?.productosSinCosto !== undefined
+      ? Number(resumen.productosSinCosto)
+      : items.filter((item) => !tieneCostoProducto(item)).length;
+  const productosConCosto = Math.max(0, totalProductos - productosSinCosto);
 
   const totalCapitalEstancado =
-    resumen?.totalCapitalEstancado ??
-    items.reduce((acc, item) => acc + (Number(item.capital_estancado) || 0), 0);
+    resumen?.totalCapitalEstancado !== undefined
+      ? Number(resumen.totalCapitalEstancado)
+      : items.reduce((acc, item) => acc + (tieneCostoProducto(item) ? Number(item.capital_estancado || 0) : 0), 0);
 
   const totalUnidades =
-    resumen?.totalUnidadesEstancadas ??
-    items.reduce((acc, item) => acc + (Number(item.stock_actual) || 0), 0);
+    resumen?.totalUnidadesEstancadas !== undefined
+      ? Number(resumen.totalUnidadesEstancadas)
+      : items.reduce((acc, item) => acc + (Number(item.stock_actual) || 0), 0);
 
-  const itemsCriticos = items.filter(
-    (item) => Number(item.capital_estancado) >= umbralAlerta
-  ).length;
+  const textoCoberturaCosto =
+    productosSinCosto > 0
+      ? `solo ${productosConCosto} de ${totalProductos} productos tienen costo`
+      : `${totalProductos} de ${totalProductos} productos tienen costo`;
+
+  const textoDineroDetenido =
+    totalProductos > 0 && productosConCosto === 0 ? "Sin costos" : formatMoney(totalCapitalEstancado);
+  const claseDineroDetenido =
+    totalProductos > 0 && productosConCosto === 0 ? "text-slate-400" : "text-rose-600";
+
+  const mostrandoCargaInicial = loading && items.length === 0;
+  const actualizando = loading && items.length > 0;
 
   return (
     <Card className="w-full bg-white shadow-sm border border-slate-200">
       {/* ENCABEZADO DE LA TARJETA */}
-      <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5">
+      <CardHeader className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5">
         <div className="flex items-start gap-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 border border-rose-100 shadow-sm">
             <PackageX className="h-6 w-6" />
           </div>
           <div>
-            <CardTitle className="text-slate-900 font-extrabold flex items-center gap-2">
+            <CardTitle className="text-slate-900 font-extrabold flex items-center gap-2 flex-wrap">
               Productos con Menos Movimiento
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black bg-rose-50 text-rose-700 border border-rose-200">
                 Stock Estancado
               </span>
             </CardTitle>
             <CardDescription className="text-slate-400 mt-0.5">
-              Capital retenido en almacén y días acumulados sin rotación de venta
+              No depende del periodo elegido arriba. Cuenta todo el inventario activo con existencias.
             </CardDescription>
           </div>
         </div>
 
-        {/* RESUMEN FINANCIERO / RECARGAR */}
-        <div className="flex items-center gap-3">
+        {/* FILTRO, RESUMEN GLOBAL Y RECARGAR */}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="w-44">
+            <Select
+              value={selectedMinDias}
+              onValueChange={(val) => setSelectedMinDias(Number(val))}
+              options={FILTRO_MIN_DIAS_OPTIONS}
+              size="md"
+              placeholder="Antigüedad"
+            />
+          </div>
+
           <button
             type="button"
             onClick={fetchStockEstancado}
@@ -220,24 +286,27 @@ export default function InventarioReporte({
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-blue-600" : ""}`} />
           </button>
 
-          {!loading && items.length > 0 && (
+          {totalProductos > 0 && (
             <div className="flex items-center gap-3 bg-slate-50 px-4 py-2 rounded-2xl border border-slate-200">
               <div className="text-right">
                 <span className="block text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                  Capital Retenido
+                  Dinero detenido
                 </span>
-                <span className="text-sm font-black text-rose-600 flex items-center justify-end gap-1">
-                  <Coins className="h-4 w-4 text-rose-500" />
-                  {formatMoney(totalCapitalEstancado)}
+                <span className={`text-sm font-black flex items-center justify-end gap-1 ${claseDineroDetenido}`}>
+                  <Coins className={`h-4 w-4 ${totalProductos > 0 && productosConCosto === 0 ? "text-slate-400" : "text-rose-500"}`} />
+                  {textoDineroDetenido}
+                </span>
+                <span className="block text-[10px] font-semibold text-slate-500">
+                  {textoCoberturaCosto}
                 </span>
               </div>
-              <div className="h-7 w-px bg-slate-200" />
+              <div className="h-9 w-px bg-slate-200" />
               <div className="text-left">
                 <span className="block text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                  Críticos
+                  Piezas
                 </span>
-                <span className="text-xs font-bold text-slate-700">
-                  {itemsCriticos} de {items.length} (&gt; {formatMoney(umbralAlerta)})
+                <span className="text-sm font-black text-slate-800">
+                  {totalUnidades}
                 </span>
               </div>
             </div>
@@ -261,7 +330,7 @@ export default function InventarioReporte({
         )}
 
         {/* 2. ESTADO DE CARGA: SPINNER & SKELETON */}
-        {loading ? (
+        {mostrandoCargaInicial ? (
           <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
             <Loader2 className="h-8 w-8 text-blue-600 animate-spin mb-3" />
             <h4 className="text-sm font-bold text-slate-700">Analizando rotación de inventario...</h4>
@@ -276,21 +345,25 @@ export default function InventarioReporte({
               <PackageOpen className="h-7 w-7 text-slate-400" />
             </div>
             <h4 className="text-sm font-bold text-slate-800">
-              Sin Stock Estancado
+              {selectedMinDias === 0
+                ? "Sin productos activos con existencias"
+                : `Sin productos con ${selectedMinDias} días o más sin venta`}
             </h4>
             <p className="text-xs text-slate-400 max-w-sm mt-1">
-              Todos los productos registrados tienen rotación activa o no hay existencias inmovilizadas.
+              {selectedMinDias === 0
+                ? "No hay productos físicos activos con stock disponible para mostrar."
+                : "Prueba con un periodo menor o elige «Todos» para revisar todo el inventario activo."}
             </p>
           </div>
         ) : (
-          <div>
+          <div className={actualizando ? "opacity-60 transition-opacity" : "transition-opacity"}>
             {/* VISTA MÓVIL: TARJETAS RESPONSIVAS (< md) - NUNCA SE RECORTA */}
             <div className="md:hidden divide-y divide-slate-100 bg-white">
-              {items.map((item, idx) => {
-                const capital = Number(item.capital_estancado || 0);
-                const esCritico = capital >= umbralAlerta;
-                const esNunca = String(item.dias_sin_rotacion).toLowerCase() === "nunca";
-                const diasNumero = !esNunca ? Number(item.dias_sin_rotacion) : null;
+              {items.map((item) => {
+                const tieneCosto = tieneCostoProducto(item);
+                const capital = tieneCosto ? Number(item.capital_estancado || 0) : null;
+                const esCritico = tieneCosto && capital >= umbralAlerta;
+                const badgeRotacion = resolverBadgeRotacion(item.dias_sin_rotacion);
 
                 return (
                   <div
@@ -320,15 +393,7 @@ export default function InventarioReporte({
                       </div>
 
                       <div className="shrink-0">
-                        {esNunca ? (
-                          <Badge variant="purple">Nunca vendido</Badge>
-                        ) : diasNumero >= 180 ? (
-                          <Badge variant="danger">{item.dias_sin_rotacion} días</Badge>
-                        ) : diasNumero >= 90 ? (
-                          <Badge variant="warning">{item.dias_sin_rotacion} días</Badge>
-                        ) : (
-                          <Badge variant="info">{item.dias_sin_rotacion} días</Badge>
-                        )}
+                        <Badge variant={badgeRotacion.variant}>{badgeRotacion.texto}</Badge>
                       </div>
                     </div>
 
@@ -340,22 +405,34 @@ export default function InventarioReporte({
                         </span>
                         <span className="font-black text-slate-800 text-xs">
                           {item.stock_actual} pzas{" "}
-                          <span className="text-[10px] text-slate-400 font-medium">
-                            (@{formatMoney(item.costo_referencia)})
-                          </span>
+                          {tieneCosto ? (
+                            <span className="text-[10px] text-slate-400 font-medium">
+                              (@{formatMoney(item.costo_referencia)})
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-slate-400 font-medium">
+                              (Sin costo)
+                            </span>
+                          )}
                         </span>
                       </div>
                       <div className="text-right">
                         <span className="block text-[10px] font-bold text-slate-400 uppercase">
-                          Capital Retenido
+                          Dinero detenido
                         </span>
-                        <span
-                          className={`font-black text-xs ${
-                            esCritico ? "text-rose-600" : "text-slate-800"
-                          }`}
-                        >
-                          {formatMoney(capital)}
-                        </span>
+                        {tieneCosto ? (
+                          <span
+                            className={`font-black text-xs ${
+                              esCritico ? "text-rose-600" : "text-slate-800"
+                            }`}
+                          >
+                            {formatMoney(capital)}
+                          </span>
+                        ) : (
+                          <span className="font-semibold text-xs text-slate-400">
+                            Sin costo
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -391,7 +468,7 @@ export default function InventarioReporte({
                     <th className="py-3.5 px-5">Producto & Categoría</th>
                     <th className="py-3.5 px-4 text-center">Stock Actual</th>
                     <th className="py-3.5 px-4 text-right">Costo Unitario</th>
-                    <th className="py-3.5 px-5 text-right">Capital Inmovilizado</th>
+                    <th className="py-3.5 px-5 text-right">Dinero detenido</th>
                     <th className="py-3.5 px-5 text-center">Días sin Rotación</th>
                     <th className="py-3.5 px-4 text-center">Última Venta</th>
                     {onSelectItem && <th className="py-3.5 px-4 text-center">Acción</th>}
@@ -399,10 +476,10 @@ export default function InventarioReporte({
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {items.map((item, idx) => {
-                    const capital = Number(item.capital_estancado || 0);
-                    const esCritico = capital >= umbralAlerta;
-                    const esNunca = String(item.dias_sin_rotacion).toLowerCase() === "nunca";
-                    const diasNumero = !esNunca ? Number(item.dias_sin_rotacion) : null;
+                    const tieneCosto = tieneCostoProducto(item);
+                    const capital = tieneCosto ? Number(item.capital_estancado || 0) : null;
+                    const esCritico = tieneCosto && capital >= umbralAlerta;
+                    const badgeRotacion = resolverBadgeRotacion(item.dias_sin_rotacion);
 
                     return (
                       <tr
@@ -452,52 +529,55 @@ export default function InventarioReporte({
                         </td>
 
                         {/* 4. COSTO UNITARIO */}
-                        <td className="py-4 px-4 text-right font-semibold text-slate-600 text-xs">
-                          {formatMoney(item.costo_referencia)}
+                        <td className="py-4 px-4 text-right font-semibold text-xs">
+                          {tieneCosto ? (
+                            <span className="text-slate-600">{formatMoney(item.costo_referencia)}</span>
+                          ) : (
+                            <span className="text-slate-400">Sin costo</span>
+                          )}
                         </td>
 
-                        {/* 5. CAPITAL INMOVILIZADO */}
+                        {/* 5. DINERO DETENIDO */}
                         <td className="py-4 px-5 text-right">
-                          <div className="inline-flex flex-col items-end">
-                            {esCritico ? (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 font-black text-sm border border-rose-200 shadow-2xs">
-                                <ShieldAlert className="h-3.5 w-3.5 text-rose-500" />
-                                {formatMoney(capital)}
+                          {tieneCosto ? (
+                            <div className="inline-flex flex-col items-end">
+                              {esCritico ? (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 font-black text-sm border border-rose-200 shadow-2xs">
+                                  <ShieldAlert className="h-3.5 w-3.5 text-rose-500" />
+                                  {formatMoney(capital)}
+                                </span>
+                              ) : (
+                                <span className="font-extrabold text-slate-800 text-sm">
+                                  {formatMoney(capital)}
+                                </span>
+                              )}
+                              <span className="text-[10px] font-semibold text-slate-400 mt-0.5">
+                                {esCritico ? `Alerta > ${formatMoney(umbralAlerta)}` : "Normal"}
                               </span>
-                            ) : (
-                              <span className="font-extrabold text-slate-800 text-sm">
-                                {formatMoney(capital)}
-                              </span>
-                            )}
-                            <span className="text-[10px] font-semibold text-slate-400 mt-0.5">
-                              {esCritico ? `Alerta > ${formatMoney(umbralAlerta)}` : "Normal"}
-                            </span>
-                          </div>
+                            </div>
+                          ) : (
+                            <span className="font-semibold text-slate-400 text-xs">Sin costo</span>
+                          )}
                         </td>
 
                         {/* 6. DÍAS SIN ROTACIÓN */}
                         <td className="py-4 px-5 text-center">
-                          {esNunca ? (
-                            <Badge variant="purple">
+                          <Badge variant={badgeRotacion.variant}>
+                            {badgeRotacion.esNunca ? (
                               <AlertTriangle className="h-3.5 w-3.5 text-purple-600" />
-                              Nunca vendido
-                            </Badge>
-                          ) : diasNumero >= 180 ? (
-                            <Badge variant="danger">
-                              <Clock className="h-3.5 w-3.5 text-rose-600" />
-                              {item.dias_sin_rotacion} días
-                            </Badge>
-                          ) : diasNumero >= 90 ? (
-                            <Badge variant="warning">
-                              <Clock className="h-3.5 w-3.5 text-amber-600" />
-                              {item.dias_sin_rotacion} días
-                            </Badge>
-                          ) : (
-                            <Badge variant="info">
-                              <Clock className="h-3.5 w-3.5 text-blue-600" />
-                              {item.dias_sin_rotacion} días
-                            </Badge>
-                          )}
+                            ) : (
+                              <Clock
+                                className={`h-3.5 w-3.5 ${
+                                  badgeRotacion.variant === "danger"
+                                    ? "text-rose-600"
+                                    : badgeRotacion.variant === "warning"
+                                    ? "text-amber-600"
+                                    : "text-blue-600"
+                                }`}
+                              />
+                            )}
+                            {badgeRotacion.texto}
+                          </Badge>
                         </td>
 
                         {/* 7. ÚLTIMA VENTA */}
@@ -534,18 +614,21 @@ export default function InventarioReporte({
         )}
 
         {/* PIE DE TABLA INFORMATIVO */}
-        {!loading && items.length > 0 && (
+        {items.length > 0 && (
           <div className="flex flex-col sm:flex-row items-center justify-between p-4 bg-slate-50/75 border-t border-slate-200 text-xs text-slate-500 gap-2">
             <div className="flex items-center gap-2">
               <span className="flex h-2 w-2 rounded-full bg-rose-500" />
               <span className="font-medium text-slate-600">
-                Mostrando {items.length} productos con capital inmovilizado
+                Mostrando {items.length} de {totalProductos} productos
               </span>
             </div>
             <div className="flex items-center gap-4 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              <span>Total Piezas: <strong className="text-slate-800">{totalUnidades}</strong></span>
+              <span>Piezas: <strong className="text-slate-800">{totalUnidades}</strong></span>
               <span>•</span>
-              <span>Retención Total: <strong className="text-rose-600">{formatMoney(totalCapitalEstancado)}</strong></span>
+              <span>
+                Dinero detenido:{" "}
+                <strong className={claseDineroDetenido}>{textoDineroDetenido}</strong>
+              </span>
             </div>
           </div>
         )}

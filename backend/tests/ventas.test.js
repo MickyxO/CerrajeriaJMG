@@ -89,9 +89,9 @@ describe("POST /postventa - Integración de Ventas y Transacciones (MASTER_DOC 6
       if (sqlText.includes("UPDATE caja SET monto_actual")) {
         return { rows: [], rowCount: 1 };
       }
-      if (sqlText.includes("SELECT nombre, es_servicio FROM items")) {
+      if (sqlText.includes("SELECT nombre, es_servicio, costo_referencia FROM items")) {
         return {
-          rows: [{ nombre: "Copia Llave Forja Y11", es_servicio: false }],
+          rows: [{ nombre: "Copia Llave Forja Y11", es_servicio: false, costo_referencia: 25 }],
           rowCount: 1,
         };
       }
@@ -164,9 +164,9 @@ describe("POST /postventa - Integración de Ventas y Transacciones (MASTER_DOC 6
       if (sqlText.includes("UPDATE caja SET monto_actual")) {
         return { rows: [], rowCount: 1 };
       }
-      if (sqlText.includes("SELECT nombre, es_servicio FROM items")) {
+      if (sqlText.includes("SELECT nombre, es_servicio, costo_referencia FROM items")) {
         return {
-          rows: [{ nombre: "Copia Llave Tetra", es_servicio: false }],
+          rows: [{ nombre: "Copia Llave Tetra", es_servicio: false, costo_referencia: 30 }],
           rowCount: 1,
         };
       }
@@ -252,8 +252,8 @@ describe("POST /postventa - Integración de Ventas y Transacciones (MASTER_DOC 6
       if (sqlText.includes("SELECT id_caja FROM caja")) {
         return { rows: [{ id_caja: 10 }], rowCount: 1 };
       }
-      if (sqlText.includes("SELECT nombre, es_servicio FROM items")) {
-        return { rows: [{ nombre: "Llave", es_servicio: false }], rowCount: 1 };
+      if (sqlText.includes("SELECT nombre, es_servicio, costo_referencia FROM items")) {
+        return { rows: [{ nombre: "Llave", es_servicio: false, costo_referencia: 10 }], rowCount: 1 };
       }
       if (sqlText.includes("INSERT INTO ventas")) {
         return {
@@ -363,8 +363,8 @@ describe("POST /postventa - Integración de Ventas y Transacciones (MASTER_DOC 6
         }
         return { rows: [{ id_caja: 22 }], rowCount: 1 };
       }
-      if (sqlText.includes("SELECT nombre, es_servicio FROM items")) {
-        return { rows: [{ nombre: "Llave", es_servicio: false }], rowCount: 1 };
+      if (sqlText.includes("SELECT nombre, es_servicio, costo_referencia FROM items")) {
+        return { rows: [{ nombre: "Llave", es_servicio: false, costo_referencia: 10 }], rowCount: 1 };
       }
       if (sqlText.includes("INSERT INTO ventas")) {
         return {
@@ -396,5 +396,65 @@ describe("POST /postventa - Integración de Ventas y Transacciones (MASTER_DOC 6
     expect(intentosBloqueo).toBe(2);
     expect(mockClient.query).toHaveBeenCalledWith("ROLLBACK");
     expect(mockClient.query).toHaveBeenCalledWith("COMMIT");
+  });
+
+  it("Guarda costo_unitario_snapshot para productos con costo > 0 y NULL en 0, null o servicios", async () => {
+    const itemsPorId = {
+      1: { nombre: "Producto con costo", es_servicio: false, costo_referencia: 40 },
+      2: { nombre: "Producto costo cero", es_servicio: false, costo_referencia: 0 },
+      3: { nombre: "Producto costo null", es_servicio: false, costo_referencia: null },
+      4: { nombre: "Servicio con costo", es_servicio: true, costo_referencia: 120 },
+    };
+    const insertsDetalle = [];
+
+    mockClient.query.mockImplementation(async (sql, params) => {
+      const sqlText = typeof sql === "string" ? sql : sql?.text || "";
+      if (sqlText === "BEGIN" || sqlText === "COMMIT") return { rows: [] };
+      if (sqlText.includes("SELECT id_caja FROM caja")) return { rows: [{ id_caja: 1 }], rowCount: 1 };
+      if (sqlText.includes("SELECT nombre, es_servicio, costo_referencia FROM items")) {
+        return { rows: [itemsPorId[params[0]]], rowCount: 1 };
+      }
+      if (sqlText.includes("INSERT INTO ventas")) {
+        return {
+          rows: [{ id_venta: 303, fecha_venta: "2026-10-04T12:00:00Z", estado: "COMPLETADA" }],
+          rowCount: 1,
+        };
+      }
+      if (sqlText.includes("INSERT INTO detalle_ventas")) {
+        insertsDetalle.push({ sql: sqlText, params });
+        return { rows: [], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 1 };
+    });
+
+    const res = await request(app)
+      .post("/postventa").set(AUTH_HEADER)
+      .send({
+        datosVenta: {
+          idUsuario: 1,
+          total: 600,
+          metodoPago: "Efectivo",
+          nombreCliente: "Mostrador",
+          notas: "",
+          requiereFactura: false,
+        },
+        carrito: [
+          { id: 1, cantidad: 1, precio: 100 },
+          { id: 2, cantidad: 1, precio: 100 },
+          { id: 3, cantidad: 1, precio: 100 },
+          { id: 4, cantidad: 1, precio: 300 },
+        ],
+      })
+      .set("Content-Type", "application/json");
+
+    expect(res.status).toBe(201);
+    expect(insertsDetalle).toHaveLength(4);
+    expect(insertsDetalle[0].sql).toContain("costo_unitario_snapshot");
+    expect(insertsDetalle.map((d) => [d.params[1], d.params[7]])).toEqual([
+      [1, 40],
+      [2, null],
+      [3, null],
+      [4, null],
+    ]);
   });
 });

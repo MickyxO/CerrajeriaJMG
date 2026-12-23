@@ -155,7 +155,7 @@ class VentaService {
             const infoItems = [];
             for (const elemento of carrito) {
                 const resItem = await client.query(
-                    "SELECT nombre, es_servicio FROM items WHERE id_item = $1",
+                    "SELECT nombre, es_servicio, costo_referencia FROM items WHERE id_item = $1",
                     [elemento.id]
                 );
                 if (resItem.rows.length === 0) throw this._errorHttp(400, `Item ID ${elemento.id} no encontrado.`);
@@ -203,7 +203,11 @@ class VentaService {
             for (let i = 0; i < carrito.length; i++) {
                 const elemento = carrito[i];
                 const subtotalItem = importesLineas[i];
-                const { nombre: nombreItemSnapshot, es_servicio: esServicio } = infoItems[i];
+                const { nombre: nombreItemSnapshot, es_servicio: esServicio, costo_referencia: costoReferenciaRaw } = infoItems[i];
+                const costoNum = Number(costoReferenciaRaw);
+                const costoUnitarioSnapshot = !esServicio && Number.isFinite(costoNum) && costoNum > 0
+                    ? round2(costoNum)
+                    : null;
 
                 const notaItem = String(elemento.nota || elemento.descripcion || "").trim();
                 const nombreFinalSnapshot = notaItem
@@ -214,9 +218,9 @@ class VentaService {
                 
                 // Insertar Detalle
                 await client.query(
-                    `INSERT INTO detalle_ventas (id_venta, id_item, cantidad, precio_unitario, subtotal, nombre_item_snapshot, subtotal_neto)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-                    [idVenta, elemento.id, elemento.cantidad, elemento.precio, subtotalItem, nombreFinalSnapshot, subtotalesNetos[i]]
+                    `INSERT INTO detalle_ventas (id_venta, id_item, cantidad, precio_unitario, subtotal, nombre_item_snapshot, subtotal_neto, costo_unitario_snapshot)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+                    [idVenta, elemento.id, elemento.cantidad, elemento.precio, subtotalItem, nombreFinalSnapshot, subtotalesNetos[i], costoUnitarioSnapshot]
                 );
 
                 // Descontar Inventario

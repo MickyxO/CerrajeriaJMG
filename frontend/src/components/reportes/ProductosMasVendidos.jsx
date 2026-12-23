@@ -1,17 +1,12 @@
-import React, { useState, useMemo } from "react";
+import React, { useMemo } from "react";
 import {
   TrendingUp,
-  Award,
   Crown,
-  Medal,
   ChevronRight,
   AlertTriangle,
   CheckCircle2,
   XCircle,
   Coins,
-  Package,
-  Layers,
-  ArrowUpDown,
   ShoppingBag,
 } from "lucide-react";
 import {
@@ -20,32 +15,37 @@ import {
   CardTitle,
   CardDescription,
   CardContent,
-  Badge,
 } from "./InventarioReporte";
 import { formatMoney } from "../../utils/formato";
 
+const ORDEN_BADGE_LABELS = {
+  ingresos: "Líderes en Dinero",
+  unidades: "Líderes en Piezas",
+};
+
+function calcPorcentajeAcotado(parte, total) {
+  const numParte = Number(parte);
+  const numTotal = Number(total);
+  if (!Number.isFinite(numParte) || !Number.isFinite(numTotal) || numTotal <= 0) {
+    return null;
+  }
+  return Math.min(100, Math.max(0, (numParte / numTotal) * 100));
+}
 
 export default function ProductosMasVendidos({
   items = [],
   loading = false,
   error = null,
-  totalVentasPeriodo = 0,
+  orden = "ingresos",
+  onOrdenChange,
+  subtotalVentasPeriodo = 0,
   selectedItemId,
   onSelectItem,
 }) {
-  // Modo de ordenamiento: 'ingresos' (facturación) o 'unidades' (volumen de piezas)
-  const [sortBy, setSortBy] = useState("ingresos");
+  const ordenActivo = orden === "unidades" ? "unidades" : "ingresos";
+  const etiquetaOrden = ORDEN_BADGE_LABELS[ordenActivo];
 
-  // Ordenamiento interactivo
-  const sortedItems = useMemo(() => {
-    const list = [...items];
-    if (sortBy === "ingresos") {
-      return list.sort((a, b) => Number(b.Ingresos || 0) - Number(a.Ingresos || 0));
-    }
-    return list.sort((a, b) => Number(b.Unidades || 0) - Number(a.Unidades || 0));
-  }, [items, sortBy]);
-
-  // Cálculos financieros globales para el Top
+  // Cálculos financieros globales para el Top (se mantiene el orden devuelto por el servidor)
   const { totalIngresosTop, totalUnidadesTop, maxIngreso, maxUnidades } = useMemo(() => {
     let sumIngresos = 0;
     let sumUnidades = 0;
@@ -69,11 +69,11 @@ export default function ProductosMasVendidos({
     };
   }, [items]);
 
-  // Porcentaje que aporta el Top respecto a todas las ventas del negocio
-  const cuotaTotalVentas =
-    totalVentasPeriodo > 0
-      ? ((totalIngresosTop / totalVentasPeriodo) * 100).toFixed(1)
-      : null;
+  // Porcentaje que aporta el Top respecto a las ventas sin IVA del periodo (acotado a 0-100 %)
+  const cuotaSubtotalNum = calcPorcentajeAcotado(totalIngresosTop, subtotalVentasPeriodo);
+  const cuotaSubtotalVentas = cuotaSubtotalNum !== null ? cuotaSubtotalNum.toFixed(1) : null;
+  const mostrandoCargaInicial = loading && items.length === 0;
+  const actualizando = loading && items.length > 0;
 
   return (
     <Card className="w-full bg-white shadow-sm border border-slate-200">
@@ -84,53 +84,58 @@ export default function ProductosMasVendidos({
             <TrendingUp className="h-6 w-6" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <CardTitle className="text-slate-900 font-extrabold">
                 Top Productos Más Vendidos
               </CardTitle>
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-200">
-                Líderes de Ingreso
+                {etiquetaOrden}
               </span>
+              {actualizando && (
+                <span className="text-xs font-bold text-indigo-600 animate-pulse">
+                  Actualizando...
+                </span>
+              )}
             </div>
             <CardDescription className="text-slate-400 mt-0.5">
-              Volumen de rotación, aporte a la facturación y alerta de reposición de inventario
+              Volumen de rotación, aporte a la venta sin IVA y alerta de reposición de inventario
             </CardDescription>
           </div>
         </div>
 
-        {/* SELECTOR DE ORDEN & KPIS DE FACTURACIÓN */}
+        {/* SELECTOR DE ORDEN & KPIS */}
         <div className="flex flex-wrap items-center gap-3">
-          {/* Toggle de ordenamiento: Facturación vs Volumen */}
+          {/* Toggle de ordenamiento pedido al servidor: Dinero vs Piezas */}
           <div className="flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200 text-xs font-bold">
             <button
               type="button"
-              onClick={() => setSortBy("ingresos")}
+              onClick={() => onOrdenChange?.("ingresos")}
               className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
-                sortBy === "ingresos"
+                ordenActivo === "ingresos"
                   ? "bg-white text-slate-900 shadow-xs font-extrabold"
                   : "text-slate-500 hover:text-slate-800"
               }`}
             >
-              Por Facturación ($)
+              Por dinero ($)
             </button>
             <button
               type="button"
-              onClick={() => setSortBy("unidades")}
+              onClick={() => onOrdenChange?.("unidades")}
               className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
-                sortBy === "unidades"
+                ordenActivo === "unidades"
                   ? "bg-white text-slate-900 shadow-xs font-extrabold"
                   : "text-slate-500 hover:text-slate-800"
               }`}
             >
-              Por Unidades (#)
+              Por piezas (#)
             </button>
           </div>
 
-          {!loading && items.length > 0 && (
+          {items.length > 0 && (
             <div className="flex items-center gap-3 bg-slate-50 px-4 py-2 rounded-2xl border border-slate-200">
               <div className="text-right">
                 <span className="block text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                  Facturación Top
+                  Ventas Top (sin IVA)
                 </span>
                 <span className="text-sm font-black text-emerald-600 flex items-center justify-end gap-1">
                   <Coins className="h-4 w-4 text-emerald-500" />
@@ -145,9 +150,9 @@ export default function ProductosMasVendidos({
                 <span className="text-xs font-black text-slate-800">
                   {totalUnidadesTop} piezas
                 </span>
-                {cuotaTotalVentas && (
+                {cuotaSubtotalVentas !== null && (
                   <span className="block text-[10px] font-bold text-emerald-600">
-                    {cuotaTotalVentas}% del total
+                    {cuotaSubtotalVentas}% sin IVA
                   </span>
                 )}
               </div>
@@ -165,14 +170,14 @@ export default function ProductosMasVendidos({
         )}
 
         {/* 2. ESTADO DE CARGA */}
-        {loading ? (
+        {mostrandoCargaInicial ? (
           <div className="p-12 text-center text-sm text-slate-400 font-medium">
             <div className="inline-flex items-center gap-2">
               <span className="h-4 w-4 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
               <span>Calculando métricas de ventas y volumen de inventario...</span>
             </div>
           </div>
-        ) : sortedItems.length === 0 ? (
+        ) : items.length === 0 ? (
           /* 3. EMPTY STATE ILUSTRADO */
           <div className="flex flex-col items-center justify-center py-16 px-4 text-center bg-slate-50/50">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 mb-3 border border-slate-200 shadow-2xs">
@@ -184,17 +189,19 @@ export default function ProductosMasVendidos({
             </p>
           </div>
         ) : (
-          <div>
+          <div className={actualizando ? "opacity-60 transition-opacity" : "transition-opacity"}>
             {/* 4. VISTA MÓVIL: CARDS COMPLETAS (< md) */}
             <div className="md:hidden divide-y divide-slate-100 bg-white">
-              {sortedItems.map((item, idx) => {
+              {items.map((item, idx) => {
                 const unidades = Number(item.Unidades || 0);
                 const ingresos = Number(item.Ingresos || 0);
                 const stockActual = Number(item.StockActual ?? 0);
                 const stockMinimo = Number(item.StockMinimo ?? 1);
                 const precioPromedio = unidades > 0 ? ingresos / unidades : 0;
                 const isSelected = String(item.IdItem) === String(selectedItemId);
-                const pctIngresoRelativo = Math.round((ingresos / maxIngreso) * 100);
+                const pctIngresoRelativo = Math.round(
+                  calcPorcentajeAcotado(ingresos, maxIngreso) ?? 0
+                );
 
                 const isOutOfStock = stockActual <= 0;
                 const isLowStock = !isOutOfStock && stockActual <= stockMinimo;
@@ -307,14 +314,17 @@ export default function ProductosMasVendidos({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {sortedItems.map((item, idx) => {
+                  {items.map((item, idx) => {
                     const unidades = Number(item.Unidades || 0);
                     const ingresos = Number(item.Ingresos || 0);
                     const stockActual = Number(item.StockActual ?? 0);
                     const stockMinimo = Number(item.StockMinimo ?? 1);
                     const precioPromedio = unidades > 0 ? ingresos / unidades : 0;
                     const isSelected = String(item.IdItem) === String(selectedItemId);
-                    const pctVolumen = Math.round((unidades / maxUnidades) * 100);
+                    const pctVolumen = Math.round(
+                      calcPorcentajeAcotado(unidades, maxUnidades) ?? 0
+                    );
+                    const pctVentasSinIva = calcPorcentajeAcotado(ingresos, subtotalVentasPeriodo);
 
                     const isOutOfStock = stockActual <= 0;
                     const isLowStock = !isOutOfStock && stockActual <= stockMinimo;
@@ -385,9 +395,9 @@ export default function ProductosMasVendidos({
                             <span className="font-black text-emerald-700 text-sm">
                               {formatMoney(ingresos)}
                             </span>
-                            {totalVentasPeriodo > 0 && (
+                            {pctVentasSinIva !== null && (
                               <span className="text-[10px] font-bold text-slate-400">
-                                {((ingresos / totalVentasPeriodo) * 100).toFixed(1)}% de ventas
+                                {pctVentasSinIva.toFixed(1)}% sin IVA
                               </span>
                             )}
                           </div>
@@ -441,18 +451,18 @@ export default function ProductosMasVendidos({
         )}
 
         {/* PIE DE TABLA INFORMATIVO */}
-        {!loading && sortedItems.length > 0 && (
+        {items.length > 0 && (
           <div className="flex flex-col sm:flex-row items-center justify-between p-4 bg-slate-50/75 border-t border-slate-200 text-xs text-slate-500 gap-2">
             <div className="flex items-center gap-2">
               <span className="flex h-2 w-2 rounded-full bg-emerald-500" />
               <span className="font-medium text-slate-600">
-                Mostrando los {sortedItems.length} productos con mayor rendimiento comercial
+                Mostrando los {items.length} productos con mayor rendimiento comercial
               </span>
             </div>
             <div className="flex items-center gap-4 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
               <span>Unidades Top: <strong className="text-slate-800">{totalUnidadesTop}</strong></span>
               <span>•</span>
-              <span>Facturación Top: <strong className="text-emerald-700">{formatMoney(totalIngresosTop)}</strong></span>
+              <span>Ventas Top (sin IVA): <strong className="text-emerald-700">{formatMoney(totalIngresosTop)}</strong></span>
             </div>
           </div>
         )}

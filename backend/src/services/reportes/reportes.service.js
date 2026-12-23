@@ -1,8 +1,58 @@
 const pool = require("../../config/db");
 
 const { sqlVentaVigente } = require("../../utils/ventaVigente");
+const { sqlGastoOperativo } = require("../../utils/gastoOperativo");
 
 const BUSINESS_TZ = process.env.DB_TIMEZONE || process.env.APP_TIMEZONE || 'America/Mexico_City';
+
+const BEST_SELLERS_ORDER_BY = {
+  ingresos: '"Ingresos" DESC, "Unidades" DESC',
+  unidades: '"Unidades" DESC, "Ingresos" DESC',
+};
+
+function round2(n) {
+  return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+}
+
+function getDatePartsInTz(date, timeZone = BUSINESS_TZ) {
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
+  const parts = formatter.formatToParts(date);
+  const map = {};
+  for (const part of parts) {
+    if (part.type !== "literal") map[part.type] = Number(part.value);
+  }
+  return {
+    year: map.year,
+    month: map.month,
+    day: map.day,
+    hour: map.hour % 24,
+    minute: map.minute,
+    second: map.second,
+  };
+}
+
+function getTzOffsetMs(date, timeZone = BUSINESS_TZ) {
+  const p = getDatePartsInTz(date, timeZone);
+  const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  return asUtc - date.getTime();
+}
+
+function zonedMidnightToUtc(year, month, day, timeZone = BUSINESS_TZ) {
+  const utcGuess = Date.UTC(year, month - 1, day, 0, 0, 0, 0);
+  const offset1 = getTzOffsetMs(new Date(utcGuess), timeZone);
+  const candidate = new Date(utcGuess - offset1);
+  const offset2 = getTzOffsetMs(candidate, timeZone);
+  return new Date(utcGuess - offset2);
+}
 
 function parseRange(rangeRaw) {
   const range = (rangeRaw ?? "7d").toString().toLowerCase();
@@ -24,23 +74,30 @@ function parseRange(rangeRaw) {
   throw new Error("Rango inválido. Usa range=today|7d|30d|90d|365d");
 }
 
-function rangeStartDate(rangeObj) {
-  if (typeof rangeObj === "object" && rangeObj?.isToday) {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-  }
-  const days = typeof rangeObj === "object" ? rangeObj.days : rangeObj;
-  const ms = Number(days) * 24 * 60 * 60 * 1000;
-  return new Date(Date.now() - ms);
+function rangeStartDate(rangeObj, now = new Date(), timeZone = BUSINESS_TZ) {
+  const days = Math.max(1, Number(typeof rangeObj === "object" ? rangeObj?.days : rangeObj) || 1);
+  const { year, month, day } = getDatePartsInTz(now, timeZone);
+  const targetUtc = new Date(Date.UTC(year, month - 1, day - (days - 1)));
+  return zonedMidnightToUtc(
+    targetUtc.getUTCFullYear(),
+    targetUtc.getUTCMonth() + 1,
+    targetUtc.getUTCDate(),
+    timeZone
+  );
 }
 
 class ReportesService {
+  rangeStartDate(rangeObj, now = new Date(), timeZone = BUSINESS_TZ) {
+    return rangeStartDate(rangeObj, now, timeZone);
+  }
+
   async getResumenGeneral({ range } = {}) {
     const rangeObj = parseRange(range);
     const desde = rangeStartDate(rangeObj);
 
-    // Regla de vigencia compartida con caja: ver utils/ventaVigente.js.
+    // Reglas compartidas con caja: ver utils/ventaVigente.js y utils/gastoOperativo.js.
     const vigente = sqlVentaVigente("v");
+    const gastoOperativo = sqlGastoOperativo("m");
 
     // 1. Resumen de ventas
     const ventasQuery = `
@@ -55,15 +112,14 @@ class ReportesService {
         AND COALESCE(v.total, 0) <> 0
     `;
 
-    // 2. Resumen de gastos (movimientos_caja tipo SALIDA)
+    // 2. Resumen de gastos (gastos operativos reales: excluye anulados y devoluciones de préstamo)
     const gastosQuery = `
       SELECT
         COALESCE(SUM(m.monto), 0) AS "TotalGastos",
         COALESCE(COUNT(m.id_movimiento), 0) AS "TotalMovimientosGastos"
       FROM movimientos_caja m
       WHERE m.fecha_hora >= ($1::timestamptz AT TIME ZONE 'UTC')
-        AND COALESCE(m.tipo_movimiento, 'SALIDA') = 'SALIDA'
-        AND (m.concepto NOT LIKE '%[ANULADO]%' OR m.concepto IS NULL)
+        AND ${gastoOperativo}
         AND COALESCE(m.monto, 0) > 0
     `;
 
@@ -75,6 +131,51 @@ class ReportesService {
       WHERE m.fecha_hora >= ($1::timestamptz AT TIME ZONE 'UTC')
         AND m.tipo_movimiento = 'DEVOLUCION'
         AND COALESCE(m.monto, 0) > 0
+    `;
+
+    // 2.c Ganancia estimada opcional (solo productos con dinero > 0 y costo > 0 en ventas COMPLETADA).
+    const gananciaEstimadaQuery = `
+      SELECT
+        COALESCE(SUM(
+          CASE
+            WHEN COALESCE(i.es_servicio, FALSE) = FALSE
+             AND COALESCE(dv.subtotal_neto, dv.subtotal) > 0
+            THEN COALESCE(dv.subtotal_neto, dv.subtotal)
+            ELSE 0
+          END
+        ), 0) AS "VentasProductos",
+        COALESCE(SUM(
+          CASE
+            WHEN COALESCE(i.es_servicio, FALSE) = FALSE
+             AND COALESCE(dv.subtotal_neto, dv.subtotal) > 0
+             AND COALESCE(dv.costo_unitario_snapshot, NULLIF(i.costo_referencia, 0)) > 0
+            THEN COALESCE(dv.subtotal_neto, dv.subtotal)
+            ELSE 0
+          END
+        ), 0) AS "VentasConCosto",
+        COALESCE(SUM(
+          CASE
+            WHEN COALESCE(i.es_servicio, FALSE) = FALSE
+             AND COALESCE(dv.subtotal_neto, dv.subtotal) > 0
+             AND COALESCE(dv.costo_unitario_snapshot, NULLIF(i.costo_referencia, 0)) > 0
+            THEN dv.cantidad * COALESCE(dv.costo_unitario_snapshot, NULLIF(i.costo_referencia, 0))
+            ELSE 0
+          END
+        ), 0) AS "CostoProductos",
+        COALESCE(SUM(
+          CASE
+            WHEN COALESCE(i.es_servicio, FALSE) = TRUE
+             AND COALESCE(dv.subtotal_neto, dv.subtotal) > 0
+            THEN COALESCE(dv.subtotal_neto, dv.subtotal)
+            ELSE 0
+          END
+        ), 0) AS "VentasServicios"
+      FROM detalle_ventas dv
+      JOIN ventas v ON v.id_venta = dv.id_venta
+      LEFT JOIN items i ON i.id_item = dv.id_item
+      WHERE v.fecha_venta >= ($1::timestamptz AT TIME ZONE 'UTC')
+        AND v.estado = 'COMPLETADA'
+        AND COALESCE(v.total, 0) <> 0
     `;
 
     // 3. Desglose por métodos de pago
@@ -103,9 +204,17 @@ class ReportesService {
       FROM (
         SELECT DISTINCT DATE(timezone($2, fecha AT TIME ZONE 'UTC')) AS fecha
         FROM (
-          SELECT v.fecha_venta AS fecha FROM ventas v WHERE v.fecha_venta >= ($1::timestamptz AT TIME ZONE 'UTC') AND ${vigente}
+          SELECT v.fecha_venta AS fecha
+          FROM ventas v
+          WHERE v.fecha_venta >= ($1::timestamptz AT TIME ZONE 'UTC')
+            AND ${vigente}
+            AND COALESCE(v.total, 0) <> 0
           UNION
-          SELECT fecha_hora AS fecha FROM movimientos_caja WHERE fecha_hora >= ($1::timestamptz AT TIME ZONE 'UTC') AND COALESCE(tipo_movimiento, 'SALIDA') IN ('SALIDA', 'DEVOLUCION')
+          SELECT m.fecha_hora AS fecha
+          FROM movimientos_caja m
+          WHERE m.fecha_hora >= ($1::timestamptz AT TIME ZONE 'UTC')
+            AND COALESCE(m.monto, 0) > 0
+            AND (${gastoOperativo} OR m.tipo_movimiento = 'DEVOLUCION')
         ) all_fechas
       ) d
       LEFT JOIN (
@@ -125,8 +234,7 @@ class ReportesService {
           SUM(m.monto) AS total_gastos
         FROM movimientos_caja m
         WHERE m.fecha_hora >= ($1::timestamptz AT TIME ZONE 'UTC')
-          AND COALESCE(m.tipo_movimiento, 'SALIDA') = 'SALIDA'
-          AND (m.concepto NOT LIKE '%[ANULADO]%' OR m.concepto IS NULL)
+          AND ${gastoOperativo}
           AND COALESCE(m.monto, 0) > 0
         GROUP BY 1
       ) g_agg ON g_agg.fecha = d.fecha
@@ -159,17 +267,19 @@ class ReportesService {
       ORDER BY "Total" DESC
     `;
 
-    const [ventasRes, gastosRes, metodosRes, tendenciaRes, vendedoresRes, devolucionesRes] = await Promise.all([
+    const [ventasRes, gastosRes, metodosRes, tendenciaRes, vendedoresRes, devolucionesRes, gananciaEstimadaRes] = await Promise.all([
       pool.query(ventasQuery, [desde]),
       pool.query(gastosQuery, [desde]),
       pool.query(metodosQuery, [desde]),
       pool.query(tendenciaQuery, [desde, BUSINESS_TZ]),
       pool.query(vendedoresQuery, [desde]),
       pool.query(devolucionesQuery, [desde]),
+      pool.query(gananciaEstimadaQuery, [desde]),
     ]);
 
     const vRow = ventasRes.rows[0] || {};
     const gRow = gastosRes.rows[0] || {};
+    const geRow = gananciaEstimadaRes.rows[0] || {};
 
     const totalVentas = Number(vRow.TotalVentas || 0);
     const subtotalVentas = Number(vRow.SubtotalVentas || 0);
@@ -182,9 +292,19 @@ class ReportesService {
     const totalDevoluciones = Number(devolucionesRes.rows[0]?.TotalDevoluciones || 0);
     const ventasNetas = totalVentas - totalDevoluciones;
 
-    const gananciaNeta = ventasNetas - totalGastos;
+    const ventasMenosGastos = ventasNetas - totalGastos;
+    const gananciaNeta = ventasMenosGastos;
     const margenGanancia = ventasNetas > 0 ? (gananciaNeta / ventasNetas) * 100 : 0;
     const ticketPromedio = totalTickets > 0 ? totalVentas / totalTickets : 0;
+
+    const ventasProductos = round2(geRow.VentasProductos || 0);
+    const ventasConCosto = round2(geRow.VentasConCosto || 0);
+    const costoProductos = round2(geRow.CostoProductos || 0);
+    const ventasServicios = round2(geRow.VentasServicios || 0);
+    const gananciaEstimadaValor = ventasConCosto > 0 ? round2(ventasConCosto - costoProductos) : null;
+    const cobertura = ventasProductos > 0
+      ? Math.round(((ventasConCosto / ventasProductos) * 100 + Number.EPSILON) * 10) / 10
+      : 0;
 
     return {
       range: rangeObj.key,
@@ -200,8 +320,17 @@ class ReportesService {
         totalMovimientosGastos,
         totalDevoluciones,
         ventasNetas,
+        ventasMenosGastos,
         gananciaNeta,
         margenGanancia,
+      },
+      gananciaEstimada: {
+        ventasProductos,
+        ventasConCosto,
+        costo: costoProductos,
+        ganancia: gananciaEstimadaValor,
+        cobertura,
+        ventasServicios,
       },
       metodosPago: metodosRes.rows.map((r) => ({
         metodo: r.MetodoPago,
@@ -209,14 +338,18 @@ class ReportesService {
         tickets: Number(r.Tickets || 0),
         porcentaje: totalVentas > 0 ? (Number(r.Total || 0) / totalVentas) * 100 : 0,
       })),
-      tendenciaDiaria: tendenciaRes.rows.map((r) => ({
-        fecha: r.Fecha,
-        ventas: Number(r.Ventas || 0),
-        tickets: Number(r.Tickets || 0),
-        gastos: Number(r.Gastos || 0),
-        devoluciones: Number(r.Devoluciones || 0),
-        ganancia: Number(r.Ganancia || 0),
-      })),
+      tendenciaDiaria: tendenciaRes.rows.map((r) => {
+        const ventasMenosGastosDia = Number(r.Ganancia || 0);
+        return {
+          fecha: r.Fecha,
+          ventas: Number(r.Ventas || 0),
+          tickets: Number(r.Tickets || 0),
+          gastos: Number(r.Gastos || 0),
+          devoluciones: Number(r.Devoluciones || 0),
+          ventasMenosGastos: ventasMenosGastosDia,
+          ganancia: ventasMenosGastosDia,
+        };
+      }),
       vendedores: vendedoresRes.rows.map((r) => ({
         idUsuario: r.IdUsuario,
         nombre: r.NombreVendedor,
@@ -227,7 +360,17 @@ class ReportesService {
     };
   }
 
-  async getBestSellers({ range, limit } = {}) {
+  async getBestSellers({ range, limit, orden } = {}) {
+    const ordenNormalizado =
+      orden === undefined || orden === null || String(orden).trim() === ""
+        ? "ingresos"
+        : String(orden).trim().toLowerCase();
+
+    if (!Object.prototype.hasOwnProperty.call(BEST_SELLERS_ORDER_BY, ordenNormalizado)) {
+      throw new Error("Orden inválido. Usa orden=ingresos|unidades");
+    }
+
+    const orderBySql = BEST_SELLERS_ORDER_BY[ordenNormalizado];
     const rangeObj = parseRange(range);
     const lim = Math.max(1, Math.min(100, Number(limit) || 10));
     const desde = rangeStartDate(rangeObj);
@@ -235,7 +378,7 @@ class ReportesService {
     const query = `
       SELECT
         dv.id_item AS "IdItem",
-        COALESCE(NULLIF(dv.nombre_item_snapshot, ''), i.nombre) AS "Nombre",
+        COALESCE(NULLIF(TRIM(i.nombre), ''), MAX(NULLIF(TRIM(dv.nombre_item_snapshot), ''))) AS "Nombre",
         COALESCE(c.nombre, 'Sin categoría') AS "Categoria",
         SUM(dv.cantidad) AS "Unidades",
         SUM(COALESCE(dv.subtotal_neto, dv.subtotal)) AS "Ingresos",
@@ -250,8 +393,8 @@ class ReportesService {
         AND v.fecha_venta >= ($1::timestamptz AT TIME ZONE 'UTC')
         AND ${sqlVentaVigente("v")}
         AND COALESCE(v.total, 0) <> 0
-      GROUP BY dv.id_item, i.nombre, dv.nombre_item_snapshot, c.nombre, i.stock_actual, i.stock_minimo, i.costo_referencia
-      ORDER BY "Unidades" DESC, "Ingresos" DESC
+      GROUP BY dv.id_item, i.nombre, c.nombre, i.stock_actual, i.stock_minimo, i.costo_referencia
+      ORDER BY ${orderBySql}
       LIMIT $2
     `;
 
@@ -261,6 +404,7 @@ class ReportesService {
       desde: desde.toISOString(),
       hasta: new Date().toISOString(),
       limit: lim,
+      orden: ordenNormalizado,
       data: rows.map((r) => ({
         IdItem: r.IdItem,
         Nombre: r.Nombre,
@@ -403,7 +547,16 @@ class ReportesService {
   }
 
   async getStockEstancado({ minDias, limit, idCategoria, soloConStock = true } = {}) {
-    const params = [];
+    let minDiasNum = 90;
+    if (minDias !== undefined && minDias !== null && String(minDias).trim() !== "") {
+      const parsed = Number(minDias);
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        throw new Error("minDias inválido. Debe ser un número mayor o igual a 0.");
+      }
+      minDiasNum = parsed;
+    }
+
+    const baseParams = [BUSINESS_TZ];
     const conditions = [
       `i.es_servicio = FALSE`,
       `i.activo = TRUE`,
@@ -413,69 +566,124 @@ class ReportesService {
       conditions.push(`i.stock_actual > 0`);
     }
 
-    if (idCategoria) {
-      params.push(Number(idCategoria));
-      conditions.push(`i.id_categoria = $${params.length}`);
+    if (idCategoria !== undefined && idCategoria !== null && String(idCategoria).trim() !== "") {
+      const catId = Number(idCategoria);
+      if (!Number.isInteger(catId) || catId <= 0 || catId > 2147483647) {
+        throw new Error("idCategoria inválido.");
+      }
+      baseParams.push(catId);
+      conditions.push(`i.id_categoria = $${baseParams.length}`);
     }
 
+    const diasSinRotacionExpr = `(timezone($1, now())::date - DATE(timezone($1, MAX(v.fecha_venta) AT TIME ZONE 'UTC')))`;
     let havingClause = "";
-    if (minDias !== undefined && minDias !== null && !isNaN(Number(minDias))) {
-      params.push(Number(minDias));
-      havingClause = `HAVING (MAX(v.fecha_venta) IS NULL OR (CURRENT_DATE - DATE(MAX(v.fecha_venta))) >= $${params.length})`;
+    if (minDiasNum > 0) {
+      baseParams.push(minDiasNum);
+      havingClause = `HAVING (MAX(v.fecha_venta) IS NULL OR ${diasSinRotacionExpr} >= $${baseParams.length})`;
     }
 
+    const listParams = [...baseParams];
     let limitClause = "";
-    if (limit) {
-      const lim = Math.max(1, Math.min(500, Number(limit)));
-      params.push(lim);
-      limitClause = `LIMIT $${params.length}`;
+    if (limit !== undefined && limit !== null && String(limit).trim() !== "") {
+      const lim = Math.max(1, Math.min(500, Number(limit) || 20));
+      listParams.push(lim);
+      limitClause = `LIMIT $${listParams.length}`;
     }
 
-    const query = `
+    const vigente = sqlVentaVigente("v");
+
+    const baseSelect = `
       SELECT
         i.id_item AS "id_item",
         i.nombre AS "producto",
         COALESCE(c.nombre, 'Sin categoría') AS "categoria",
         i.stock_actual AS "stock_actual",
-        COALESCE(i.costo_referencia, 0)::numeric AS "costo_referencia",
-        ROUND((i.stock_actual * COALESCE(i.costo_referencia, 0))::numeric, 2) AS "capital_estancado",
+        CASE
+          WHEN i.costo_referencia IS NOT NULL AND i.costo_referencia > 0
+          THEN i.costo_referencia::numeric
+          ELSE NULL
+        END AS "costo_referencia",
+        CASE
+          WHEN i.costo_referencia IS NOT NULL AND i.costo_referencia > 0
+          THEN ROUND((i.stock_actual * i.costo_referencia)::numeric, 2)
+          ELSE NULL
+        END AS "capital_estancado",
         CASE
           WHEN MAX(v.fecha_venta) IS NULL THEN 'Nunca'
-          ELSE (CURRENT_DATE - DATE(MAX(v.fecha_venta)))::text
+          ELSE ${diasSinRotacionExpr}::text
         END AS "dias_sin_rotacion",
         MAX(v.fecha_venta) AS "ultima_fecha_venta"
       FROM items i
       LEFT JOIN categorias c ON i.id_categoria = c.id_categoria
       LEFT JOIN detalle_ventas dv ON i.id_item = dv.id_item
-      LEFT JOIN ventas v ON dv.id_venta = v.id_venta AND v.estado = 'COMPLETADA'
+      LEFT JOIN ventas v ON dv.id_venta = v.id_venta AND ${vigente} AND COALESCE(v.total, 0) <> 0
       WHERE ${conditions.join(" AND ")}
       GROUP BY i.id_item, i.nombre, c.nombre, i.stock_actual, i.costo_referencia
       ${havingClause}
-      ORDER BY "capital_estancado" DESC, i.stock_actual DESC
+    `;
+
+    const query = `
+      ${baseSelect}
+      ORDER BY "capital_estancado" DESC NULLS LAST, i.stock_actual DESC, i.nombre ASC
       ${limitClause}
     `;
 
-    const { rows } = await pool.query(query, params);
+    const resumenQuery = `
+      SELECT
+        COALESCE(SUM(t.capital_estancado), 0) AS "totalCapitalEstancado",
+        COALESCE(SUM(t.stock_actual), 0) AS "totalUnidadesEstancadas",
+        COUNT(*)::int AS "totalProductos",
+        COUNT(*) FILTER (WHERE t.costo_referencia IS NULL)::int AS "productosSinCosto"
+      FROM (
+        ${baseSelect}
+      ) t
+    `;
 
-    const data = rows.map((r) => ({
-      id_item: r.id_item,
-      producto: r.producto,
-      categoria: r.categoria,
-      stock_actual: Number(r.stock_actual || 0),
-      costo_referencia: Number(r.costo_referencia || 0),
-      capital_estancado: Number(r.capital_estancado || 0),
-      dias_sin_rotacion: r.dias_sin_rotacion,
-      ultima_fecha_venta: r.ultima_fecha_venta,
-    }));
+    const [listRes, resumenRes] = await Promise.all([
+      pool.query(query, listParams),
+      pool.query(resumenQuery, baseParams),
+    ]);
 
-    const totalCapitalEstancado = data.reduce((acc, item) => acc + item.capital_estancado, 0);
-    const totalUnidadesEstancadas = data.reduce((acc, item) => acc + item.stock_actual, 0);
+    const data = (listRes.rows || []).map((r) => {
+      const costoRaw = r.costo_referencia;
+      const capitalRaw = r.capital_estancado;
+      const tieneCosto =
+        costoRaw !== null &&
+        costoRaw !== undefined &&
+        Number.isFinite(Number(costoRaw)) &&
+        Number(costoRaw) > 0;
+
+      return {
+        id_item: r.id_item,
+        producto: r.producto,
+        categoria: r.categoria,
+        stock_actual: Number(r.stock_actual || 0),
+        costo_referencia: tieneCosto ? Number(costoRaw) : null,
+        capital_estancado:
+          tieneCosto && capitalRaw !== null && capitalRaw !== undefined
+            ? Number(capitalRaw)
+            : null,
+        dias_sin_rotacion: r.dias_sin_rotacion,
+        ultima_fecha_venta: r.ultima_fecha_venta,
+      };
+    });
+
+    const rRow = resumenRes.rows?.[0] || {};
+    const totalCapitalEstancado = round2(rRow.totalCapitalEstancado || 0);
+    const totalUnidadesEstancadas = Number(rRow.totalUnidadesEstancadas || 0);
+    const totalProductos = Number(rRow.totalProductos ?? data.length);
+    const productosSinCosto = Number(
+      rRow.productosSinCosto ?? data.filter((item) => item.costo_referencia === null).length
+    );
 
     return {
+      minDias: minDiasNum,
       totalItems: data.length,
       resumenFinanciero: {
-        totalCapitalEstancado: Math.round(totalCapitalEstancado * 100) / 100,
+        totalCapitalEstancado,
         totalUnidadesEstancadas,
+        totalProductos,
+        productosSinCosto,
       },
       data,
     };

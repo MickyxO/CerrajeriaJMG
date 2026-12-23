@@ -13,8 +13,8 @@ class ReportesController {
 
   async bestSellers(req, res) {
     try {
-      const { range, limit } = req.query || {};
-      const result = await ReportesService.getBestSellers({ range, limit });
+      const { range, limit, orden } = req.query || {};
+      const result = await ReportesService.getBestSellers({ range, limit, orden });
       return res.status(200).json({ success: true, ...result });
     } catch (err) {
       return res.status(400).json({ success: false, error: err.message });

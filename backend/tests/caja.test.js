@@ -312,8 +312,18 @@ describe("Módulo de Caja - Integración, Concurrencia y Arqueo (MASTER_DOC 6.6)
           return { rows: [{ metodo_pago: "Efectivo", total_ventas: 1200 }], rowCount: 1 };
         }
 
-        if (sqlText.includes("COALESCE(SUM(monto), 0) as total_gastos")) {
+        if (sqlText.includes("COALESCE(SUM(m.monto), 0) as total_gastos")) {
           return { rows: [{ total_gastos: 150 }], rowCount: 1 };
+        }
+
+        if (sqlText.includes("SUM(m.monto) as total_devoluciones") && sqlText.includes("GROUP BY")) {
+          return {
+            rows: [
+              { metodo_pago: "Efectivo", total_devoluciones: 300 },
+              { metodo_pago: "Tarjeta", total_devoluciones: 100 },
+            ],
+            rowCount: 2,
+          };
         }
 
         return { rows: [], rowCount: 0 };
@@ -349,9 +359,22 @@ describe("Módulo de Caja - Integración, Concurrencia y Arqueo (MASTER_DOC 6.6)
       expect(data.devoluciones_efectivo).toBe(300);
       expect(data.ventas_netas).toBe(1600);
       expect(data.ganancia_neta).toBe(1450);
+      expect(data.devoluciones_desglose).toEqual([
+        { metodo_pago: "Efectivo", total_devoluciones: 300 },
+        { metodo_pago: "Tarjeta", total_devoluciones: 100 },
+      ]);
 
       const consultas = mockPool.query.mock.calls.map((c) => textoSql(c[0]));
       expect(consultas.find((q) => /^\s*UPDATE/i.test(q))).toBeUndefined();
+
+      const consultasGastos = consultas.filter((q) => q.includes("as total_gastos"));
+      expect(consultasGastos).toHaveLength(2);
+      for (const q of consultasGastos) {
+        expect(q).toContain("FROM movimientos_caja m");
+        expect(q).toContain("NOT ILIKE '%devolución préstamo%'");
+        expect(q).toContain("NOT LIKE '%[ANULADO]%'");
+        expect(q).toContain("COALESCE(m.monto, 0) > 0");
+      }
     });
   });
 });

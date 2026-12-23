@@ -4,10 +4,63 @@ const ReportesController = require("../../controllers/reportes/reportes.controll
 
 const router = express.Router();
 
-// GET /reportes/resumen-general?range=today|7d|30d|90d|365d
+/**
+ * @swagger
+ * /reportes/resumen-general:
+ *   get:
+ *     tags:
+ *       - Reportes
+ *     summary: Resumen financiero del periodo (ventas, gastos operativos, ventas menos gastos y ganancia estimada opcional)
+ *     parameters:
+ *       - in: query
+ *         name: range
+ *         schema:
+ *           type: string
+ *           enum: [today, 7d, 30d, 90d, 365d]
+ *           default: 7d
+ *         description: Periodo de consulta iniciado a las 00:00 en la zona horaria del negocio (BUSINESS_TZ).
+ *     responses:
+ *       200:
+ *         description: Resumen general con ventasMenosGastos, gananciaEstimada, metodosPago, tendenciaDiaria y vendedores.
+ *       400:
+ *         description: Rango inválido.
+ */
 router.get("/reportes/resumen-general", requireAuth, ReportesController.resumenGeneral);
 
-// GET /reportes/best-sellers?range=7d|30d|90d&limit=10
+/**
+ * @swagger
+ * /reportes/best-sellers:
+ *   get:
+ *     tags:
+ *       - Reportes
+ *     summary: Productos más vendidos del periodo ordenados en SQL por dinero o por unidades
+ *     parameters:
+ *       - in: query
+ *         name: range
+ *         schema:
+ *           type: string
+ *           enum: [today, 7d, 30d, 90d, 365d]
+ *           default: 7d
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 10
+ *           minimum: 1
+ *           maximum: 100
+ *       - in: query
+ *         name: orden
+ *         schema:
+ *           type: string
+ *           enum: [ingresos, unidades]
+ *           default: ingresos
+ *         description: Criterio de orden y corte en SQL (ingresos o unidades).
+ *     responses:
+ *       200:
+ *         description: Lista agrupada por producto (id_item).
+ *       400:
+ *         description: Rango u orden inválido.
+ */
 router.get("/reportes/best-sellers", requireAuth, ReportesController.bestSellers);
 
 // GET /reportes/worst-sellers?range=7d|30d|90d&limit=10&incluyeInactivos=true
@@ -16,7 +69,43 @@ router.get("/reportes/worst-sellers", requireAuth, ReportesController.worstSelle
 // GET /reportes/item/:id?range=7d|30d|90d
 router.get("/reportes/item/:id", requireAuth, ReportesController.reporteItem);
 
-// GET /reportes/stock-estancado?minDias=30&limit=50&idCategoria=2&soloConStock=true
+/**
+ * @swagger
+ * /reportes/stock-estancado:
+ *   get:
+ *     tags:
+ *       - Reportes
+ *     summary: Inventario activo con existencias sin rotación reciente y totales globales sin límite
+ *     parameters:
+ *       - in: query
+ *         name: minDias
+ *         schema:
+ *           type: number
+ *           default: 90
+ *           minimum: 0
+ *         description: Días mínimos sin venta (por defecto 90). Usar 0 para incluir todos. Valores negativos o no numéricos responden 400.
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 500
+ *         description: Límite de filas devueltas en data (no afecta resumenFinanciero).
+ *       - in: query
+ *         name: idCategoria
+ *         schema:
+ *           type: integer
+ *       - in: query
+ *         name: soloConStock
+ *         schema:
+ *           type: boolean
+ *           default: true
+ *     responses:
+ *       200:
+ *         description: Lista de productos estancados y resumenFinanciero (totalCapitalEstancado, totalUnidadesEstancadas, totalProductos, productosSinCosto).
+ *       400:
+ *         description: Parámetro minDias o idCategoria inválido.
+ */
 router.get("/reportes/stock-estancado", requireAuth, ReportesController.stockEstancado);
 
 module.exports = router;
