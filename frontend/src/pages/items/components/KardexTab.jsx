@@ -274,12 +274,12 @@ export default function KardexTab({
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50 text-[11px] font-black uppercase tracking-wider text-slate-400">
-                <th className="py-3 pl-6 pr-3">Fecha</th>
-                <th className="px-3 py-3">Producto</th>
-                <th className="px-3 py-3">Tipo Movimiento</th>
-                <th className="px-3 py-3">Cantidad</th>
-                <th className="px-3 py-3">Usuario</th>
-                <th className="py-3 pl-3 pr-6">Motivo / Comentario</th>
+                <th className="py-3 pl-3 pr-2 xl:pl-5 xl:pr-3 whitespace-nowrap">Fecha</th>
+                <th className="px-2 py-3 xl:px-3">Producto</th>
+                <th className="px-2 py-3 xl:px-3 whitespace-nowrap">Tipo</th>
+                <th className="px-2 py-3 xl:px-3 whitespace-nowrap">Cantidad</th>
+                <th className="px-2 py-3 xl:px-3 whitespace-nowrap">Usuario</th>
+                <th className="py-3 pl-2 pr-3 xl:pl-3 xl:pr-5">Motivo</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
@@ -324,27 +324,41 @@ export default function KardexTab({
               ) : (
                 movimientos.map((m) => {
                   const info = describirMovimientoInventario(m);
+                  const nombreProducto = m.nombre_item || `Item #${m.id_item}`;
+                  const motivoTexto = m.comentario || "-";
                   return (
                     <tr key={m.id_movimiento} className="hover:bg-slate-50/60">
-                      <td className="py-3 pl-6 pr-3 text-slate-500 whitespace-nowrap">
+                      <td className="w-[1%] py-3 pl-3 pr-2 xl:pl-5 xl:pr-3 align-top text-slate-500 whitespace-nowrap">
                         {formatFechaHoraCorta(m.fecha)}
                       </td>
-                      <td className="px-3 py-3 font-bold text-slate-900">
-                        {m.nombre_item || `Item #${m.id_item}`}
-                      </td>
-                      <td className="px-3 py-3">
+                      <td className="min-w-0 px-2 py-3 xl:px-3 align-top">
                         <span
-                          className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-black whitespace-nowrap ${info.claseEtiqueta}`}
+                          title={nombreProducto}
+                          className="block line-clamp-2 font-bold leading-snug text-slate-900 [overflow-wrap:anywhere]"
+                        >
+                          {nombreProducto}
+                        </span>
+                      </td>
+                      <td className="w-[1%] px-2 py-3 xl:px-3 align-top whitespace-nowrap">
+                        <span
+                          className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-black whitespace-nowrap ${info.claseEtiqueta}`}
                         >
                           {info.etiqueta}
                         </span>
                       </td>
-                      <td className="px-3 py-3 font-black whitespace-nowrap">
+                      <td className="w-[1%] px-2 py-3 xl:px-3 align-top font-black whitespace-nowrap">
                         <span className={info.claseCantidad}>{info.cantidadTexto}</span>
                       </td>
-                      <td className="px-3 py-3 text-slate-500">{m.usuario || "Sistema"}</td>
-                      <td className="py-3 pl-3 pr-6 text-slate-600 font-normal">
-                        {m.comentario || "-"}
+                      <td className="w-[1%] px-2 py-3 xl:px-3 align-top text-slate-500 [overflow-wrap:anywhere]">
+                        {m.usuario || "Sistema"}
+                      </td>
+                      <td className="min-w-0 py-3 pl-2 pr-3 xl:pl-3 xl:pr-5 align-top">
+                        <span
+                          title={motivoTexto}
+                          className="block line-clamp-2 font-normal leading-snug text-slate-600 [overflow-wrap:anywhere]"
+                        >
+                          {motivoTexto}
+                        </span>
                       </td>
                     </tr>
                   );

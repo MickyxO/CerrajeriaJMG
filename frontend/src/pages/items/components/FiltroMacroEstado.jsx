@@ -3,7 +3,7 @@ export default function FiltroMacroEstado({ filtroMacro, handleSelectMacro, coun
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
       {/* Botones de Macro Clasificación */}
-      <div className="flex items-center gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1 text-xs font-bold overflow-x-auto no-scrollbar max-w-full">
+      <div className="flex items-center gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1 text-xs font-bold overflow-x-auto no-scrollbar max-w-full md:flex-wrap md:overflow-visible">
         {/* Todas */}
         <button
           type="button"
@@ -118,7 +118,7 @@ export default function FiltroMacroEstado({ filtroMacro, handleSelectMacro, coun
       </div>
 
       {/* Filtro de Estado: Activos / Inactivos / Todos */}
-      <div className="flex items-center gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1 text-xs font-bold overflow-x-auto no-scrollbar max-w-full">
+      <div className="flex items-center gap-1 rounded-2xl border border-slate-200 bg-slate-50 p-1 text-xs font-bold overflow-x-auto no-scrollbar max-w-full md:flex-wrap md:overflow-visible">
         <button
           type="button"
           onClick={() => setFiltroEstado("ACTIVOS")}
