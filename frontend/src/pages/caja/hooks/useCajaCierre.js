@@ -2,7 +2,7 @@ import { useState } from "react";
 import { cajaService } from "../../../services/caja.service";
 import { formatMoney } from "../../../utils/formato";
 
-export default function useCajaCierre({ userId, estado, efectivoEnCaja, refresh }) {
+export default function useCajaCierre({ userId, estado, refresh }) {
   // Modificar Fondo Inicial (Monto Inicial)
   const [isEditingMontoInicial, setIsEditingMontoInicial] = useState(false);
   const [montoInicialEdit, setMontoInicialEdit] = useState("");
@@ -49,11 +49,7 @@ export default function useCajaCierre({ userId, estado, efectivoEnCaja, refresh 
 
   function openCerrarModal() {
     setCerrarError(null);
-    const suggested = efectivoEnCaja;
-    if (suggested !== undefined && suggested !== null && suggested !== "") {
-      const n = Number(suggested);
-      if (Number.isFinite(n)) setMontoFinalFisico(String(n));
-    }
+    setMontoFinalFisico("");
     setShowCerrarModal(true);
   }
 

@@ -65,7 +65,7 @@ export default function CajaPage() {
     isClosing,
     openCerrarModal,
     handleCerrarCajaDefinitivo,
-  } = useCajaCierre({ userId, estado, efectivoEnCaja, refresh });
+  } = useCajaCierre({ userId, estado, refresh });
 
   const {
     showPrestamoModal,

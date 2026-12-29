@@ -10,6 +10,27 @@ export default function CerrarCajaModal({
   setShowCerrarModal,
   handleCerrarCajaDefinitivo,
 }) {
+  const textoContado = String(montoFinalFisico ?? "").trim();
+  const contado = textoContado === "" ? NaN : Number(textoContado);
+  const tieneContadoValido = Number.isFinite(contado) && contado >= 0;
+
+  let textoDiferencia = "";
+  let claseDiferencia = "";
+  if (tieneContadoValido) {
+    const esperado = Number(efectivoEnCaja) || 0;
+    const diferencia = Math.round((contado - esperado) * 100) / 100;
+    if (diferencia === 0) {
+      textoDiferencia = "Cuadra exacto";
+      claseDiferencia = "text-emerald-700";
+    } else if (diferencia > 0) {
+      textoDiferencia = `Sobran ${formatMoney(diferencia)}`;
+      claseDiferencia = "text-amber-700";
+    } else {
+      textoDiferencia = `Faltan ${formatMoney(Math.abs(diferencia))}`;
+      claseDiferencia = "text-rose-700";
+    }
+  }
+
   return (
     <Ventana
       etiqueta="Corte y cierre de caja"
@@ -38,6 +59,9 @@ export default function CerrarCajaModal({
             <input
               type="number"
               inputMode="decimal"
+              min="0"
+              step="0.01"
+              data-foco-inicial
               className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-base font-black text-slate-800 focus:border-blue-500 focus:outline-none"
               value={montoFinalFisico}
               onChange={(e) => setMontoFinalFisico(e.target.value)}
@@ -45,28 +69,33 @@ export default function CerrarCajaModal({
             />
           </label>
 
-          <div className="text-xs text-slate-600">
-            <span>Según sistema (efectivo esperado): </span>
-            <strong className="text-slate-800 font-extrabold">{formatMoney(efectivoEnCaja)}</strong>
-            {String(montoFinalFisico ?? "").trim() !== "" && Number.isFinite(Number(montoFinalFisico)) && (
-              <div className="mt-1">
-                <span>Diferencia: </span>
-                <strong
-                  className={`font-black ${
-                    Number(montoFinalFisico) - efectivoEnCaja >= 0
-                      ? "text-emerald-700"
-                      : "text-rose-700"
-                  }`}
-                >
-                  {formatMoney(Number(montoFinalFisico) - efectivoEnCaja)}
-                </strong>
-              </div>
+          <div className="min-h-[40px] text-xs text-slate-600">
+            {tieneContadoValido ? (
+              <>
+                <div>
+                  <span>Según sistema (efectivo esperado): </span>
+                  <strong className="text-slate-800 font-extrabold">{formatMoney(efectivoEnCaja)}</strong>
+                </div>
+                <div className="mt-1">
+                  <span>Diferencia: </span>
+                  <strong className={`font-black ${claseDiferencia}`}>
+                    {textoDiferencia}
+                  </strong>
+                </div>
+              </>
+            ) : (
+              <p className="text-xs text-slate-500">
+                Cuenta los billetes y monedas de la caja y escribe el total. Si no hay, escribe 0.
+              </p>
             )}
           </div>
         </div>
 
         {cerrarError && (
-          <div className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-2 text-xs font-bold text-rose-700">
+          <div
+            role="alert"
+            className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-2 text-xs font-bold text-rose-700"
+          >
             {cerrarError}
           </div>
         )}
