@@ -5,6 +5,11 @@ const sesionSpy = mockSesion(USUARIO_ADMIN);
 const app = require("../src/index");
 const pool = require("../src/config/db");
 const { SENTENCIAS_ESQUEMA_AGENDA } = require("../src/utils/esquemaAgenda");
+const {
+  MINUTOS_ANTES_CITA,
+  armarAvisos,
+  tomarRecordatorios,
+} = require("../src/services/agenda/agenda.recordatorios");
 const { mockPool } = require("pg");
 
 function sqlDe(sql) {
@@ -637,5 +642,335 @@ describe("Agenda: edición parcial, cierre, reapertura y conflictos", () => {
     expect(JSON.stringify(res.body)).not.toContain("password");
     expect(consoleSpy).toHaveBeenCalled();
     consoleSpy.mockRestore();
+  });
+});
+
+describe("Agenda: recordatorios", () => {
+  test("el esquema agrega recordado_en al final de SENTENCIAS_ESQUEMA_AGENDA", () => {
+    const ultima = SENTENCIAS_ESQUEMA_AGENDA[SENTENCIAS_ESQUEMA_AGENDA.length - 1];
+    expect(ultima).toBe("ALTER TABLE agenda ADD COLUMN IF NOT EXISTS recordado_en TIMESTAMP");
+  });
+
+  test("armarAvisos devuelve arreglo vacío con 0 filas", () => {
+    expect(armarAvisos([])).toEqual([]);
+  });
+
+  test("armarAvisos construye textos por tipo y ordena hasta 3 avisos por fecha_hora", () => {
+    const avisos3 = armarAvisos([
+      {
+        id_agenda: 3,
+        tipo: "PENDIENTE",
+        fecha_hora: new Date("2026-12-29T23:00:00.000Z"),
+        cliente: "Doña Tere",
+        asunto: "Llevar duplicado de candado",
+        monto: null,
+      },
+      {
+        id_agenda: 1,
+        tipo: "CITA",
+        fecha_hora: new Date("2026-12-29T22:40:00.000Z"),
+        hora_local: "16:40",
+        cliente: "Laura Mendoza",
+        asunto: "Duplicado de llave",
+        monto: null,
+      },
+      {
+        id_agenda: 2,
+        tipo: "COTIZACION",
+        fecha_hora: new Date("2026-12-29T22:50:00.000Z"),
+        cliente: "Sofía",
+        asunto: "Control Nissan Versa",
+        monto: null,
+      },
+    ]);
+
+    expect(avisos3).toEqual([
+      {
+        titulo: "Cita a las 4:40 pm",
+        cuerpo: "Laura Mendoza: Duplicado de llave",
+      },
+      {
+        titulo: "Falta cotizar a Sofía",
+        cuerpo: "Control Nissan Versa",
+      },
+      {
+        titulo: "Pendiente con Doña Tere",
+        cuerpo: "Llevar duplicado de candado",
+      },
+    ]);
+
+    const cotizacionConMonto = armarAvisos([
+      {
+        id_agenda: 4,
+        tipo: "COTIZACION",
+        fecha_hora: new Date("2026-12-29T22:50:00.000Z"),
+        cliente: "Juan",
+        asunto: "Llave con chip Jetta",
+        monto: "1450.00",
+      },
+    ]);
+
+    expect(cotizacionConMonto).toEqual([
+      {
+        titulo: "Falta avisar a Juan",
+        cuerpo: "Llave con chip Jetta",
+      },
+    ]);
+  });
+
+  test("armarAvisos formatea horas en 12 h incluyendo 00:05 y 12:00", () => {
+    const conHoraLocal = armarAvisos([
+      {
+        id_agenda: 1,
+        tipo: "CITA",
+        fecha_hora: new Date("2026-12-29T06:05:00.000Z"),
+        hora_local: "00:05",
+        cliente: "Ana",
+        asunto: "Apertura nocturna",
+      },
+      {
+        id_agenda: 2,
+        tipo: "CITA",
+        fecha_hora: new Date("2026-12-29T18:00:00.000Z"),
+        hora_local: "12:00",
+        cliente: "Luis",
+        asunto: "Cambio de chapa",
+      },
+    ]);
+
+    expect(conHoraLocal[0].titulo).toBe("Cita a las 12:05 am");
+    expect(conHoraLocal[1].titulo).toBe("Cita a las 12:00 pm");
+
+    const sinHoraLocal = armarAvisos([
+      {
+        id_agenda: 3,
+        tipo: "CITA",
+        fecha_hora: new Date("2026-12-29T06:05:00.000Z"),
+        cliente: "Ana",
+        asunto: "Apertura nocturna",
+      },
+      {
+        id_agenda: 4,
+        tipo: "CITA",
+        fecha_hora: new Date("2026-12-29T18:00:00.000Z"),
+        cliente: "Luis",
+        asunto: "Cambio de chapa",
+      },
+    ]);
+
+    expect(sinHoraLocal[0].titulo).toBe("Cita a las 12:05 am");
+    expect(sinHoraLocal[1].titulo).toBe("Cita a las 12:00 pm");
+  });
+
+  test("armarAvisos usa 'a la' cuando la hora de 12 h es 1 y 'a las' en 10, 11 y 12", () => {
+    const una = armarAvisos([
+      {
+        id_agenda: 1,
+        tipo: "CITA",
+        fecha_hora: new Date("2026-12-29T07:30:00.000Z"),
+        hora_local: "01:30",
+        cliente: "Ana",
+        asunto: "Apertura de madrugada",
+      },
+      {
+        id_agenda: 2,
+        tipo: "CITA",
+        fecha_hora: new Date("2026-12-29T19:00:00.000Z"),
+        hora_local: "13:00",
+        cliente: "Pedro",
+        asunto: "Duplicado de llave",
+      },
+    ]);
+
+    expect(una[0].titulo).toBe("Cita a la 1:30 am");
+    expect(una[1].titulo).toBe("Cita a la 1:00 pm");
+
+    const diezOnceDoce = armarAvisos([
+      {
+        id_agenda: 3,
+        tipo: "CITA",
+        fecha_hora: new Date("2026-12-29T16:00:00.000Z"),
+        hora_local: "10:00",
+        cliente: "Sofía",
+        asunto: "Revisión de chapa",
+      },
+      {
+        id_agenda: 4,
+        tipo: "CITA",
+        fecha_hora: new Date("2026-12-29T17:00:00.000Z"),
+        hora_local: "11:00",
+        cliente: "Carlos",
+        asunto: "Cambio de combinación",
+      },
+      {
+        id_agenda: 5,
+        tipo: "CITA",
+        fecha_hora: new Date("2026-12-29T18:00:00.000Z"),
+        hora_local: "12:00",
+        cliente: "Luis",
+        asunto: "Control automotriz",
+      },
+    ]);
+
+    expect(diezOnceDoce[0].titulo).toBe("Cita a las 10:00 am");
+    expect(diezOnceDoce[1].titulo).toBe("Cita a las 11:00 am");
+    expect(diezOnceDoce[2].titulo).toBe("Cita a las 12:00 pm");
+  });
+
+  test("armarAvisos agrupa cuando hay 4 o más filas y omite la parte en 0", () => {
+    const mixto = armarAvisos([
+      { id_agenda: 1, tipo: "CITA", cliente: "A", asunto: "1" },
+      { id_agenda: 2, tipo: "COTIZACION", cliente: "B", asunto: "2", monto: null },
+      { id_agenda: 3, tipo: "COTIZACION", cliente: "C", asunto: "3", monto: 500 },
+      { id_agenda: 4, tipo: "PENDIENTE", cliente: "D", asunto: "4" },
+      { id_agenda: 5, tipo: "PENDIENTE", cliente: "E", asunto: "5" },
+    ]);
+    expect(mixto).toEqual([
+      {
+        titulo: "Agenda: 5 avisos",
+        cuerpo: "Citas próximas: 1. Pendientes por atender: 4.",
+      },
+    ]);
+
+    const soloCitas = armarAvisos([
+      { id_agenda: 1, tipo: "CITA", cliente: "A", asunto: "1" },
+      { id_agenda: 2, tipo: "CITA", cliente: "B", asunto: "2" },
+      { id_agenda: 3, tipo: "CITA", cliente: "C", asunto: "3" },
+      { id_agenda: 4, tipo: "CITA", cliente: "D", asunto: "4" },
+    ]);
+    expect(soloCitas).toEqual([
+      {
+        titulo: "Agenda: 4 avisos",
+        cuerpo: "Citas próximas: 4.",
+      },
+    ]);
+
+    const soloPendientes = armarAvisos([
+      { id_agenda: 1, tipo: "PENDIENTE", cliente: "A", asunto: "1" },
+      { id_agenda: 2, tipo: "COTIZACION", cliente: "B", asunto: "2", monto: null },
+      { id_agenda: 3, tipo: "PENDIENTE", cliente: "C", asunto: "3" },
+      { id_agenda: 4, tipo: "COTIZACION", cliente: "D", asunto: "4", monto: 200 },
+    ]);
+    expect(soloPendientes).toEqual([
+      {
+        titulo: "Agenda: 4 avisos",
+        cuerpo: "Pendientes por atender: 4.",
+      },
+    ]);
+  });
+
+  test("tomarRecordatorios ejecuta un solo UPDATE condicionado a ABIERTO, recordado_en IS NULL y ventana de 30 minutos", async () => {
+    expect(MINUTOS_ANTES_CITA).toBe(30);
+
+    mockPool.query.mockResolvedValueOnce({
+      rows: [
+        {
+          id_agenda: 8,
+          tipo: "PENDIENTE",
+          fecha_hora: new Date("2026-12-29T22:50:00.000Z"),
+          hora_local: "16:50",
+          cliente: "Doña Tere",
+          asunto: "Entregar llaves",
+          monto: null,
+        },
+        {
+          id_agenda: 7,
+          tipo: "CITA",
+          fecha_hora: new Date("2026-12-29T22:40:00.000Z"),
+          hora_local: "16:40",
+          cliente: "Laura Mendoza",
+          asunto: "Duplicado de llave",
+          monto: null,
+        },
+      ],
+      rowCount: 2,
+    });
+
+    const avisos = await tomarRecordatorios();
+
+    expect(mockPool.query).toHaveBeenCalledTimes(1);
+    const [sql, params] = mockPool.query.mock.calls[0];
+    const textoSql = sqlDe(sql);
+    expect(textoSql).toMatch(/UPDATE\s+agenda/i);
+    expect(textoSql).toMatch(/SET\s+recordado_en\s*=\s*timezone\('UTC',\s*now\(\)\)/i);
+    expect(textoSql).toMatch(/estado\s*=\s*'ABIERTO'/i);
+    expect(textoSql).toMatch(/recordado_en\s+IS\s+NULL/i);
+    expect(textoSql).toMatch(/tipo\s*=\s*'CITA'/i);
+    expect(textoSql).toMatch(/fecha_hora\s*>\s*timezone\('UTC',\s*now\(\)\)/i);
+    expect(textoSql).toMatch(/make_interval\(mins\s*=>\s*\$2\)/i);
+    expect(textoSql).toMatch(/tipo\s+IN\s*\('COTIZACION',\s*'PENDIENTE'\)/i);
+    expect(textoSql).toMatch(/fecha_hora\s*<=\s*timezone\('UTC',\s*now\(\)\)/i);
+    expect(textoSql).toMatch(/RETURNING/i);
+    expect(params[1]).toBe(30);
+
+    expect(avisos).toEqual([
+      {
+        titulo: "Cita a las 4:40 pm",
+        cuerpo: "Laura Mendoza: Duplicado de llave",
+      },
+      {
+        titulo: "Pendiente con Doña Tere",
+        cuerpo: "Entregar llaves",
+      },
+    ]);
+  });
+
+  test("PUT /putagenda/:id borra recordado_en al cambiar fecha y hora, y no lo menciona al editar solo monto", async () => {
+    // 1) Editar fecha y hora -> pone recordado_en = NULL en el mismo UPDATE y no lo devuelve en la API
+    mockPool.query
+      .mockResolvedValueOnce({
+        rows: [{ id_agenda: 10, tipo: "CITA", estado: "ABIERTO", monto: null, nombre_usuario_cierre: null }],
+        rowCount: 1,
+      })
+      .mockResolvedValueOnce({ rows: [{ id_agenda: 10 }], rowCount: 1 })
+      .mockResolvedValueOnce({
+        rows: [
+          crearFilaAgenda({
+            id_agenda: 10,
+            tipo: "CITA",
+            fecha_local: "2026-12-30",
+            hora_local: "11:15",
+            monto: null,
+          }),
+        ],
+        rowCount: 1,
+      });
+
+    const resFecha = await request(app)
+      .put("/putagenda/10")
+      .set(AUTH_HEADER)
+      .send({ fecha: "2026-12-30", hora: "11:15" });
+
+    expect(resFecha.status).toBe(200);
+    expect(resFecha.body).not.toHaveProperty("recordado_en");
+    expect(resFecha.body).not.toHaveProperty("RecordadoEn");
+
+    const updateFecha = mockPool.query.mock.calls.find(([sql]) => sqlDe(sql).includes("UPDATE agenda"));
+    expect(updateFecha).toBeDefined();
+    expect(sqlDe(updateFecha[0])).toMatch(/fecha_hora\s*=/i);
+    expect(sqlDe(updateFecha[0])).toMatch(/recordado_en\s*=\s*NULL/i);
+
+    // 2) Editar solo monto -> no toca ni menciona recordado_en
+    jest.clearAllMocks();
+    mockPool.query
+      .mockResolvedValueOnce({
+        rows: [{ id_agenda: 10, tipo: "COTIZACION", estado: "ABIERTO", monto: null, nombre_usuario_cierre: null }],
+        rowCount: 1,
+      })
+      .mockResolvedValueOnce({ rows: [{ id_agenda: 10 }], rowCount: 1 })
+      .mockResolvedValueOnce({
+        rows: [crearFilaAgenda({ id_agenda: 10, monto: "1200.00" })],
+        rowCount: 1,
+      });
+
+    const resMonto = await request(app)
+      .put("/putagenda/10")
+      .set(AUTH_HEADER)
+      .send({ monto: 1200 });
+
+    expect(resMonto.status).toBe(200);
+    const updateMonto = mockPool.query.mock.calls.find(([sql]) => sqlDe(sql).includes("UPDATE agenda"));
+    expect(updateMonto).toBeDefined();
+    expect(sqlDe(updateMonto[0])).not.toMatch(/recordado_en/i);
   });
 });

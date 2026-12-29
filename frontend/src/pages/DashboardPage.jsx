@@ -5,6 +5,7 @@ import { cajaService } from "../services/caja.service";
 import { useAuth } from "../hooks/useAuth";
 import { formatMoney, formatFechaHoraMedia } from "../utils/formato";
 import { tipoMovimientoCaja } from "../utils/movimientosCaja";
+import ResumenAgendaInicio from "../components/agenda/ResumenAgendaInicio";
 
 function sumByKey(rows, key) {
   if (!Array.isArray(rows)) return 0;
@@ -280,6 +281,8 @@ export default function DashboardPage() {
           </div>
         </div>
       </header>
+
+      <ResumenAgendaInicio />
 
       {/* ======================================================== */}
       {/* 1. BOTONES GIGANTES Y PROMINENTES DE ACCIÓN RÁPIDA (HERO) */}

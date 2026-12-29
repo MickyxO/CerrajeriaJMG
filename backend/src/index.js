@@ -24,6 +24,7 @@ const reportesRoutes = require("./routes/reportes/reportes.routes");
 const refaccionesRoutes = require("./routes/refacciones/refacciones.routes");
 const agendaRoutes = require("./routes/agenda/agenda.routes");
 const CajaService = require("./services/caja/caja.service");
+const { tomarRecordatorios } = require("./services/agenda/agenda.recordatorios");
 const pool = require("./config/db");
 
 const app = express();
@@ -125,6 +126,29 @@ if (process.env.NODE_ENV !== "test") {
     Promise.resolve(pool.schemaReady).finally(() => runAutoCloseCheck("startup"));
     const everyMs = Math.max(30_000, Number(process.env.CAJA_AUTOCLOSE_CHECK_MS) || 60_000);
     setInterval(() => runAutoCloseCheck("interval"), everyMs);
+
+    if (process.env.JMG_AVISOS_ESCRITORIO === "1" && typeof process.send === "function") {
+      let recordatoriosEnCurso = false;
+      const revisarRecordatoriosAgenda = async (trigger) => {
+        if (recordatoriosEnCurso) return;
+        recordatoriosEnCurso = true;
+        try {
+          const avisos = await tomarRecordatorios();
+          if (Array.isArray(avisos) && avisos.length > 0 && typeof process.send === "function") {
+            process.send({ tipo: "avisos-agenda", avisos });
+          }
+        } catch (err) {
+          console.error(`[AgendaRecordatorios:${trigger}] Error:`, err?.message || err);
+        } finally {
+          recordatoriosEnCurso = false;
+        }
+      };
+
+      Promise.resolve(pool.schemaReady).finally(() => {
+        revisarRecordatoriosAgenda("startup");
+        setInterval(() => revisarRecordatoriosAgenda("interval"), 30_000);
+      });
+    }
   });
 }
 

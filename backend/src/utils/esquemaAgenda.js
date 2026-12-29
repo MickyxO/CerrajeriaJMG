@@ -17,6 +17,7 @@ const SENTENCIAS_ESQUEMA_AGENDA = [
     fecha_cierre TIMESTAMP
   )`,
   "CREATE INDEX IF NOT EXISTS ix_agenda_estado_fecha_hora ON agenda (estado, fecha_hora)",
+  "ALTER TABLE agenda ADD COLUMN IF NOT EXISTS recordado_en TIMESTAMP",
 ];
 
 module.exports = {

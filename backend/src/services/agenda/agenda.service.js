@@ -211,6 +211,7 @@ class AgendaService {
       const pFecha = agregar(cambios.fechaHoraLocal);
       const pTz = agregar(BUSINESS_TZ);
       asignaciones.push(`fecha_hora = timezone('UTC', (${pFecha}::timestamp) AT TIME ZONE ${pTz})`);
+      asignaciones.push("recordado_en = NULL");
     }
     if (Object.prototype.hasOwnProperty.call(cambios, "cliente")) {
       asignaciones.push(`cliente = ${agregar(cambios.cliente)}`);
