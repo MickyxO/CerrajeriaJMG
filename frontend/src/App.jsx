@@ -5,6 +5,7 @@ import ProtectedRoute from "./components/common/ProtectedRoute";
 
 import LoginPage from "./pages/auth/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
+import AgendaPage from "./pages/agenda/AgendaPage";
 import PosPage from "./pages/pos/PosPage";
 import ItemsPage from "./pages/items/ItemsPage";
 import VentasPage from "./pages/ventas/VentasPage";
@@ -31,6 +32,7 @@ export default function App() {
         >
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/agenda" element={<AgendaPage />} />
           <Route path="/pos" element={<PosPage />} />
           <Route path="/caja" element={<CajaPage />} />
           <Route path="/ventas" element={<VentasPage />} />

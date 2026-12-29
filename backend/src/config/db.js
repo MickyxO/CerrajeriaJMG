@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { SENTENCIAS_ESQUEMA_BUSQUEDA } = require('../utils/busquedaRefacciones');
 const { SENTENCIAS_ESQUEMA_CATALOGO } = require('../utils/esquemaCatalogo');
+const { SENTENCIAS_ESQUEMA_AGENDA } = require('../utils/esquemaAgenda');
 
 if (!process.env.DATABASE_URL) {
   const envCandidates = [
@@ -113,6 +114,8 @@ async function ensureDatabaseSchema(client) {
     ...SENTENCIAS_ESQUEMA_BUSQUEDA,
     // Kits de refacciones (item_componentes), compatibilidad vehicular (item_compatibilidad) y código de barras.
     ...SENTENCIAS_ESQUEMA_CATALOGO,
+    // Agenda de citas y pendientes con clientes.
+    ...SENTENCIAS_ESQUEMA_AGENDA,
   ];
 
   for (const sentencia of sentencias) {

@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
+import { CalendarDays } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import AvisoConexion from "./AvisoConexion";
 import LimiteError from "../common/LimiteError";
@@ -134,6 +135,7 @@ function getPageTitle(pathname) {
   if (pathname.startsWith("/ventas/")) return "Detalle de Ticket";
   const map = {
     "/dashboard": "Dashboard",
+    "/agenda": "Agenda",
     "/pos": "Punto de venta",
     "/caja": "Caja",
     "/ventas": "Historial de Tickets",
@@ -159,6 +161,7 @@ export default function AppLayout() {
         title: "Operaciones",
         items: [
           { to: "/dashboard", label: "Dashboard", Icon: IconHome },
+          { to: "/agenda", label: "Agenda", Icon: CalendarDays },
           { to: "/pos", label: "POS", Icon: IconCart },
           { to: "/caja", label: "Caja", Icon: IconCash },
           { to: "/ventas", label: "Historial de Tickets", Icon: IconReceipt },
