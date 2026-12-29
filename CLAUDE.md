@@ -47,10 +47,11 @@ Several places resolve paths with candidate lists so the same code runs in dev, 
 The frontend's `getDynamicApiUrl()` (`frontend/src/services/api.js`) chooses the API base in this order: `VITE_API_URL` (ignored when it points to `localhost`, `127.0.0.1`, or `[::1]` and the page was opened from another host), then a `localStorage` override (`server_ip`/`pos_server_ip`/`api_url`), then the current hostname on port `:3000`. All HTTP calls go through `apiRequest()` in that file, wrapped by per-domain `frontend/src/services/*.service.js`.
 
 ### Backend layering
-Each domain (`caja`, `categoria`, `items`, `inventario`, `reportes`, `usuarios`, `venta`) has `routes/<d>/<d>.routes.js`, then `controllers/`, then `services/` (business logic + SQL), with optional `models/` (plain classes that rows are mapped into). Every router mounts at `/`, and routes are flat verb-style paths (`/getventas`, `/postventa`, `/anularventa/:id`, `/deleteventa/:id`). Swagger docs come from `@swagger` JSDoc comments on the routes; update them when you add or change an endpoint.
+Each domain (`caja`, `categoria`, `items`, `inventario`, `refacciones`, `reportes`, `usuarios`, `venta`) has `routes/<d>/<d>.routes.js`, then `controllers/`, then `services/` (business logic + SQL), with optional `models/` (plain classes that rows are mapped into). Every router mounts at `/`, and routes are flat verb-style paths (`/getventas`, `/postventa`, `/anularventa/:id`, `/deleteventa/:id`). Swagger docs come from `@swagger` JSDoc comments on the routes; update them when you add or change an endpoint.
 
 - **Transactions:** multi-table writes (sales, voids, cash movements) use `const client = await pool.connect()` with explicit `BEGIN`/`COMMIT`/`ROLLBACK` and `client.release()` in `finally`. Follow this pattern for new critical writes.
-- **Auth:** `middlewares/auth.js` is a pass-through, because the system trusts the LAN. `/login` checks a bcrypt PIN, and the frontend stores the user in `localStorage` (`softsmith.user`) and sends `idUsuario` in request bodies for authored actions.
+- **Auth:** `POST /login` checks a bcrypt password and returns a session token (table `sesiones`, only the hash is stored). Every route except login uses `requireAuth`, which overwrites the author (`idUsuario`) with the session user; `requireAdmin` guards user management, the only thing reserved to admins. Employees can do everything else.
+- **Cash register rules:** the register never opens by itself. Selling (any payment method), expenses and change loans require an open register (`exigirCajaAbierta()`, 409 with `codigo: "CAJA_CERRADA"`); the frontend asks for the opening fund and then continues (`hooks/useCajaParaOperar.jsx`). Expected cash has a single formula in `services/caja/caja.efectivo.js`. Closing requires typing the counted cash. Voiding a sale from an already closed register records a refund in today's register and leaves the old one untouched.
 - **Time zones:** the DB stores UTC (`timezone('UTC', now())`). `config/db.js` parses `TIMESTAMP WITHOUT TIME ZONE` as UTC and sets the session `TimeZone` to `DB_TIMEZONE` (default `America/Mexico_City`). Services compute "business day" with `BUSINESS_TZ`. Date bugs usually come from this layer; see also `frontend/src/utils/datetime.js`.
 - **Schema:** there is no migration tool. `config/db.js` `ensureDatabaseSchema()` runs idempotent `ALTER TABLE ... IF NOT EXISTS` at startup, and there are loose SQL patches in `database/migrations/`. Full SQL dumps (`database/*.sql`) are gitignored. Add new columns to `ensureDatabaseSchema()` so installed clients upgrade themselves.
 - **Cash auto-close:** at startup and every `CAJA_AUTOCLOSE_CHECK_MS` (minimum 30 s), `CajaService.autoCloseOpenCajaIfNeeded()` closes cash registers left open past midnight.
@@ -60,10 +61,19 @@ Each domain (`caja`, `categoria`, `items`, `inventario`, `reportes`, `usuarios`,
 ### Testing
 Tests never touch a real DB. `backend/__mocks__/pg.js` is a Jest manual mock of `pg` that exports `mockPool`/`mockClient`. Tests import them (`const { mockPool, mockClient } = require("pg")`) and stub `query` by matching SQL text. Tests import `app` from `src/index.js`, which skips `listen()` when `NODE_ENV=test`. Tests live in `backend/tests/` and `backend/src/__tests__/`.
 
+The frontend has no automated tests. `npm --prefix frontend run lint` has 14 known problems (add none); `npm --prefix frontend run lint:criticos` must pass and runs in CI/CD: a component used without importing it compiles but leaves the app blank.
+
 ### Frontend
 Routes are defined in `frontend/src/App.jsx`. Protected routes are wrapped in `ProtectedRoute`, then `CartProvider`, then `AppLayout`. Global state lives in `AuthContext` and `CartContext` (the POS cart); everything else is page-local state. Thermal tickets (58 mm printers, 48 mm printable width) render through `createPortal` into `#printable-pos-ticket` with `@media print` rules in POS/Ventas pages. Electron disables print preview so printing opens the native dialog directly. Use the shared `components/common/Select.jsx` instead of native `<select>`.
 
 UI conventions (from `documents/AI_RULES.md`): Tailwind, with shadcn/ui-style components; icons only from `lucide-react`; palette `slate` for backgrounds and borders, `blue-600` for accents, `emerald-500` for income/success, `rose-500` for expenses/alerts; never render an empty table without an empty state (centered icon plus gray text); keep data fetching in hooks, separate from presentational components.
+
+Shared pieces to reuse:
+- `components/common/Ventana.jsx`: base of every modal (Escape, focus, unsaved-changes warning, phone margins). A modal with its own scroll area uses `max-h-full`, never `vh`. Show save errors next to the save button, outside the scroll area.
+- `components/common/ImagenCategoria.jsx` + `utils/simbolosCategoria.js`: category photo, or its symbol and color (chosen or suggested by name).
+- `components/camara/BotonCamara.jsx`: reads barcodes from a photo over http, live video over https.
+- `utils/busquedaPalabras.js` (word search), `hooks/useListaPorPartes.js` (long lists), `services/api.js` (offline notice).
+- When editing a product, its category decides which fields appear; the tabs exist only when creating.
 
 ## Reference docs
 `documents/` (gitignored, local only) holds `MASTER_DOC.md` (DB schema, full endpoint catalog, technical debt), `ELECTRON_STATE.md` (packaging details), and `AI_RULES.md`. `scripts/` has Windows `.bat`/`.vbs` scripts for the non-Electron LAN deployment (autostart, firewall ports 3000/5173), and `database/backups/` has backup/restore scripts.
