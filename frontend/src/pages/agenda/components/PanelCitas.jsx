@@ -14,6 +14,7 @@ export default function PanelCitas({
   ahoraMs,
   ocupadosIds,
   onYaVino,
+  onWhatsApp,
   onEditar,
   onNoVino,
   onCancelar,
@@ -77,6 +78,7 @@ export default function PanelCitas({
               mostrarDia={pestana === "proximas"}
               ocupado={ocupadosIds.has(cita.IdAgenda)}
               onYaVino={onYaVino}
+              onWhatsApp={onWhatsApp}
               onEditar={onEditar}
               onNoVino={onNoVino}
               onCancelar={onCancelar}

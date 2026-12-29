@@ -12,6 +12,7 @@ import PanelPendientes from "./components/PanelPendientes";
 import FormularioAgendaModal from "./components/FormularioAgendaModal";
 import PrecioModal from "./components/PrecioModal";
 import HistorialAgendaModal from "./components/HistorialAgendaModal";
+import MensajeWhatsAppModal from "./components/MensajeWhatsAppModal";
 
 export default function AgendaPage() {
   const {
@@ -39,6 +40,7 @@ export default function AgendaPage() {
   const [tabMovil, setTabMovil] = useState("pendientes");
   const [modalFormulario, setModalFormulario] = useState(null); // null | { modo: "crear" } | { modo: "editar", registro }
   const [modalPrecio, setModalPrecio] = useState(null); // null | registro
+  const [modalWhatsApp, setModalWhatsApp] = useState(null); // null | registro
   const [modalHistorial, setModalHistorial] = useState(false);
 
   const citasAgrupadas = useMemo(() => agruparCitas(registros, hoy), [registros, hoy]);
@@ -100,8 +102,8 @@ export default function AgendaPage() {
   };
 
   const manejarGuardarPrecio = async (monto) => {
-    if (!modalPrecio) return;
-    await editarRegistro(modalPrecio.IdAgenda, { monto });
+    if (!modalPrecio) return null;
+    return editarRegistro(modalPrecio.IdAgenda, { monto });
   };
 
   return (
@@ -226,6 +228,7 @@ export default function AgendaPage() {
                 ahoraMs={ahoraMs}
                 ocupadosIds={ocupadosIds}
                 onYaVino={manejarYaVino}
+                onWhatsApp={(cita) => setModalWhatsApp(cita)}
                 onEditar={(cita) => setModalFormulario({ modo: "editar", registro: cita })}
                 onNoVino={manejarNoVino}
                 onCancelar={manejarCancelarCita}
@@ -239,6 +242,7 @@ export default function AgendaPage() {
                 hoy={hoy}
                 ocupadosIds={ocupadosIds}
                 onPonerPrecio={(reg) => setModalPrecio(reg)}
+                onWhatsApp={(reg) => setModalWhatsApp(reg)}
                 onCerrarHecho={manejarCerrarPendiente}
                 onEditar={(reg) => setModalFormulario({ modo: "editar", registro: reg })}
                 onCancelar={manejarCancelarPendiente}
@@ -294,6 +298,16 @@ export default function AgendaPage() {
           registro={modalPrecio}
           onCerrar={() => setModalPrecio(null)}
           onGuardar={manejarGuardarPrecio}
+          onAvisar={(actualizado) => setModalWhatsApp(actualizado)}
+        />
+      )}
+
+      {modalWhatsApp && (
+        <MensajeWhatsAppModal
+          registro={modalWhatsApp}
+          hoy={hoy}
+          onCerrar={() => setModalWhatsApp(null)}
+          onConfirmarEnviado={manejarCerrarPendiente}
         />
       )}
 

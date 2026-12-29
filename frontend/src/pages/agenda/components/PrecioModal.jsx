@@ -11,15 +11,14 @@ function normalizarMonto(valorStr) {
   return String(Math.round((num + Number.EPSILON) * 100) / 100);
 }
 
-export default function PrecioModal({ registro, onCerrar, onGuardar }) {
+export default function PrecioModal({ registro, onCerrar, onGuardar, onAvisar }) {
   const [montoStr, setMontoStr] = useState(() =>
     registro?.Monto !== null && registro?.Monto !== undefined ? String(registro.Monto) : ""
   );
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
 
-  const manejarSubmit = async (e) => {
-    e.preventDefault();
+  const guardar = async (avisarDespues) => {
     if (guardando) return;
 
     const limpio = montoStr.trim();
@@ -45,13 +44,21 @@ export default function PrecioModal({ registro, onCerrar, onGuardar }) {
     setGuardando(true);
     setError("");
     try {
-      await onGuardar(redondeado);
+      const actualizado = await onGuardar(redondeado);
       onCerrar?.();
+      if (avisarDespues && actualizado) {
+        onAvisar?.(actualizado);
+      }
     } catch (err) {
       setError(err?.message || "No se pudo guardar el precio.");
     } finally {
       setGuardando(false);
     }
+  };
+
+  const manejarSubmit = (e) => {
+    e.preventDefault();
+    guardar(true);
   };
 
   return (
@@ -119,21 +126,31 @@ export default function PrecioModal({ registro, onCerrar, onGuardar }) {
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                data-cerrar-ventana
-                disabled={guardando}
-                className="min-h-[42px] rounded-xl px-4 text-sm font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
-              >
-                Cancelar
-              </button>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+              <div className="flex items-center justify-between gap-2 sm:contents">
+                <button
+                  type="button"
+                  data-cerrar-ventana
+                  disabled={guardando}
+                  className="min-h-[42px] rounded-xl px-4 text-sm font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={guardando}
+                  onClick={() => guardar(false)}
+                  className="min-h-[42px] rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                >
+                  Solo guardar
+                </button>
+              </div>
               <button
                 type="submit"
                 disabled={guardando}
-                className="min-h-[42px] rounded-xl bg-blue-600 px-5 text-sm font-bold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                className="w-full min-h-[42px] rounded-xl bg-blue-600 px-5 text-sm font-bold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto cursor-pointer"
               >
-                {guardando ? "Guardando…" : "Guardar precio"}
+                {guardando ? "Guardando…" : "Guardar y avisar"}
               </button>
             </div>
           </div>

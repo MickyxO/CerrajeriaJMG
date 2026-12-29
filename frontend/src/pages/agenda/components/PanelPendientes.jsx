@@ -6,6 +6,7 @@ export default function PanelPendientes({
   hoy,
   ocupadosIds,
   onPonerPrecio,
+  onWhatsApp,
   onCerrarHecho,
   onEditar,
   onCancelar,
@@ -69,6 +70,7 @@ export default function PanelPendientes({
                     hoy={hoy}
                     ocupado={ocupadosIds.has(registro.IdAgenda)}
                     onPonerPrecio={onPonerPrecio}
+                    onWhatsApp={onWhatsApp}
                     onCerrarHecho={onCerrarHecho}
                     onEditar={onEditar}
                     onCancelar={onCancelar}

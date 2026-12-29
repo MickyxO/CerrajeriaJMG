@@ -1,5 +1,6 @@
-import { Check, Pencil, RotateCcw, UserX, XCircle } from "lucide-react";
+import { Check, MessageCircle, Pencil, Phone, RotateCcw, UserX, XCircle } from "lucide-react";
 import MenuAcciones from "../../../components/common/MenuAcciones";
+import { esDispositivoTactil } from "../../../utils/dispositivo";
 import {
   etiquetaSinCerrar,
   formatearDiaProxima,
@@ -7,6 +8,7 @@ import {
   formatearTelefono,
   yaPaso,
 } from "../utils/agenda";
+import { enlaceTelefono, numeroWhatsApp } from "../utils/mensajes";
 
 export default function TarjetaCita({
   cita,
@@ -15,6 +17,7 @@ export default function TarjetaCita({
   mostrarDia = false,
   ocupado = false,
   onYaVino,
+  onWhatsApp,
   onEditar,
   onNoVino,
   onCancelar,
@@ -24,12 +27,29 @@ export default function TarjetaCita({
   const esSinCerrar = cita.Estado === "ABIERTO" && Boolean(hoy) && cita.Fecha < hoy;
   const esFutura = Boolean(hoy) && Boolean(cita.Fecha) && cita.Fecha > hoy;
   const pasoHora = yaPaso(cita, ahoraMs);
+  const puedeWhatsApp =
+    cita.Estado === "ABIERTO" && Boolean(numeroWhatsApp(cita.Telefono));
+  const telHref =
+    !window.electronAPI?.isElectron && esDispositivoTactil()
+      ? enlaceTelefono(cita.Telefono)
+      : null;
 
   const secundarios = [];
   if (cita.Telefono) secundarios.push(formatearTelefono(cita.Telefono));
   if (cita.NombreUsuario) secundarios.push(`Anotó ${cita.NombreUsuario}`);
 
   const opcionesMenu = [
+    ...(telHref
+      ? [
+          {
+            etiqueta: "Llamar",
+            icono: Phone,
+            onClick: () => {
+              if (!ocupado) window.location.href = telHref;
+            },
+          },
+        ]
+      : []),
     ...(esFutura
       ? [
           {
@@ -38,6 +58,18 @@ export default function TarjetaCita({
             tono: "exito",
             onClick: () => {
               if (!ocupado) onYaVino?.(cita);
+            },
+          },
+        ]
+      : []),
+    ...(puedeWhatsApp
+      ? [
+          {
+            etiqueta: "Recordar por WhatsApp",
+            icono: MessageCircle,
+            tono: "exito",
+            onClick: () => {
+              if (!ocupado) onWhatsApp?.(cita);
             },
           },
         ]

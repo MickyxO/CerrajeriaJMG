@@ -156,6 +156,10 @@ export function yaPaso(registro, ahoraMs) {
  * Fuente única de verdad para la etiqueta, color y botones de cada pendiente/cotización.
  */
 export function describirPendiente(registro) {
+  const tieneTelefono = Boolean(
+    registro?.Telefono && String(registro.Telefono).replace(/\D/g, "")
+  );
+
   if (registro?.Tipo === "COTIZACION") {
     const tieneMonto = registro.Monto !== null && registro.Monto !== undefined;
     if (!tieneMonto) {
@@ -169,6 +173,7 @@ export function describirPendiente(registro) {
           esPrimarioAzul: true,
         },
         mostrarCambiarPrecio: false,
+        mostrarWhatsApp: false,
       };
     }
     return {
@@ -181,6 +186,7 @@ export function describirPendiente(registro) {
         esPrimarioAzul: false,
       },
       mostrarCambiarPrecio: true,
+      mostrarWhatsApp: tieneTelefono,
     };
   }
 
@@ -194,6 +200,7 @@ export function describirPendiente(registro) {
       esPrimarioAzul: false,
     },
     mostrarCambiarPrecio: false,
+    mostrarWhatsApp: tieneTelefono,
   };
 }
 

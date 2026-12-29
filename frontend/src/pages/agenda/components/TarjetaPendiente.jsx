@@ -1,5 +1,6 @@
-import { Check, DollarSign, Pencil, XCircle } from "lucide-react";
+import { Check, DollarSign, MessageCircle, Pencil, Phone, XCircle } from "lucide-react";
 import MenuAcciones from "../../../components/common/MenuAcciones";
+import { esDispositivoTactil } from "../../../utils/dispositivo";
 import { formatMoney } from "../../../utils/formato";
 import {
   describirPendiente,
@@ -7,18 +8,24 @@ import {
   formatearHora12,
   formatearTelefono,
 } from "../utils/agenda";
+import { enlaceTelefono } from "../utils/mensajes";
 
 export default function TarjetaPendiente({
   registro,
   hoy,
   ocupado = false,
   onPonerPrecio,
+  onWhatsApp,
   onCerrarHecho,
   onEditar,
   onCancelar,
 }) {
   const info = describirPendiente(registro);
   const tieneMonto = registro.Monto !== null && registro.Monto !== undefined;
+  const telHref =
+    !window.electronAPI?.isElectron && esDispositivoTactil()
+      ? enlaceTelefono(registro.Telefono)
+      : null;
 
   const fechaTexto = formatearFechaRelativa(registro.Fecha, hoy);
   const horaTexto = formatearHora12(registro.Hora);
@@ -34,6 +41,17 @@ export default function TarjetaPendiente({
   }
 
   const opcionesMenu = [
+    ...(telHref
+      ? [
+          {
+            etiqueta: "Llamar",
+            icono: Phone,
+            onClick: () => {
+              if (!ocupado) window.location.href = telHref;
+            },
+          },
+        ]
+      : []),
     ...(info.mostrarCambiarPrecio
       ? [
           {
@@ -103,14 +121,28 @@ export default function TarjetaPendiente({
       )}
 
       <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+        {info.mostrarWhatsApp && (
+          <button
+            type="button"
+            disabled={ocupado}
+            onClick={() => {
+              if (!ocupado) onWhatsApp?.(registro);
+            }}
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3 text-sm font-bold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 sm:px-3.5 cursor-pointer"
+          >
+            <MessageCircle className="h-4 w-4" aria-hidden="true" />
+            <span>WhatsApp</span>
+          </button>
+        )}
+
         <button
           type="button"
           disabled={ocupado}
           onClick={manejarAccionPrincipal}
           className={
             info.accionPrincipal.esPrimarioAzul
-              ? "inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3.5 text-sm font-bold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-              : "inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-bold text-slate-800 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+              ? "inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 text-sm font-bold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 sm:px-3.5 cursor-pointer"
+              : "inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 sm:px-3.5 cursor-pointer"
           }
         >
           {!info.accionPrincipal.esPrimarioAzul && (

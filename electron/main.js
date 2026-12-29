@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Tray, nativeImage, dialog, ipcMain } = require("electron");
+const { app, BrowserWindow, Menu, Tray, nativeImage, dialog, ipcMain, shell } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
@@ -310,6 +310,20 @@ function createWindow() {
 
   // Ocultar barra de menú nativa
   mainWindow.setMenuBarVisibility(false);
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === "https:" && parsed.host === "wa.me") {
+        shell.openExternal(url).catch((err) => {
+          console.warn("[Main] No se pudo abrir enlace externo:", err?.message || err);
+        });
+      }
+    } catch {
+      // URL inválida: se ignora
+    }
+    return { action: "deny" };
+  });
 
   // Cargar aplicación local
   mainWindow.loadURL("http://127.0.0.1:3000");
