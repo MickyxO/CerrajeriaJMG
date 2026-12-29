@@ -16,6 +16,7 @@ function actualizarBloqueoDeFondo() {
  * - Escape cierra solo la de arriba; el foco entra a la ventana, no se sale con Tab y regresa al cerrar.
  * - Cualquier botón interno con `data-cerrar-ventana` cierra por el mismo camino que Escape.
  * - Con `avisarCambios`, si ya se escribió algo pide confirmar antes de cerrar.
+ *   `hayCambios`: señal opcional para cambios que no pasan por `onInput`/`onChange` (p. ej. botones que modifican el formulario).
  *   `claveCambios`: al cambiar de valor se olvida lo escrito (p. ej. tras «guardar y registrar otro»).
  * - `ocupado` impide cerrar mientras se guarda.
  * - El margen con el borde y el alto máximo los pone la base (.ventana-centrada en index.css). Si el
@@ -27,6 +28,7 @@ function actualizarBloqueoDeFondo() {
 export default function Ventana({
   onCerrar,
   avisarCambios = false,
+  hayCambios = false,
   claveCambios,
   ocupado = false,
   cerrarAlFondo = false,
@@ -42,7 +44,7 @@ export default function Ventana({
 
   const intentarCerrar = useCallback(async () => {
     if (ocupado || preguntandoRef.current) return;
-    if (avisarCambios && hayCambiosRef.current) {
+    if (avisarCambios && (hayCambiosRef.current || hayCambios)) {
       preguntandoRef.current = true;
       const cerrar = await confirm({
         title: "¿Cerrar sin guardar?",
@@ -59,7 +61,7 @@ export default function Ventana({
       }
     }
     onCerrar?.();
-  }, [avisarCambios, confirm, ocupado, onCerrar]);
+  }, [avisarCambios, confirm, hayCambios, ocupado, onCerrar]);
 
   const intentarCerrarRef = useRef(intentarCerrar);
   useEffect(() => {

@@ -12,6 +12,8 @@ async function ensureSchemaColumns() {
             ALTER TABLE items ADD COLUMN IF NOT EXISTS id_item_refaccion INT REFERENCES items(id_item) ON DELETE SET NULL;
             ALTER TABLE items ADD COLUMN IF NOT EXISTS cantidad_refaccion INT DEFAULT 1;
             ALTER TABLE categorias ADD COLUMN IF NOT EXISTS imagen_url TEXT;
+            ALTER TABLE categorias ADD COLUMN IF NOT EXISTS icono VARCHAR(40);
+            ALTER TABLE categorias ADD COLUMN IF NOT EXISTS color_icono VARCHAR(20);
         `).catch(err => {
             console.warn("⚠️ No se pudo auto-verificar columnas de items:", err.message);
         });
@@ -434,6 +436,8 @@ class ItemsService {
                     c.nombre,
                     c.imagen_url,
                     c.clasificacion,
+                    c.icono,
+                    c.color_icono,
                     COUNT(i.id_item) AS total_items,
                     COUNT(i.id_item) FILTER (WHERE i.es_servicio = TRUE) AS total_servicios
                 FROM categorias c
@@ -442,7 +446,7 @@ class ItemsService {
                     ${soloConStock ? "AND (i.es_servicio = TRUE OR i.stock_actual > 0)" : ""}
                     ${incluyeItems && !incluyeServicios ? "AND i.es_servicio = FALSE" : ""}
                     ${!incluyeItems && incluyeServicios ? "AND i.es_servicio = TRUE" : ""}
-                GROUP BY c.id_categoria, c.nombre, c.imagen_url, c.clasificacion
+                GROUP BY c.id_categoria, c.nombre, c.imagen_url, c.clasificacion, c.icono, c.color_icono
                 HAVING COUNT(i.id_item) > 0
                 ORDER BY c.nombre ASC
             `;
@@ -488,6 +492,8 @@ class ItemsService {
                 NombreCategoria: row.nombre,
                 ImagenUrl: row.imagen_url,
                 Clasificacion: row.clasificacion,
+                Icono: row.icono ?? null,
+                ColorIcono: row.color_icono ?? null,
                 TotalItems: Number(row.total_items) || 0,
                 TotalServicios: Number(row.total_servicios) || 0,
             }));

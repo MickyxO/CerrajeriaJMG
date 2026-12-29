@@ -6,5 +6,7 @@ export function emptyCategoriaForm() {
     ImagenUrl: null,
     ArchivoImagen: null,
     EliminarImagen: false,
+    Icono: null,
+    ColorIcono: null,
   };
 }

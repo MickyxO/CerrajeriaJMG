@@ -1,5 +1,4 @@
-import ImagenMiniatura from "../../../components/common/ImagenMiniatura";
-import { renderCategoriaIcon } from "../utils/categoriaIcon";
+import ImagenCategoria from "../../../components/common/ImagenCategoria";
 
 export default function AccesoriosCuadros({ categoriasPorMacro, articulosEnMacroActiva, setSubCategoriaId }) {
   return (
@@ -17,15 +16,11 @@ export default function AccesoriosCuadros({ categoriasPorMacro, articulosEnMacro
             onClick={() => setSubCategoriaId(cat.IdCategoria)}
             className="group flex min-h-[140px] flex-col items-center justify-between rounded-2xl border border-slate-200 bg-white p-3.5 text-center shadow-xs transition-all hover:-translate-y-1 hover:border-teal-500 hover:shadow-md active:scale-95 cursor-pointer"
           >
-            <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-teal-50 text-2xl transition-transform group-hover:scale-110">
-              <ImagenMiniatura
-                url={cat?.ImagenUrl}
-                alt=""
-                loading="lazy"
-                className="h-full w-full object-contain"
-                placeholder={renderCategoriaIcon(cat.NombreCategoria, "text-teal-600")}
-              />
-            </div>
+            <ImagenCategoria
+              categoria={cat}
+              className="h-14 w-14 rounded-2xl transition-transform group-hover:scale-110"
+              claseFoto="bg-slate-50 object-contain"
+            />
             <strong className="mt-1.5 text-xs font-bold text-slate-800 leading-tight group-hover:text-teal-600">
               {cat.NombreCategoria}
             </strong>

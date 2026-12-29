@@ -26,6 +26,8 @@ export function useCategoriasCrud({ confirm, loadAll }) {
       ImagenUrl: cat.ImagenUrl ?? cat.imagen_url ?? null,
       ArchivoImagen: null,
       EliminarImagen: false,
+      Icono: cat.Icono ?? cat.icono ?? null,
+      ColorIcono: cat.ColorIcono ?? cat.colorIcono ?? cat.color_icono ?? null,
     });
     setCatFormError(null);
     setShowCatModal(true);
@@ -45,6 +47,8 @@ export function useCategoriasCrud({ confirm, loadAll }) {
         NombreCategoria: catForm.NombreCategoria.trim(),
         Nombre: catForm.NombreCategoria.trim(),
         Clasificacion: catForm.Clasificacion.trim() || "Automotriz",
+        Icono: catForm.Icono ?? null,
+        ColorIcono: catForm.ColorIcono ?? null,
       };
 
       let idCategoria = catForm.IdCategoria;

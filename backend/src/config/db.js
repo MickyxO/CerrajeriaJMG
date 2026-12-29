@@ -88,6 +88,8 @@ async function ensureDatabaseSchema(client) {
     "ALTER TABLE items ADD COLUMN IF NOT EXISTS id_item_refaccion INT REFERENCES items(id_item) ON DELETE SET NULL",
     "ALTER TABLE items ADD COLUMN IF NOT EXISTS cantidad_refaccion INT DEFAULT 1",
     "ALTER TABLE categorias ADD COLUMN IF NOT EXISTS imagen_url TEXT",
+    "ALTER TABLE categorias ADD COLUMN IF NOT EXISTS icono VARCHAR(40)",
+    "ALTER TABLE categorias ADD COLUMN IF NOT EXISTS color_icono VARCHAR(20)",
     "ALTER TABLE ventas ADD COLUMN IF NOT EXISTS fecha_anulacion TIMESTAMP",
     "ALTER TABLE ventas ADD COLUMN IF NOT EXISTS id_usuario_anulacion INT",
     "ALTER TABLE ventas ADD COLUMN IF NOT EXISTS motivo_anulacion TEXT",

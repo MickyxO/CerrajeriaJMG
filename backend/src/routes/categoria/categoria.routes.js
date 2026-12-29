@@ -84,9 +84,19 @@ router.get("/getcategoriasclasificacion/:clasificacion", requireAuth, CategoriaC
  *                 type: string
  *               clasificacion:
  *                 type: string
+ *               icono:
+ *                 type: string
+ *                 nullable: true
+ *                 description: Clave del símbolo elegido (solo minúsculas, dígitos y guiones; null para usar el sugerido)
+ *               colorIcono:
+ *                 type: string
+ *                 nullable: true
+ *                 description: Clave del color elegido (solo minúsculas, dígitos y guiones; null para usar el sugerido)
  *             example:
  *               nombreCategoria: "Llave Control"
  *               clasificacion: "Automotriz"
+ *               icono: "control"
+ *               colorIcono: "azul"
  *     responses:
  *       201:
  *         description: Categoria created successfully
@@ -120,9 +130,19 @@ router.post("/postcategoria", requireAuth, CategoriaController.create);
  *                 type: string
  *               Clasificacion:
  *                 type: string
+ *               Icono:
+ *                 type: string
+ *                 nullable: true
+ *                 description: Clave del símbolo elegido (null o vacío para volver al sugerido)
+ *               ColorIcono:
+ *                 type: string
+ *                 nullable: true
+ *                 description: Clave del color elegido (null o vacío para volver al sugerido)
  *             example:
  *               NombreCategoria: "Llave Control"
  *               Clasificacion: "Automotriz"
+ *               Icono: "control"
+ *               ColorIcono: "azul"
  *     responses:
  *       200:
  *         description: Categoría actualizada correctamente

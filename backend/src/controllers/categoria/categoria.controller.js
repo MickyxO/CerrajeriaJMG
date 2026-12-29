@@ -54,13 +54,28 @@ class CategoriaController {
 
     async create(req, res) {
         try {
-            const nombreCategoria = req.body?.nombreCategoria ?? req.body?.NombreCategoria ?? req.body?.Nombre ?? req.body?.nombre;
-            const clasificacion = req.body?.clasificacion ?? req.body?.Clasificacion;
-            const imagenUrl = req.body?.imagenUrl ?? req.body?.ImagenUrl ?? req.body?.imagen_url;
-            const id = await CategoriaService.postCategoria(nombreCategoria, clasificacion, imagenUrl);
+            const body = req.body && typeof req.body === "object" ? req.body : {};
+            const leer = (claves) => {
+                for (const clave of claves) {
+                    if (Object.prototype.hasOwnProperty.call(body, clave) && body[clave] !== undefined) {
+                        return body[clave];
+                    }
+                }
+                return undefined;
+            };
+            const nombreCategoria = leer(["nombreCategoria", "NombreCategoria", "Nombre", "nombre"]);
+            const clasificacion = leer(["clasificacion", "Clasificacion"]);
+            const imagenUrl = leer(["imagenUrl", "ImagenUrl", "imagen_url"]);
+            const icono = leer(["Icono", "icono"]);
+            const colorIcono = leer(["ColorIcono", "colorIcono", "color_icono"]);
+
+            const id = await CategoriaService.postCategoria(nombreCategoria, clasificacion, imagenUrl, {
+                icono,
+                colorIcono,
+            });
             res.status(201).json({ mensaje: "Categoría creada", id });
         } catch (err) {
-            res.status(400).json({ error: err.message });
+            res.status(err.status || 400).json({ error: err.message });
         }
     }
 
