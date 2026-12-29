@@ -206,3 +206,93 @@ export function validarTelefonoCompra(valor) {
   }
   return { ok: true, digitos };
 }
+
+/**
+ * Quita de las sugerencias cualquier pieza que ya tenga un renglón PENDIENTE sin cliente
+ * o cualquier renglón COMPRADO (con o sin cliente). Un pedido de cliente pendiente no la quita.
+ */
+export function filtrarSugerenciasDisponibles(sugerencias, compras) {
+  const excluidos = new Set();
+  for (const c of compras || []) {
+    if (!c || c.IdItem == null) continue;
+    const idItem = Number(c.IdItem);
+    if (!Number.isFinite(idItem)) continue;
+    if (c.Estado === "COMPRADO" || (c.Estado === "PENDIENTE" && !c.Cliente)) {
+      excluidos.add(idItem);
+    }
+  }
+
+  return (sugerencias || []).filter((s) => {
+    if (!s) return false;
+    return !excluidos.has(Number(s.IdItem));
+  });
+}
+
+function compararNombreEs(a, b) {
+  return String(a?.Nombre || "").localeCompare(String(b?.Nombre || ""), "es", {
+    sensitivity: "base",
+  });
+}
+
+/**
+ * Agrupa los pendientes para imprimir o mandar por WhatsApp usando las cantidades visibles en pantalla.
+ * Devuelve { local, clientes }, cada grupo ordenado alfabéticamente por nombre en español.
+ */
+export function agruparParaLlevar(pendientes, cantidadesLocales = {}) {
+  const local = [];
+  const clientes = [];
+
+  for (const compra of pendientes || []) {
+    if (!compra) continue;
+    if (compra.Estado && compra.Estado !== "PENDIENTE") continue;
+
+    const cantidad =
+      cantidadesLocales && Object.prototype.hasOwnProperty.call(cantidadesLocales, compra.IdCompra)
+        ? cantidadesLocales[compra.IdCompra]
+        : compra.Cantidad;
+
+    const item = {
+      IdCompra: compra.IdCompra,
+      Nombre: compra.Nombre || "",
+      Cantidad: cantidad,
+      Nota: compra.Nota ? String(compra.Nota).trim() : null,
+      Cliente: compra.Cliente ? String(compra.Cliente).trim() : null,
+    };
+
+    if (item.Cliente) {
+      clientes.push(item);
+    } else {
+      local.push(item);
+    }
+  }
+
+  local.sort(compararNombreEs);
+  clientes.sort(compararNombreEs);
+
+  return { local, clientes };
+}
+
+/**
+ * Arma el texto listo para compartir por WhatsApp a partir del resultado de agruparParaLlevar.
+ */
+export function formatearListaWhatsApp({ local = [], clientes = [] } = {}) {
+  const bloques = [];
+
+  if (local.length > 0) {
+    const lineasLocal = local.map((item) => {
+      const base = `☐ ${item.Cantidad} × ${item.Nombre}`;
+      return item.Nota ? `${base} (${item.Nota})` : base;
+    });
+    bloques.push(`Lista de compras\n\n${lineasLocal.join("\n")}`);
+  }
+
+  if (clientes.length > 0) {
+    const lineasClientes = clientes.map((item) => {
+      const detalle = item.Nota ? `${item.Cliente}, ${item.Nota}` : item.Cliente;
+      return `☐ ${item.Cantidad} × ${item.Nombre} (${detalle})`;
+    });
+    bloques.push(`Pedidos de clientes\n${lineasClientes.join("\n")}`);
+  }
+
+  return bloques.join("\n\n");
+}

@@ -21,6 +21,21 @@ router.get("/getcompras", requireAuth, ComprasController.listar);
 
 /**
  * @swagger
+ * /getsugerenciascompras:
+ *   get:
+ *     tags:
+ *       - Compras
+ *     summary: "Obtiene sugerencias de piezas con existencias bajas ordenadas por ventas de los últimos 90 días"
+ *     responses:
+ *       200:
+ *         description: Lista de sugerencias con existencias bajas
+ *       401:
+ *         description: Sesión requerida
+ */
+router.get("/getsugerenciascompras", requireAuth, ComprasController.sugerencias);
+
+/**
+ * @swagger
  * /postcompra:
  *   post:
  *     tags:

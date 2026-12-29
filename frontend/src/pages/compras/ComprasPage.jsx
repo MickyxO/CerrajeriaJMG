@@ -1,21 +1,46 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, ClipboardList, Pencil, RotateCcw, X } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  ClipboardList,
+  MessageCircle,
+  Pencil,
+  Printer,
+  RotateCcw,
+  X,
+} from "lucide-react";
 import { useLectorCodigoBarras } from "../pos/hooks/useLectorCodigoBarras";
 import { useCompras } from "./hooks/useCompras";
 import { useBuscadorCompras } from "./hooks/useBuscadorCompras";
+import { useSugerenciasCompras } from "./hooks/useSugerenciasCompras";
 import {
+  agruparParaLlevar,
   buscarArticuloPorCodigo,
+  filtrarSugerenciasDisponibles,
   filtrarYAgruparCompras,
   obtenerMapaPendientesLocales,
 } from "./utils/compras";
 import BuscadorCompras from "./components/BuscadorCompras";
 import RenglonCompra from "./components/RenglonCompra";
 import DetallesCompraModal from "./components/DetallesCompraModal";
+import PanelSugerencias from "./components/PanelSugerencias";
+import ListaImprimible from "./components/ListaImprimible";
+import MandarListaModal from "./components/MandarListaModal";
 
 const OPCIONES_FILTRO = [
   { id: "todo", etiqueta: "Todo" },
   { id: "clientes", etiqueta: "Pedidos de clientes" },
 ];
+
+function imprimirLista() {
+  document.body.classList.add("printing-reporte");
+  window.addEventListener(
+    "afterprint",
+    () => document.body.classList.remove("printing-reporte"),
+    { once: true }
+  );
+  window.print();
+}
 
 export default function ComprasPage() {
   const {
@@ -45,10 +70,14 @@ export default function ComprasPage() {
   } = useCompras();
 
   const buscador = useBuscadorCompras();
+  const sugerenciasHook = useSugerenciasCompras();
   const buscadorInputRef = useRef(null);
 
+  const [tabMovil, setTabMovil] = useState("lista"); // "lista" | "sugerencias"
   const [filtro, setFiltro] = useState("todo"); // "todo" | "clientes"
   const [modalDetalles, setModalDetalles] = useState(null); // null | compra
+  const [modalMandar, setModalMandar] = useState(false);
+  const [idParaDesplazar, setIdParaDesplazar] = useState(null);
 
   const soloClientes = filtro === "clientes";
 
@@ -57,27 +86,53 @@ export default function ComprasPage() {
     [compras]
   );
 
+  const { pendientes: todosPendientes } = useMemo(
+    () => filtrarYAgruparCompras(compras, false),
+    [compras]
+  );
+
   const { pendientes, comprados } = useMemo(
     () => filtrarYAgruparCompras(compras, soloClientes),
     [compras, soloClientes]
   );
 
+  const gruposParaLlevar = useMemo(
+    () => agruparParaLlevar(todosPendientes, cantidadesLocales),
+    [todosPendientes, cantidadesLocales]
+  );
+
+  const sugerenciasDisponibles = useMemo(
+    () => filtrarSugerenciasDisponibles(sugerenciasHook.sugerencias, compras),
+    [sugerenciasHook.sugerencias, compras]
+  );
+
+  const hayPendientes = todosPendientes.length > 0;
+
   useEffect(() => {
-    if (!resaltadoId) return;
+    return () => {
+      document.body.classList.remove("printing-reporte");
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!idParaDesplazar || resaltadoId !== idParaDesplazar) return;
     const frame = window.requestAnimationFrame(() => {
-      const el = document.querySelector(`[data-compra-id="${resaltadoId}"]`);
+      const el = document.querySelector(`[data-compra-id="${idParaDesplazar}"]`);
       if (el && typeof el.scrollIntoView === "function") {
         el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        setIdParaDesplazar(null);
       }
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [resaltadoId, compras, filtro]);
+  }, [idParaDesplazar, resaltadoId, compras, filtro, tabMovil]);
 
   const resaltarAsegurandoVisible = useCallback(
     (idCompra, tieneCliente = false) => {
+      setTabMovil("lista");
       if (!tieneCliente) {
         setFiltro((actual) => (actual === "clientes" ? "todo" : actual));
       }
+      setIdParaDesplazar(idCompra);
       resaltarCompra(idCompra);
     },
     [resaltarCompra]
@@ -86,7 +141,10 @@ export default function ComprasPage() {
   const manejarElegirArticulo = useCallback(
     async (articulo) => {
       if (!articulo) return { ok: false };
-      const res = await anotarCompra({ idItem: articulo.IdItem, cantidad: 1 });
+      const res = await anotarCompra(
+        { idItem: articulo.IdItem, cantidad: 1 },
+        articulo.Nombre
+      );
       if (res.ok && res.compra) {
         resaltarAsegurandoVisible(res.compra.IdCompra, Boolean(res.compra.Cliente));
       } else if (res.duplicado && res.idCompraExistente) {
@@ -100,13 +158,29 @@ export default function ComprasPage() {
   const manejarElegirTexto = useCallback(
     async (texto) => {
       if (!texto) return { ok: false };
-      const res = await anotarCompra({ descripcion: texto, cantidad: 1 });
+      const res = await anotarCompra({ descripcion: texto, cantidad: 1 }, texto);
       if (res.ok && res.compra) {
         resaltarAsegurandoVisible(res.compra.IdCompra, Boolean(res.compra.Cliente));
       }
       return res;
     },
     [anotarCompra, resaltarAsegurandoVisible]
+  );
+
+  const manejarAgregarSugerencia = useCallback(
+    async (sugerencia) => {
+      if (!sugerencia) return { ok: false };
+      setIdParaDesplazar(null);
+      const res = await anotarCompra(
+        { idItem: sugerencia.IdItem, cantidad: 1 },
+        sugerencia.Nombre
+      );
+      if (!res.ok && !res.duplicado && !res.duplicadoEnCurso && res.error) {
+        mostrarAvisoInformativo(res.error);
+      }
+      return res;
+    },
+    [anotarCompra, mostrarAvisoInformativo]
   );
 
   const procesarCodigoEscaneado = useCallback(
@@ -127,7 +201,10 @@ export default function ComprasPage() {
         return { tipo: "error", texto };
       }
 
-      const res = await anotarCompra({ idItem: articulo.IdItem, cantidad: 1 });
+      const res = await anotarCompra(
+        { idItem: articulo.IdItem, cantidad: 1 },
+        articulo.Nombre
+      );
       if (res.ok && res.compra) {
         resaltarAsegurandoVisible(res.compra.IdCompra, Boolean(res.compra.Cliente));
         return { tipo: "ok", texto: `Se anotó ${res.compra.Nombre}` };
@@ -165,7 +242,7 @@ export default function ComprasPage() {
   );
 
   useLectorCodigoBarras({
-    activo: !modalDetalles,
+    activo: !modalDetalles && !modalMandar,
     searchInputRef: buscadorInputRef,
     onCodigoDetectado: manejarCodigoUsb,
     onLimpiarBuscador: buscador.limpiarConsulta,
@@ -197,10 +274,34 @@ export default function ComprasPage() {
 
   return (
     <>
-      <div className="mx-auto w-full max-w-4xl space-y-5 text-slate-800">
-        <h1 className="font-display text-xl font-bold text-slate-800">
-          Lista de compras
-        </h1>
+      <div className="mx-auto w-full max-w-4xl xl:max-w-7xl space-y-5 text-slate-800">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h1 className="font-display text-xl font-bold text-slate-800">
+            Lista de compras
+          </h1>
+
+          <div className="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto sm:items-center">
+            <button
+              type="button"
+              disabled={!hayPendientes}
+              onClick={imprimirLista}
+              className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+            >
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              <span>Imprimir</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!hayPendientes}
+              onClick={() => setModalMandar(true)}
+              className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              <span>Mandar lista</span>
+            </button>
+          </div>
+        </div>
 
         <BuscadorCompras
           inputRef={buscadorInputRef}
@@ -263,108 +364,169 @@ export default function ComprasPage() {
           </div>
         )}
 
-        {cargandoInicial && !haCargado ? (
-          <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center text-sm font-semibold text-slate-500">
-            Cargando lista de compras…
-          </div>
-        ) : haCargado ? (
-          <section
-            aria-label="Lista de compras"
-            className="overflow-hidden rounded-2xl border border-slate-200 bg-white"
+        <div
+          role="tablist"
+          aria-label="Secciones de compras"
+          className="grid grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-white p-1 xl:hidden"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tabMovil === "lista"}
+            onClick={() => setTabMovil("lista")}
+            className={`min-h-[42px] rounded-xl px-3 text-sm font-bold transition-colors cursor-pointer ${
+              tabMovil === "lista"
+                ? "bg-blue-600 text-white shadow-sm"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
           >
-            <div className="flex flex-col gap-3 border-b border-slate-200 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-              <h2 className="text-base font-extrabold text-slate-800">
-                Por comprar ({pendientes.length})
-              </h2>
+            Lista ({todosPendientes.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tabMovil === "sugerencias"}
+            onClick={() => setTabMovil("sugerencias")}
+            className={`min-h-[42px] rounded-xl px-3 text-sm font-bold transition-colors cursor-pointer ${
+              tabMovil === "sugerencias"
+                ? "bg-blue-600 text-white shadow-sm"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            Se acaban
+            {sugerenciasHook.haCargado ? ` (${sugerenciasDisponibles.length})` : ""}
+          </button>
+        </div>
 
-              <div
-                role="radiogroup"
-                aria-label="Filtrar lista de compras"
-                className="grid w-full grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 sm:inline-grid sm:w-auto"
+        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          {/* Evita que el navegador compense el scroll al insertar un renglón nuevo mientras se agregan sugerencias */}
+          <div
+            className={
+              tabMovil === "lista"
+                ? "block min-w-0 [overflow-anchor:none]"
+                : "hidden min-w-0 [overflow-anchor:none] xl:block"
+            }
+          >
+            {cargandoInicial && !haCargado ? (
+              <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center text-sm font-semibold text-slate-500">
+                Cargando lista de compras…
+              </div>
+            ) : haCargado ? (
+              <section
+                aria-label="Lista de compras"
+                className="overflow-hidden rounded-2xl border border-slate-200 bg-white"
               >
-                {OPCIONES_FILTRO.map((opcion) => {
-                  const activo = filtro === opcion.id;
-                  return (
-                    <button
-                      key={opcion.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={activo}
-                      onClick={() => setFiltro(opcion.id)}
-                      className={`min-h-[38px] rounded-lg px-3 text-xs font-bold transition-colors cursor-pointer ${
-                        activo
-                          ? "bg-white text-blue-700 shadow-xs"
-                          : "text-slate-600 hover:text-slate-900"
-                      }`}
-                    >
-                      {opcion.etiqueta}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+                <div className="flex flex-col gap-3 border-b border-slate-200 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+                  <h2 className="text-base font-extrabold text-slate-800">
+                    Por comprar ({pendientes.length})
+                  </h2>
 
-            {pendientes.length === 0 ? (
-              <div className="flex flex-col items-center justify-center px-6 py-12 text-center text-slate-500">
-                {soloClientes ? (
-                  <ClipboardList className="mb-2.5 h-9 w-9 text-slate-300" aria-hidden="true" />
+                  <div
+                    role="radiogroup"
+                    aria-label="Filtrar lista de compras"
+                    className="grid w-full grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 sm:inline-grid sm:w-auto"
+                  >
+                    {OPCIONES_FILTRO.map((opcion) => {
+                      const activo = filtro === opcion.id;
+                      return (
+                        <button
+                          key={opcion.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={activo}
+                          onClick={() => setFiltro(opcion.id)}
+                          className={`min-h-[38px] rounded-lg px-3 text-xs font-bold transition-colors cursor-pointer ${
+                            activo
+                              ? "bg-white text-blue-700 shadow-xs"
+                              : "text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          {opcion.etiqueta}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {pendientes.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center px-6 py-12 text-center text-slate-500">
+                    {soloClientes ? (
+                      <ClipboardList className="mb-2.5 h-9 w-9 text-slate-300" aria-hidden="true" />
+                    ) : (
+                      <CheckCircle2 className="mb-2.5 h-9 w-9 text-slate-300" aria-hidden="true" />
+                    )}
+                    <p className="text-sm font-semibold text-slate-500">
+                      {soloClientes
+                        ? "No hay pedidos de clientes"
+                        : "No falta nada por comprar"}
+                    </p>
+                    {!soloClientes && (
+                      <p className="mt-1 text-xs text-slate-400">
+                        Escribe arriba lo que se vaya acabando.
+                      </p>
+                    )}
+                  </div>
                 ) : (
-                  <CheckCircle2 className="mb-2.5 h-9 w-9 text-slate-300" aria-hidden="true" />
+                  <div>
+                    {pendientes.map((compra) => (
+                      <RenglonCompra
+                        key={compra.IdCompra}
+                        compra={compra}
+                        cantidadMostrada={
+                          Object.prototype.hasOwnProperty.call(cantidadesLocales, compra.IdCompra)
+                            ? cantidadesLocales[compra.IdCompra]
+                            : compra.Cantidad
+                        }
+                        ocupado={ocupadosIds.has(compra.IdCompra)}
+                        resaltado={resaltadoId === compra.IdCompra}
+                        onMarcarComprado={marcarComprado}
+                        onCambiarCantidad={cambiarCantidad}
+                        onEditarDetalles={manejarAbrirDetalles}
+                        onQuitar={quitarCompra}
+                      />
+                    ))}
+                  </div>
                 )}
-                <p className="text-sm font-semibold text-slate-500">
-                  {soloClientes
-                    ? "No hay pedidos de clientes"
-                    : "No falta nada por comprar"}
-                </p>
-                {!soloClientes && (
-                  <p className="mt-1 text-xs text-slate-400">
-                    Escribe arriba lo que se vaya acabando.
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div>
-                {pendientes.map((compra) => (
-                  <RenglonCompra
-                    key={compra.IdCompra}
-                    compra={compra}
-                    cantidadMostrada={
-                      Object.prototype.hasOwnProperty.call(cantidadesLocales, compra.IdCompra)
-                        ? cantidadesLocales[compra.IdCompra]
-                        : compra.Cantidad
-                    }
-                    ocupado={ocupadosIds.has(compra.IdCompra)}
-                    resaltado={resaltadoId === compra.IdCompra}
-                    onMarcarComprado={marcarComprado}
-                    onCambiarCantidad={cambiarCantidad}
-                    onEditarDetalles={manejarAbrirDetalles}
-                    onQuitar={quitarCompra}
-                  />
-                ))}
-              </div>
-            )}
 
-            {comprados.length > 0 && (
-              <div className="border-t border-slate-200">
-                <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-extrabold text-slate-700">
-                  Comprado ({comprados.length})
-                </div>
-                <div>
-                  {comprados.map((compra) => (
-                    <RenglonCompra
-                      key={compra.IdCompra}
-                      compra={compra}
-                      cantidadMostrada={compra.Cantidad}
-                      ocupado={ocupadosIds.has(compra.IdCompra)}
-                      resaltado={resaltadoId === compra.IdCompra}
-                      onRegresarPendiente={(c) => regresarAPendiente(c.IdCompra)}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-          </section>
-        ) : null}
+                {comprados.length > 0 && (
+                  <div className="border-t border-slate-200">
+                    <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-extrabold text-slate-700">
+                      Comprado ({comprados.length})
+                    </div>
+                    <div>
+                      {comprados.map((compra) => (
+                        <RenglonCompra
+                          key={compra.IdCompra}
+                          compra={compra}
+                          cantidadMostrada={compra.Cantidad}
+                          ocupado={ocupadosIds.has(compra.IdCompra)}
+                          resaltado={resaltadoId === compra.IdCompra}
+                          onRegresarPendiente={(c) => regresarAPendiente(c.IdCompra)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+            ) : null}
+          </div>
+
+          <div
+            className={
+              tabMovil === "sugerencias" ? "block min-w-0" : "hidden min-w-0 xl:block"
+            }
+          >
+            <PanelSugerencias
+              sugerencias={sugerenciasDisponibles}
+              totalServidor={sugerenciasHook.sugerencias.length}
+              haCargado={sugerenciasHook.haCargado}
+              cargandoInicial={sugerenciasHook.cargandoInicial}
+              errorCarga={sugerenciasHook.errorCarga}
+              onReintentar={sugerenciasHook.recargar}
+              onAgregar={manejarAgregarSugerencia}
+            />
+          </div>
+        </div>
       </div>
 
       {/* Barra fija inferior de aviso (8 segundos) */}
@@ -417,6 +579,17 @@ export default function ComprasPage() {
           onGuardar={editarDetalles}
         />
       )}
+
+      {/* Ventana para mandar la lista por WhatsApp */}
+      {modalMandar && (
+        <MandarListaModal
+          grupos={gruposParaLlevar}
+          onCerrar={() => setModalMandar(false)}
+        />
+      )}
+
+      {/* Hoja imprimible (portal a document.body) */}
+      {hayPendientes && <ListaImprimible grupos={gruposParaLlevar} />}
     </>
   );
 }

@@ -22,6 +22,15 @@ class ComprasController {
     }
   }
 
+  async sugerencias(req, res) {
+    try {
+      const resultado = await ComprasService.sugerencias();
+      return res.status(200).json(resultado);
+    } catch (err) {
+      return responderError(res, err);
+    }
+  }
+
   async crear(req, res) {
     try {
       const registro = await ComprasService.crear(req.body, req.user.id_usuario);

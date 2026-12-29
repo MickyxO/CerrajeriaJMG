@@ -73,6 +73,7 @@ describe("Compras: autenticación y permisos", () => {
   test("todas las rutas devuelven 401 sin sesión", async () => {
     const respuestas = await Promise.all([
       request(app).get("/getcompras"),
+      request(app).get("/getsugerenciascompras"),
       request(app).post("/postcompra").send({ descripcion: "Candado" }),
       request(app).put("/putcompra/1").send({ cantidad: 2 }),
       request(app).post("/estadocompra/1").send({ estado: "COMPRADO" }),
@@ -127,6 +128,9 @@ describe("Compras: autenticación y permisos", () => {
 
     const rGet = await request(app).get("/getcompras").set(AUTH_HEADER);
     expect(rGet.status).toBe(200);
+
+    const rSug = await request(app).get("/getsugerenciascompras").set(AUTH_HEADER);
+    expect(rSug.status).toBe(200);
 
     const rPost = await request(app)
       .post("/postcompra")
@@ -991,6 +995,96 @@ describe("Compras: transiciones de estado y conflictos (409 / 404)", () => {
     expect(res.status).toBe(500);
     expect(res.body).toEqual({ error: "No se pudo completar la operación." });
     expect(JSON.stringify(res.body)).not.toContain("password");
+    expect(consoleSpy).toHaveBeenCalled();
+    consoleSpy.mockRestore();
+  });
+});
+
+describe("Compras: sugerencias", () => {
+  test("GET /getsugerenciascompras devuelve sugerencias con números convertidos, categoría por defecto y SQL completo", async () => {
+    const filas = [
+      {
+        id_item: "12",
+        nombre: "Llave KW1 latón",
+        nombre_categoria: "Llaves residenciales",
+        existencias: "2",
+        minimo: "10",
+        vendidas_90: "14",
+      },
+      {
+        id_item: 15,
+        nombre: "Candado 40 mm",
+        nombre_categoria: null,
+        existencias: "0",
+        minimo: "3",
+        vendidas_90: "0",
+      },
+      {
+        id_item: "18",
+        nombre: "Cilindro 70 mm",
+        nombre_categoria: "   ",
+        existencias: "-2",
+        minimo: "2",
+        vendidas_90: null,
+      },
+    ];
+
+    mockPool.query.mockResolvedValueOnce({ rows: filas, rowCount: filas.length });
+
+    const res = await request(app).get("/getsugerenciascompras").set(AUTH_HEADER);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      sugerencias: [
+        {
+          IdItem: 12,
+          Nombre: "Llave KW1 latón",
+          NombreCategoria: "Llaves residenciales",
+          Existencias: 2,
+          Minimo: 10,
+          Vendidas90: 14,
+        },
+        {
+          IdItem: 15,
+          Nombre: "Candado 40 mm",
+          NombreCategoria: "Sin categoría",
+          Existencias: 0,
+          Minimo: 3,
+          Vendidas90: 0,
+        },
+        {
+          IdItem: 18,
+          Nombre: "Cilindro 70 mm",
+          NombreCategoria: "Sin categoría",
+          Existencias: -2,
+          Minimo: 2,
+          Vendidas90: 0,
+        },
+      ],
+    });
+
+    const sql = sqlDe(mockPool.query.mock.calls[0][0]);
+    expect(sql).toContain("i.activo = TRUE");
+    expect(sql).toMatch(/es_servicio.*FALSE/i);
+    expect(sql).toContain("i.alerta_stock = TRUE");
+    expect(sql).toMatch(/stock_actual.*<=.*stock_minimo/i);
+    expect(sql).toContain("v.estado = 'COMPLETADA'");
+    expect(sql).toContain("v.anulada_con_devolucion = TRUE");
+    expect(sql).toContain("COALESCE(v.total, 0) <> 0");
+    expect(sql).toMatch(/INTERVAL '90 days'/i);
+    expect(sql).toMatch(/GROUP BY dv\.id_item/i);
+    expect(sql).toMatch(/ORDER BY[\s\S]*vendidas_90[\s\S]*DESC[\s\S]*stock_actual[\s\S]*ASC[\s\S]*i\.nombre ASC/i);
+  });
+
+  test("GET /getsugerenciascompras responde 500 sin texto interno ante error inesperado de BD", async () => {
+    const consoleSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    mockPool.query.mockRejectedValueOnce(new Error("relation detalle_ventas does not exist"));
+
+    const res = await request(app).get("/getsugerenciascompras").set(AUTH_HEADER);
+
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ error: "No se pudo completar la operación." });
+    expect(JSON.stringify(res.body)).not.toContain("detalle_ventas");
     expect(consoleSpy).toHaveBeenCalled();
     consoleSpy.mockRestore();
   });

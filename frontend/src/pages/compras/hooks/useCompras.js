@@ -360,7 +360,7 @@ export function useCompras() {
   }, [cargar, limpiarTimerAviso, limpiarTimerResaltado, flushTodasCantidadesAlSalir]);
 
   const anotarCompra = useCallback(
-    (payload) => {
+    (payload, nombreReferencia) => {
       const esTexto = payload?.idItem == null;
       const claveTexto = esTexto
         ? String(payload?.descripcion ?? "").trim().toLowerCase()
@@ -373,10 +373,14 @@ export function useCompras() {
         textosEnColaRef.current.add(claveTexto);
       }
 
+      const filaEstabaVacia = pendientesAltasRef.current === 0;
+      if (filaEstabaVacia && montadoRef.current) {
+        setErrorAccion("");
+      }
+
       pendientesAltasRef.current += 1;
 
       const tarea = colaAltasRef.current.then(async () => {
-        if (montadoRef.current) setErrorAccion("");
         try {
           if (!esTexto) {
             const mapaActual = obtenerMapaPendientesLocales(comprasRef.current);
@@ -427,7 +431,13 @@ export function useCompras() {
               error: err.message || "Esa pieza ya está en la lista.",
             };
           }
-          const mensaje = err?.message || "No se pudo anotar en la lista.";
+          const etiquetaNombre = String(
+            nombreReferencia ?? payload?.descripcion ?? ""
+          ).trim();
+          const motivo = err?.message || "No se pudo anotar en la lista.";
+          const mensaje = etiquetaNombre
+            ? `No se anotó ${etiquetaNombre}: ${motivo}`
+            : motivo;
           setErrorAccion(mensaje);
           return { ok: false, error: mensaje };
         } finally {

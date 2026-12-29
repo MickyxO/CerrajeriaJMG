@@ -1,4 +1,5 @@
 const pool = require("../../config/db");
+const { sqlVentaVigente } = require("../../utils/ventaVigente");
 const {
   crearError,
   validarIdCompra,
@@ -40,6 +41,19 @@ function mapearRegistro(row) {
     NombreUsuarioEstado: row.nombre_usuario_estado ?? null,
     FechaRegistro: aIsoUtc(row.fecha_registro),
     FechaEstado: aIsoUtc(row.fecha_estado),
+  };
+}
+
+function mapearSugerencia(row) {
+  const categoriaRaw =
+    typeof row.nombre_categoria === "string" ? row.nombre_categoria.trim() : "";
+  return {
+    IdItem: Number(row.id_item),
+    Nombre: row.nombre ?? "",
+    NombreCategoria: categoriaRaw || "Sin categoría",
+    Existencias: Number(row.existencias ?? 0),
+    Minimo: Number(row.minimo ?? 0),
+    Vendidas90: Number(row.vendidas_90 ?? 0),
   };
 }
 
@@ -154,6 +168,44 @@ class ComprasService {
 
     return {
       compras: (res.rows || []).map(mapearRegistro),
+    };
+  }
+
+  async sugerencias() {
+    const res = await pool.query(
+      `SELECT
+         i.id_item,
+         i.nombre,
+         COALESCE(NULLIF(TRIM(c.nombre), ''), 'Sin categoría') AS nombre_categoria,
+         COALESCE(i.stock_actual, 0) AS existencias,
+         COALESCE(i.stock_minimo, 0) AS minimo,
+         COALESCE(v90.vendidas_90, 0) AS vendidas_90
+       FROM items i
+       LEFT JOIN categorias c ON c.id_categoria = i.id_categoria
+       LEFT JOIN (
+         SELECT
+           dv.id_item,
+           COALESCE(SUM(dv.cantidad), 0) AS vendidas_90
+         FROM detalle_ventas dv
+         INNER JOIN ventas v ON v.id_venta = dv.id_venta
+         WHERE dv.id_item IS NOT NULL
+           AND v.fecha_venta >= timezone('UTC', now()) - INTERVAL '90 days'
+           AND ${sqlVentaVigente("v")}
+           AND COALESCE(v.total, 0) <> 0
+         GROUP BY dv.id_item
+       ) v90 ON v90.id_item = i.id_item
+       WHERE i.activo = TRUE
+         AND COALESCE(i.es_servicio, FALSE) = FALSE
+         AND i.alerta_stock = TRUE
+         AND COALESCE(i.stock_actual, 0) <= COALESCE(i.stock_minimo, 0)
+       ORDER BY
+         COALESCE(v90.vendidas_90, 0) DESC,
+         COALESCE(i.stock_actual, 0) ASC,
+         i.nombre ASC`
+    );
+
+    return {
+      sugerencias: (res.rows || []).map(mapearSugerencia),
     };
   }
 

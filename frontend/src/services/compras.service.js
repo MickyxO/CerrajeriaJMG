@@ -6,6 +6,11 @@ export const comprasService = {
     return apiRequest("/getcompras", { signal });
   },
 
+  /** GET /getsugerenciascompras -> { sugerencias } */
+  sugerencias({ signal } = {}) {
+    return apiRequest("/getsugerenciascompras", { signal });
+  },
+
   /** POST /postcompra -> registro creado */
   crear(datos) {
     return apiRequest("/postcompra", {
