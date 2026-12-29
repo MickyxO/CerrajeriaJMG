@@ -1,0 +1,208 @@
+import { formatearTelefono } from "../../agenda/utils/agenda";
+
+export const MAX_CANTIDAD_COMPRA = 9999;
+export const MAX_RESULTADOS_BUSCADOR = 8;
+
+/**
+ * Fuente única de verdad para el texto y el estilo de las existencias de una pieza.
+ */
+export function describirExistencias(existencias) {
+  if (existencias === null || existencias === undefined) {
+    return {
+      tieneCatalogo: false,
+      agotado: false,
+      texto: "No está en el catálogo",
+      claseEtiqueta: "bg-slate-100 text-slate-600",
+    };
+  }
+
+  const n = Number(existencias);
+  if (!Number.isFinite(n)) {
+    return {
+      tieneCatalogo: false,
+      agotado: false,
+      texto: "No está en el catálogo",
+      claseEtiqueta: "bg-slate-100 text-slate-600",
+    };
+  }
+
+  if (n <= 0) {
+    return {
+      tieneCatalogo: true,
+      agotado: true,
+      texto: "No quedan",
+      claseEtiqueta: "bg-rose-100 text-rose-700",
+    };
+  }
+
+  if (n === 1) {
+    return {
+      tieneCatalogo: true,
+      agotado: false,
+      texto: "Queda 1",
+      claseEtiqueta: "bg-slate-100 text-slate-700",
+    };
+  }
+
+  return {
+    tieneCatalogo: true,
+    agotado: false,
+    texto: `Quedan ${n}`,
+    claseEtiqueta: "bg-slate-100 text-slate-700",
+  };
+}
+
+/**
+ * Mapa de piezas del catálogo ya anotadas como pendientes para el local (sin cliente).
+ */
+export function obtenerMapaPendientesLocales(compras) {
+  const mapa = new Map();
+  for (const c of compras || []) {
+    if (c && c.Estado === "PENDIENTE" && c.IdItem != null && !c.Cliente) {
+      mapa.set(Number(c.IdItem), c);
+    }
+  }
+  return mapa;
+}
+
+/**
+ * Fuente única de verdad para la etiqueta y color de cada resultado del buscador.
+ */
+export function describirEtiquetaBuscador(articulo, mapaPendientesLocales) {
+  const idItem = Number(articulo?.IdItem ?? articulo?.id_item);
+  const existente =
+    Number.isFinite(idItem) && mapaPendientesLocales
+      ? mapaPendientesLocales.get(idItem) || null
+      : null;
+
+  if (existente) {
+    return {
+      yaAnotada: true,
+      idCompraExistente: existente.IdCompra,
+      texto: "Ya está anotada",
+      clase: "bg-blue-100 text-blue-800",
+    };
+  }
+
+  const infoExistencias = describirExistencias(articulo?.StockActual);
+  return {
+    yaAnotada: false,
+    idCompraExistente: null,
+    texto: infoExistencias.texto,
+    clase: infoExistencias.claseEtiqueta,
+  };
+}
+
+/**
+ * Filtra y agrupa la lista en pendientes y comprados aplicando el filtro de pedidos de clientes.
+ */
+export function filtrarYAgruparCompras(compras, soloClientes = false) {
+  const pendientes = [];
+  const comprados = [];
+
+  for (const compra of compras || []) {
+    if (!compra) continue;
+    if (soloClientes && !compra.Cliente) continue;
+    if (compra.Estado === "PENDIENTE") {
+      pendientes.push(compra);
+    } else if (compra.Estado === "COMPRADO") {
+      comprados.push(compra);
+    }
+  }
+
+  return { pendientes, comprados };
+}
+
+/**
+ * Normaliza la cantidad escrita por el usuario; vacío, 0 o inválido vuelve a valorAnterior.
+ */
+export function normalizarCantidadTexto(texto, valorAnterior = 1, max = MAX_CANTIDAD_COMPRA) {
+  const respaldo =
+    Number.isInteger(valorAnterior) && valorAnterior >= 1 && valorAnterior <= max
+      ? valorAnterior
+      : 1;
+  const limpio = String(texto ?? "").trim();
+  if (!/^\d+$/.test(limpio)) return respaldo;
+  const n = Number(limpio);
+  if (!Number.isSafeInteger(n) || n < 1) return respaldo;
+  return Math.min(max, n);
+}
+
+/**
+ * Partes secundarias de un renglón pendiente: existencias (o texto libre), nota y quién anotó.
+ */
+export function construirMetadatosPendiente(compra) {
+  const partes = [];
+  if (compra?.IdItem != null) {
+    partes.push(describirExistencias(compra.Existencias).texto);
+  } else {
+    partes.push("No está en el catálogo");
+  }
+  if (compra?.Nota) {
+    partes.push(compra.Nota);
+  }
+  if (compra?.NombreUsuario) {
+    partes.push(`Anotó ${compra.NombreUsuario}`);
+  }
+  return partes;
+}
+
+/**
+ * Partes secundarias de un renglón comprado: quién compró y nota si la tiene.
+ */
+export function construirMetadatosComprado(compra) {
+  const partes = [];
+  if (compra?.NombreUsuarioEstado) {
+    partes.push(`Compró ${compra.NombreUsuarioEstado}`);
+  }
+  if (compra?.Nota) {
+    partes.push(compra.Nota);
+  }
+  return partes;
+}
+
+/**
+ * Texto de la etiqueta de pedido de cliente, reutilizando formatearTelefono de Agenda.
+ */
+export function construirTextoPedidoCliente(compra) {
+  if (!compra?.Cliente) return "";
+  if (compra.Telefono) {
+    return `Pedido de ${compra.Cliente} · ${formatearTelefono(compra.Telefono)}`;
+  }
+  return `Pedido de ${compra.Cliente}`;
+}
+
+/**
+ * Busca coincidencia exacta de código de barras en el catálogo cargado (sin distinguir mayúsculas).
+ */
+export function buscarArticuloPorCodigo(articulos, codigoRaw) {
+  const codigo = String(codigoRaw ?? "").trim().toLowerCase();
+  if (!codigo) return null;
+  for (const item of articulos || []) {
+    if (!item) continue;
+    const cod = String(item.CodigoBarras ?? item.codigo_barras ?? "").trim().toLowerCase();
+    if (cod && cod === codigo) {
+      return item;
+    }
+  }
+  return null;
+}
+
+/**
+ * Valida un teléfono opcional con las mismas reglas de Agenda.
+ */
+export function validarTelefonoCompra(valor) {
+  const limpio = String(valor ?? "").trim();
+  if (!limpio) return { ok: true, digitos: null };
+  if (!/^[0-9\s\-()+]+$/.test(limpio)) {
+    return {
+      ok: false,
+      error: "El teléfono solo puede contener números, espacios, guiones, paréntesis o +.",
+    };
+  }
+  const digitos = limpio.replace(/\D/g, "");
+  if (digitos.length < 10 || digitos.length > 15) {
+    return { ok: false, error: "El teléfono debe tener entre 10 y 15 dígitos." };
+  }
+  return { ok: true, digitos };
+}

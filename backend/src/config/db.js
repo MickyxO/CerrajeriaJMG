@@ -3,6 +3,7 @@ const path = require('path');
 const { SENTENCIAS_ESQUEMA_BUSQUEDA } = require('../utils/busquedaRefacciones');
 const { SENTENCIAS_ESQUEMA_CATALOGO } = require('../utils/esquemaCatalogo');
 const { SENTENCIAS_ESQUEMA_AGENDA } = require('../utils/esquemaAgenda');
+const { SENTENCIAS_ESQUEMA_COMPRAS } = require('../utils/esquemaCompras');
 
 if (!process.env.DATABASE_URL) {
   const envCandidates = [
@@ -116,6 +117,8 @@ async function ensureDatabaseSchema(client) {
     ...SENTENCIAS_ESQUEMA_CATALOGO,
     // Agenda de citas y pendientes con clientes.
     ...SENTENCIAS_ESQUEMA_AGENDA,
+    // Lista de compras y pedidos especiales de clientes.
+    ...SENTENCIAS_ESQUEMA_COMPRAS,
   ];
 
   for (const sentencia of sentencias) {
