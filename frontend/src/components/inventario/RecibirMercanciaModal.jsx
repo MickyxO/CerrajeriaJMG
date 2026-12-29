@@ -74,7 +74,12 @@ export default function RecibirMercanciaModal({
     incrementarCantidad,
     cambiarCostoInput,
     normalizarCostoInput,
+    cambiarIncluirCompraLigada,
     quitarRenglon,
+    cargandoCompras,
+    esperandoComprasIniciales,
+    errorCompras,
+    reintentarCargarCompras,
     nota,
     setNota,
     imprimirAlRegistrar,
@@ -382,6 +387,26 @@ export default function RecibirMercanciaModal({
                 );
               })()}
 
+              {/* Aviso si falló la consulta de compras */}
+              {errorCompras && renglonesCalculados.length > 0 && (
+                <div
+                  role="status"
+                  className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-amber-800"
+                >
+                  <p className="min-w-0 flex-1 break-words">
+                    No se pudo revisar la lista de compras. Si algo de esto está en Comprado, recíbelo desde Compras.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={cargandoCompras}
+                    onClick={reintentarCargarCompras}
+                    className="shrink-0 py-1 underline underline-offset-2 hover:text-amber-950 disabled:opacity-50 cursor-pointer"
+                  >
+                    Reintentar
+                  </button>
+                </div>
+              )}
+
               {/* Lista de renglones o estado vacío */}
               {renglonesCalculados.length === 0 ? (
                 <div className="flex flex-1 flex-col items-center justify-center py-12 text-center">
@@ -436,21 +461,33 @@ export default function RecibirMercanciaModal({
                                   {r.stockFinal}
                                 </span>
                               </p>
-                              {Array.isArray(r.clientes) && r.clientes.length > 0 && (() => {
-                                const clientesUnicos = obtenerNombresUnicos(r.clientes);
-                                if (clientesUnicos.length === 0) return null;
-                                return (
-                                  <p className="mt-1 text-xs font-semibold text-amber-800">
-                                    Pedido de {formatearListaNombres(clientesUnicos)}. Al registrar se anota en la Agenda{" "}
-                                    {clientesUnicos.length === 1 ? "avisarle" : "avisarles"}.
-                                  </p>
-                                );
-                              })()}
-                              {r.cantidadComprada != null && r.cantidad < r.cantidadComprada && (
-                                <p className="mt-1 text-xs font-semibold text-amber-800">
-                                  Compraste {r.cantidadComprada}. Lo que falta no se queda en la lista.
+                              {r.compraLigada && (
+                                <label className="mt-1 flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm font-semibold text-slate-700 select-none">
+                                  <input
+                                    type="checkbox"
+                                    checked={r.incluirCompraLigada}
+                                    onChange={(e) =>
+                                      cambiarIncluirCompraLigada(r.idItem, e.target.checked)
+                                    }
+                                    className="h-5 w-5 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+                                  />
+                                  <span className="min-w-0 break-words">
+                                    Está en Comprado ({r.compraLigada.cantidad}). Al registrar sale de la lista.
+                                  </span>
+                                </label>
+                              )}
+                              {r.clientesAviso.length > 0 && (
+                                <p className="mt-1 text-xs font-semibold text-amber-800 break-words">
+                                  Pedido de {formatearListaNombres(r.clientesAviso)}. Al registrar se anota en la Agenda{" "}
+                                  {r.clientesAviso.length === 1 ? "avisarle" : "avisarles"}.
                                 </p>
                               )}
+                              {r.cantidadCompradaAviso != null &&
+                                r.cantidad < r.cantidadCompradaAviso && (
+                                  <p className="mt-1 text-xs font-semibold text-amber-800 break-words">
+                                    Compraste {r.cantidadCompradaAviso}. Lo que falta no se queda en la lista.
+                                  </p>
+                                )}
                             </div>
 
                             {/* Quitar (móvil: arriba a la derecha junto al nombre) */}
@@ -569,7 +606,9 @@ export default function RecibirMercanciaModal({
               <button
                 type="button"
                 onClick={handleRegistrar}
-                disabled={renglonesCalculados.length === 0 || isSaving}
+                disabled={
+                  renglonesCalculados.length === 0 || isSaving || esperandoComprasIniciales
+                }
                 className="flex h-[52px] w-full shrink-0 items-center justify-center rounded-2xl bg-blue-600 px-6 text-base font-extrabold text-white shadow-xs hover:bg-blue-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 lg:w-auto cursor-pointer"
               >
                 {isSaving

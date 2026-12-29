@@ -284,18 +284,12 @@ export default function ComprasPage() {
     setComprasParaEntrada(preparadas);
   }, [paraEntrada, buscador.articulos]);
 
-  const manejarEntradaRegistrada = useCallback(
-    (result) => {
-      entradaRegistradaEnSesionRef.current = true;
-      recargar({ silencioso: true });
-      sugerenciasHook.recargar({ silencioso: true });
-      buscador.recargarCatalogo({ silencioso: true });
-      if (Array.isArray(result?.avisos) && result.avisos.length > 0) {
-        recargarAgenda({ silencioso: true });
-      }
-    },
-    [recargar, sugerenciasHook, buscador, recargarAgenda]
-  );
+  const manejarEntradaRegistrada = useCallback(() => {
+    entradaRegistradaEnSesionRef.current = true;
+    recargar({ silencioso: true });
+    sugerenciasHook.recargar({ silencioso: true });
+    buscador.recargarCatalogo({ silencioso: true });
+  }, [recargar, sugerenciasHook, buscador]);
 
   const manejarCerrarEntrada = useCallback(() => {
     setComprasParaEntrada(null);

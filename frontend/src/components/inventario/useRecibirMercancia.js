@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { comprasService } from "../../services/compras.service";
 import { inventarioService } from "../../services/inventario.service";
 import { itemsService } from "../../services/items.service";
 import { categoriaService } from "../../services/categoria.service";
 import { useLectorCodigoBarras } from "../../pages/pos/hooks/useLectorCodigoBarras";
 import { useImpresionEtiquetas } from "../../pages/items/hooks/useImpresionEtiquetas";
 import { useConfirmModal } from "../../hooks/useConfirmModal";
+import { useDatosAgenda } from "../../hooks/useDatosAgenda";
 import { esDispositivoTactil } from "../../utils/dispositivo";
 import { round2 } from "../../utils/formato";
 import {
@@ -18,6 +20,72 @@ import { coincideArticulo, prepararConsulta } from "../../utils/busquedaPalabras
 
 const MAX_RESULTADOS_BUSQUEDA = 8;
 const MAX_ETIQUETAS_POR_ENTRADA = 100; // límite interno de useImpresionEtiquetas por entrada
+const TIMEOUT_CARGA_COMPRAS_MS = 5000;
+
+function obtenerNombresUnicos(nombres) {
+  const resultado = [];
+  const vistos = new Set();
+  for (const nombre of nombres || []) {
+    const limpio = String(nombre ?? "").trim();
+    if (!limpio) continue;
+    const clave = limpio.replace(/\s+/g, " ").toLowerCase();
+    if (!vistos.has(clave)) {
+      vistos.add(clave);
+      resultado.push(limpio);
+    }
+  }
+  return resultado;
+}
+
+function agruparComprasCompradas(compras) {
+  const mapa = new Map();
+  for (const compra of compras || []) {
+    if (!compra || compra.Estado !== "COMPRADO" || compra.IdItem == null) continue;
+    const idItem = Number(compra.IdItem);
+    const idCompra = Number(compra.IdCompra);
+    if (!Number.isInteger(idItem) || idItem <= 0) continue;
+    if (!Number.isInteger(idCompra) || idCompra <= 0) continue;
+
+    const cantidad = Math.max(1, Math.trunc(Number(compra.Cantidad) || 1));
+    const clienteLimpio = typeof compra.Cliente === "string" ? compra.Cliente.trim() : "";
+
+    let grupo = mapa.get(idItem);
+    if (!grupo) {
+      grupo = {
+        cantidad: 0,
+        idsCompra: [],
+        idsVistos: new Set(),
+        clientes: [],
+        clientesVistos: new Set(),
+      };
+      mapa.set(idItem, grupo);
+    }
+
+    if (!grupo.idsVistos.has(idCompra)) {
+      grupo.idsVistos.add(idCompra);
+      grupo.idsCompra.push(idCompra);
+      grupo.cantidad += cantidad;
+    }
+
+    if (clienteLimpio) {
+      const clave = clienteLimpio.replace(/\s+/g, " ").toLowerCase();
+      if (!grupo.clientesVistos.has(clave)) {
+        grupo.clientesVistos.add(clave);
+        grupo.clientes.push(clienteLimpio);
+      }
+    }
+  }
+
+  const resultado = new Map();
+  for (const [idItem, grupo] of mapa.entries()) {
+    resultado.set(idItem, {
+      cantidad: grupo.cantidad,
+      idsCompra: grupo.idsCompra,
+      clientes: grupo.clientes,
+    });
+  }
+  return resultado;
+}
 
 function parseCantidadRenglon(cantidadInput) {
   const parsed = parseInt(String(cantidadInput ?? "").trim(), 10);
@@ -56,9 +124,16 @@ export function useRecibirMercancia({
   const categoriasCargadasRef = useRef(false);
   const idsProductosCreadosRef = useRef(new Set());
   const renglonesRef = useRef([]);
+  const comprasAbortRef = useRef(null);
+  const comprasTimeoutRef = useRef(null);
 
   const [busqueda, setBusqueda] = useState("");
   const [renglones, setRenglones] = useState([]);
+  const [comprasPorItem, setComprasPorItem] = useState(() => new Map());
+  const [comprasDesmarcadas, setComprasDesmarcadas] = useState(() => new Set());
+  const [cargandoCompras, setCargandoCompras] = useState(false);
+  const [esperandoComprasIniciales, setEsperandoComprasIniciales] = useState(false);
+  const [errorCompras, setErrorCompras] = useState(false);
   const [ultimoEscaneadoId, setUltimoEscaneadoId] = useState(null);
   const [resaltadoId, setResaltadoId] = useState(null);
   const [avisoEscaneo, setAvisoEscaneo] = useState(null);
@@ -73,6 +148,7 @@ export function useRecibirMercancia({
   const [cargandoCategorias, setCargandoCategorias] = useState(false);
 
   const { confirm, modal: confirmModal } = useConfirmModal();
+  const { recargar: recargarAgenda } = useDatosAgenda();
   const { trabajoImpresion, imprimirEtiquetas } = useImpresionEtiquetas();
 
   const fechaHoy = useMemo(() => formatearFechaCortaHoy(), []);
@@ -93,9 +169,82 @@ export function useRecibirMercancia({
     setRenglones(siguiente);
   }, []);
 
+  const cancelarCargaCompras = useCallback(() => {
+    if (comprasAbortRef.current) {
+      comprasAbortRef.current.abort();
+      comprasAbortRef.current = null;
+    }
+    if (comprasTimeoutRef.current) {
+      clearTimeout(comprasTimeoutRef.current);
+      comprasTimeoutRef.current = null;
+    }
+    setCargandoCompras(false);
+    setEsperandoComprasIniciales(false);
+  }, []);
+
+  const cargarComprasCompradas = useCallback(async ({ esPrimeraCarga = false } = {}) => {
+    if (comprasAbortRef.current) {
+      comprasAbortRef.current.abort();
+    }
+    if (comprasTimeoutRef.current) {
+      clearTimeout(comprasTimeoutRef.current);
+      comprasTimeoutRef.current = null;
+    }
+
+    const controller = new AbortController();
+    comprasAbortRef.current = controller;
+    setCargandoCompras(true);
+
+    if (esPrimeraCarga) {
+      setEsperandoComprasIniciales(true);
+      setErrorCompras(false);
+      comprasTimeoutRef.current = setTimeout(() => {
+        if (comprasAbortRef.current === controller) {
+          setEsperandoComprasIniciales(false);
+        }
+        comprasTimeoutRef.current = null;
+      }, TIMEOUT_CARGA_COMPRAS_MS);
+    }
+
+    try {
+      const data = await comprasService.listar({ signal: controller.signal });
+      if (controller.signal.aborted || comprasAbortRef.current !== controller) return;
+      setComprasPorItem(agruparComprasCompradas(data?.compras));
+      setErrorCompras(false);
+    } catch (err) {
+      if (
+        err?.name === "AbortError" ||
+        controller.signal.aborted ||
+        comprasAbortRef.current !== controller
+      ) {
+        return;
+      }
+      setErrorCompras(true);
+    } finally {
+      if (!controller.signal.aborted && comprasAbortRef.current === controller) {
+        if (comprasTimeoutRef.current) {
+          clearTimeout(comprasTimeoutRef.current);
+          comprasTimeoutRef.current = null;
+        }
+        setCargandoCompras(false);
+        if (esPrimeraCarga) {
+          setEsperandoComprasIniciales(false);
+        }
+      }
+    }
+  }, []);
+
+  const reintentarCargarCompras = useCallback(() => {
+    cargarComprasCompradas({ esPrimeraCarga: false });
+  }, [cargarComprasCompradas]);
+
   const reiniciarEstado = useCallback(() => {
+    cancelarCargaCompras();
     setBusqueda("");
     actualizarRenglones([]);
+    setComprasPorItem(new Map());
+    setComprasDesmarcadas(new Set());
+    setErrorCompras(false);
     setUltimoEscaneadoId(null);
     setResaltadoId(null);
     setAvisoEscaneo(null);
@@ -110,7 +259,7 @@ export function useRecibirMercancia({
     setCargandoCategorias(false);
     categoriasCargadasRef.current = false;
     idsProductosCreadosRef.current = new Set();
-  }, [actualizarRenglones]);
+  }, [actualizarRenglones, cancelarCargaCompras]);
 
   // Bloquear scroll del body mientras la pantalla está abierta y restaurar al cerrar/desmontar
   useEffect(() => {
@@ -187,7 +336,7 @@ export function useRecibirMercancia({
 
   // Al abrir el modal: reiniciar estado, precargar comprasIniciales o itemInicial y enfocar buscador en equipos no táctiles
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) return undefined;
     reiniciarEstado();
     if (Array.isArray(comprasIniciales) && comprasIniciales.length > 0) {
       const iniciales = [];
@@ -217,7 +366,11 @@ export function useRecibirMercancia({
     } else if (itemInicial && !itemInicial.EsServicio && itemInicial.Activo !== false) {
       agregarProducto(itemInicial);
     }
+    cargarComprasCompradas({ esPrimeraCarga: true });
     enfocarBuscadorSiNoEsTactil();
+    return () => {
+      cancelarCargaCompras();
+    };
   }, [
     isOpen,
     itemInicial,
@@ -225,6 +378,8 @@ export function useRecibirMercancia({
     reiniciarEstado,
     actualizarRenglones,
     agregarProducto,
+    cargarComprasCompradas,
+    cancelarCargaCompras,
     enfocarBuscadorSiNoEsTactil,
   ]);
 
@@ -410,20 +565,43 @@ export function useRecibirMercancia({
     [showNuevoProductoModal, busqueda, resultadosBusqueda, articulos, handleSeleccionarResultado]
   );
 
-  // Fuente única de verdad para cantidades, costos, stock final y totales
+  // Fuente única de verdad para cantidades, costos, stock final, relación con Comprado y totales
   const renglonesCalculados = useMemo(() => {
     return renglones.map((r) => {
       const cantidad = parseCantidadRenglon(r.cantidadInput);
       const costo = parseCostoRenglon(r.costoInput, r.costoOriginal);
       const stockFinal = r.stockAnterior + cantidad;
+      const esCompraInicial = Array.isArray(r.idsCompra) && r.idsCompra.length > 0;
+      const compraLigada = !esCompraInicial ? comprasPorItem.get(r.idItem) || null : null;
+      const incluirCompraLigada = Boolean(compraLigada) && !comprasDesmarcadas.has(r.idItem);
+
+      let idsCompraEfectivos = [];
+      let clientesAviso = [];
+      let cantidadCompradaAviso = null;
+
+      if (esCompraInicial) {
+        idsCompraEfectivos = r.idsCompra;
+        clientesAviso = obtenerNombresUnicos(r.clientes);
+        cantidadCompradaAviso = r.cantidadComprada ?? null;
+      } else if (compraLigada && incluirCompraLigada) {
+        idsCompraEfectivos = compraLigada.idsCompra;
+        clientesAviso = compraLigada.clientes;
+        cantidadCompradaAviso = compraLigada.cantidad;
+      }
+
       return {
         ...r,
         cantidad,
         costo,
         stockFinal,
+        compraLigada,
+        incluirCompraLigada,
+        idsCompraEfectivos,
+        clientesAviso,
+        cantidadCompradaAviso,
       };
     });
-  }, [renglones]);
+  }, [renglones, comprasPorItem, comprasDesmarcadas]);
 
   const totales = useMemo(() => {
     let totalPiezas = 0;
@@ -515,9 +693,27 @@ export function useRecibirMercancia({
     [actualizarRenglones]
   );
 
+  const cambiarIncluirCompraLigada = useCallback((idItem, incluir) => {
+    setComprasDesmarcadas((prev) => {
+      const siguiente = new Set(prev);
+      if (incluir) {
+        siguiente.delete(idItem);
+      } else {
+        siguiente.add(idItem);
+      }
+      return siguiente;
+    });
+  }, []);
+
   const quitarRenglon = useCallback(
     (idItem) => {
       actualizarRenglones((prev) => prev.filter((r) => r.idItem !== idItem));
+      setComprasDesmarcadas((prev) => {
+        if (!prev.has(idItem)) return prev;
+        const siguiente = new Set(prev);
+        siguiente.delete(idItem);
+        return siguiente;
+      });
     },
     [actualizarRenglones]
   );
@@ -541,7 +737,7 @@ export function useRecibirMercancia({
   }, [isSaving, renglones.length, resultado, hayComprasEnEntrada, confirm, onClose]);
 
   const handleRegistrar = useCallback(async () => {
-    if (isSaving || renglonesCalculados.length === 0) return;
+    if (isSaving || esperandoComprasIniciales || renglonesCalculados.length === 0) return;
     setErrorServidor("");
     setIsSaving(true);
 
@@ -557,8 +753,8 @@ export function useRecibirMercancia({
         return linea;
       });
 
-      const idsCompras = renglonesCalculados.flatMap((r) =>
-        Array.isArray(r.idsCompra) ? r.idsCompra : []
+      const idsCompras = Array.from(
+        new Set(renglonesCalculados.flatMap((r) => r.idsCompraEfectivos))
       );
       const idUsuario = user?.IdUsuario ?? user?.id_usuario ?? 1;
       const respuesta = await inventarioService.registrarEntrada({
@@ -569,6 +765,10 @@ export function useRecibirMercancia({
       });
 
       const result = respuesta?.result || respuesta || { lineas: [], totalPiezas: totales.totalPiezas };
+      const avisos = Array.isArray(result?.avisos) ? result.avisos : [];
+      if (avisos.length > 0) {
+        recargarAgenda({ silencioso: true });
+      }
       onEntradaRegistrada?.(result);
 
       let productosOmitidos = 0;
@@ -633,28 +833,40 @@ export function useRecibirMercancia({
         totalPiezas: result?.totalPiezas ?? totales.totalPiezas,
         productosOmitidos,
         etiquetasTruncadas,
-        avisos: Array.isArray(result?.avisos) ? result.avisos : [],
+        avisos,
       });
     } catch (err) {
-      setErrorServidor(err?.message || "No se pudo registrar la entrada de mercancía.");
+      const mensajeBase = err?.message || "No se pudo registrar la entrada de mercancía.";
+      if (err?.status === 409) {
+        setErrorServidor(
+          `${mensajeBase} Si ya habías registrado esta entrada, ciérrala y no la registres otra vez.`
+        );
+        cargarComprasCompradas({ esPrimeraCarga: false });
+      } else {
+        setErrorServidor(mensajeBase);
+      }
     } finally {
       setIsSaving(false);
     }
   }, [
     isSaving,
+    esperandoComprasIniciales,
     renglonesCalculados,
     user,
     nota,
     totales.totalPiezas,
+    recargarAgenda,
     onEntradaRegistrada,
     imprimirAlRegistrar,
     imprimirEtiquetas,
+    cargarComprasCompradas,
   ]);
 
   const handleNuevaEntrada = useCallback(() => {
     reiniciarEstado();
+    cargarComprasCompradas({ esPrimeraCarga: true });
     enfocarBuscadorSiNoEsTactil();
-  }, [reiniciarEstado, enfocarBuscadorSiNoEsTactil]);
+  }, [reiniciarEstado, cargarComprasCompradas, enfocarBuscadorSiNoEsTactil]);
 
   return {
     searchInputRef,
@@ -677,7 +889,12 @@ export function useRecibirMercancia({
     incrementarCantidad,
     cambiarCostoInput,
     normalizarCostoInput,
+    cambiarIncluirCompraLigada,
     quitarRenglon,
+    cargandoCompras,
+    esperandoComprasIniciales,
+    errorCompras,
+    reintentarCargarCompras,
     nota,
     setNota,
     imprimirAlRegistrar,
