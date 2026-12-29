@@ -296,3 +296,98 @@ export function formatearListaWhatsApp({ local = [], clientes = [] } = {}) {
 
   return bloques.join("\n\n");
 }
+
+/**
+ * Fuente única de verdad para separar lo comprado que entra por Recepción de mercancía
+ * de lo comprado que no está vigente en el catálogo.
+ */
+export function separarComprados(comprados, articulos) {
+  const mapaArticulos = new Map();
+  for (const art of articulos || []) {
+    if (!art || art.EsServicio || art.Activo === false) continue;
+    const id = Number(art.IdItem ?? art.id_item);
+    if (Number.isInteger(id) && id > 0) {
+      mapaArticulos.set(id, art);
+    }
+  }
+
+  const paraEntrada = [];
+  const sinCatalogo = [];
+
+  for (const compra of comprados || []) {
+    if (!compra) continue;
+    const idItem = compra.IdItem != null ? Number(compra.IdItem) : null;
+    if (idItem != null && mapaArticulos.has(idItem)) {
+      paraEntrada.push(compra);
+    } else {
+      sinCatalogo.push(compra);
+    }
+  }
+
+  return { paraEntrada, sinCatalogo };
+}
+
+/**
+ * Agrupa las compras de catálogo por artículo para abrir Recepción de mercancía:
+ * suma cantidades del mismo artículo, junta ids y clientes sin repetir, y usa
+ * Existencias de la compra como StockActual del artículo.
+ */
+export function armarComprasParaEntrada(paraEntrada, articulos) {
+  const mapaArticulos = new Map();
+  for (const art of articulos || []) {
+    if (!art) continue;
+    const id = Number(art.IdItem ?? art.id_item);
+    if (Number.isInteger(id) && id > 0) {
+      mapaArticulos.set(id, art);
+    }
+  }
+
+  const agrupados = new Map();
+
+  for (const compra of paraEntrada || []) {
+    if (!compra || compra.IdItem == null) continue;
+    const idItem = Number(compra.IdItem);
+    const articulo = mapaArticulos.get(idItem);
+    if (!articulo) continue;
+
+    const cantidad = Math.max(1, Math.trunc(Number(compra.Cantidad) || 1));
+    const clienteLimpio = typeof compra.Cliente === "string" ? compra.Cliente.trim() : "";
+
+    let entrada = agrupados.get(idItem);
+    if (!entrada) {
+      const stockActual =
+        compra.Existencias !== null &&
+        compra.Existencias !== undefined &&
+        Number.isFinite(Number(compra.Existencias))
+          ? Number(compra.Existencias)
+          : Number(articulo.StockActual ?? 0);
+
+      entrada = {
+        item: { ...articulo, StockActual: stockActual },
+        cantidad: 0,
+        idsCompra: [],
+        clientes: [],
+        clientesVistos: new Set(),
+      };
+      agrupados.set(idItem, entrada);
+    }
+
+    entrada.cantidad += cantidad;
+    entrada.idsCompra.push(compra.IdCompra);
+
+    if (clienteLimpio) {
+      const clave = clienteLimpio.replace(/\s+/g, " ").toLowerCase();
+      if (!entrada.clientesVistos.has(clave)) {
+        entrada.clientesVistos.add(clave);
+        entrada.clientes.push(clienteLimpio);
+      }
+    }
+  }
+
+  return Array.from(agrupados.values()).map(({ item, cantidad, idsCompra, clientes }) => ({
+    item,
+    cantidad,
+    idsCompra,
+    clientes,
+  }));
+}

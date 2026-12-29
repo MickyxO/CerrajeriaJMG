@@ -1,4 +1,53 @@
 const pool = require("../../config/db");
+const { recibirCompras } = require("../compras/compras.recepcion");
+const { MAX_INTEGER, crearError } = require("../../validators/compras.validator");
+
+const MAX_COMPRAS_POR_ENTRADA = 500;
+
+function validarIdsComprasEntrada(compras) {
+  if (compras === undefined || compras === null) {
+    return [];
+  }
+  if (!Array.isArray(compras)) {
+    throw crearError("El campo compras debe ser una lista de identificadores.", 400);
+  }
+  if (compras.length === 0) {
+    return [];
+  }
+
+  const unicos = [];
+  const vistos = new Set();
+
+  for (const valor of compras) {
+    let n;
+    if (typeof valor === "number") {
+      n = valor;
+    } else if (typeof valor === "string") {
+      const limpio = valor.trim();
+      if (!/^\d+$/.test(limpio)) {
+        throw crearError("Los identificadores de compras deben ser enteros válidos.", 400);
+      }
+      n = Number(limpio);
+    } else {
+      throw crearError("Los identificadores de compras deben ser enteros válidos.", 400);
+    }
+
+    if (!Number.isInteger(n) || n < 1 || n > MAX_INTEGER) {
+      throw crearError("Los identificadores de compras deben ser enteros válidos.", 400);
+    }
+
+    if (!vistos.has(n)) {
+      vistos.add(n);
+      unicos.push(n);
+    }
+  }
+
+  if (unicos.length > MAX_COMPRAS_POR_ENTRADA) {
+    throw crearError(`Se permiten máximo ${MAX_COMPRAS_POR_ENTRADA} compras por entrada.`, 400);
+  }
+
+  return unicos;
+}
 
 class InventarioService {
   async getMovimientos({ idItem, fechaInicio, fechaFin, limit = 200 } = {}) {
@@ -255,7 +304,7 @@ class InventarioService {
     }
   }
 
-  async registrarEntrada({ lineas, idUsuario, nota } = {}) {
+  async registrarEntrada({ lineas, idUsuario, nota, compras } = {}) {
     const usuarioId =
       typeof idUsuario === "boolean" || idUsuario === null || idUsuario === undefined || String(idUsuario).trim() === ""
         ? NaN
@@ -272,6 +321,8 @@ class InventarioService {
     if (lineas.length > 200) {
       throw new Error("Se permiten máximo 200 renglones por entrada.");
     }
+
+    const idsCompras = validarIdsComprasEntrada(compras);
 
     const notaLimpia =
       nota === undefined || nota === null ? "" : String(nota).trim().slice(0, 200);
@@ -368,6 +419,26 @@ class InventarioService {
         }
       }
 
+      let recepcionCompras = null;
+      if (idsCompras.length > 0) {
+        recepcionCompras = await recibirCompras(client, {
+          ids: idsCompras,
+          idUsuario: usuarioId,
+          validar: (filas) => {
+            for (const fila of filas) {
+              const idItemCompra =
+                fila.id_item !== null && fila.id_item !== undefined
+                  ? Number(fila.id_item)
+                  : null;
+              if (idItemCompra === null || !combinadas.has(idItemCompra)) {
+                const nombre = String(fila.nombre ?? fila.descripcion ?? "").trim();
+                throw crearError(`${nombre}: no viene en la entrada.`, 400);
+              }
+            }
+          },
+        });
+      }
+
       const lineasResultado = [];
       let totalPiezas = 0;
 
@@ -419,10 +490,15 @@ class InventarioService {
 
       await client.query("COMMIT");
 
-      return {
+      const respuesta = {
         lineas: lineasResultado,
         totalPiezas,
       };
+      if (recepcionCompras) {
+        respuesta.comprasRecibidas = recepcionCompras.recibidas;
+        respuesta.avisos = recepcionCompras.avisos;
+      }
+      return respuesta;
     } catch (err) {
       await client.query("ROLLBACK");
       throw err;

@@ -57,12 +57,24 @@ function fraseHora(horaStr) {
   return `${h12 === 1 ? "a la" : "a las"} ${hora12Texto}`;
 }
 
+const PREFIJO_AVISO_LLEGADA = "Avisar que ya llegó: ";
+
 /**
  * Construye el mensaje inicial para WhatsApp según el tipo de registro.
  */
 export function mensajeInicial(registro, hoy) {
   const cliente = String(registro?.Cliente || "").trim();
   const saludo = cliente ? `Hola, ${cliente}.` : "Hola.";
+
+  if (registro?.Tipo === "PENDIENTE") {
+    const asunto = String(registro.Asunto || "").trim();
+    if (asunto.startsWith(PREFIJO_AVISO_LLEGADA)) {
+      const resto = asunto.slice(PREFIJO_AVISO_LLEGADA.length).trim();
+      if (resto) {
+        return `${saludo} Ya llegó su pedido a Cerrajería JMG: ${resto}. Puede pasar por él cuando guste.`;
+      }
+    }
+  }
 
   if (
     registro?.Tipo === "COTIZACION" &&

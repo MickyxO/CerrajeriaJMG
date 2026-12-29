@@ -614,6 +614,48 @@ export function useCompras() {
     [mostrarAviso]
   );
 
+  const marcarRecibido = useCallback(
+    async (compra) => {
+      const idCompra = compra.IdCompra;
+      setErrorAccion("");
+      marcarOcupado(idCompra, true);
+      try {
+        const actualizado = await comprasService.cambiarEstado(idCompra, "RECIBIDO");
+        if (!montadoRef.current) return actualizado;
+
+        const siguiente = comprasRef.current.filter((c) => c.IdCompra !== idCompra);
+        comprasRef.current = siguiente;
+        setCompras(siguiente);
+        const nombre = actualizado?.Nombre || compra.Nombre;
+        const cliente = actualizado?.Cliente || compra.Cliente;
+        mostrarAviso({
+          tipo: "info",
+          idCompra: null,
+          texto: cliente
+            ? `Llegó ${nombre}. Se anotó avisarle a ${cliente}.`
+            : `Llegó ${nombre}`,
+        });
+        await recargar({ silencioso: true });
+        return actualizado;
+      } catch (err) {
+        if (!montadoRef.current) return null;
+        const mensaje =
+          err?.message ||
+          (err?.status === 409 || err?.status === 404
+            ? "El registro cambió en otro equipo."
+            : "No se pudo marcar como recibido.");
+        if (!manejarErrorConflicto(err)) {
+          setErrorAccion(mensaje);
+        }
+        mostrarAvisoInformativo(mensaje);
+        return null;
+      } finally {
+        if (montadoRef.current) marcarOcupado(idCompra, false);
+      }
+    },
+    [manejarErrorConflicto, marcarOcupado, mostrarAviso, mostrarAvisoInformativo, recargar]
+  );
+
   return {
     compras,
     haCargado,
@@ -636,6 +678,7 @@ export function useCompras() {
     flushCantidad,
     editarDetalles,
     marcarComprado,
+    marcarRecibido,
     regresarAPendiente,
     quitarCompra,
   };

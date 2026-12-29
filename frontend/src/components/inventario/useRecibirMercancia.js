@@ -47,6 +47,7 @@ export function useRecibirMercancia({
   articulos = [],
   user,
   itemInicial = null,
+  comprasIniciales = null,
   onEntradaRegistrada,
   onProductoCreado,
 }) {
@@ -54,6 +55,7 @@ export function useRecibirMercancia({
   const highlightTimerRef = useRef(null);
   const categoriasCargadasRef = useRef(false);
   const idsProductosCreadosRef = useRef(new Set());
+  const renglonesRef = useRef([]);
 
   const [busqueda, setBusqueda] = useState("");
   const [renglones, setRenglones] = useState([]);
@@ -82,9 +84,18 @@ export function useRecibirMercancia({
     });
   }, []);
 
+  const actualizarRenglones = useCallback((actualizador) => {
+    const siguiente =
+      typeof actualizador === "function"
+        ? actualizador(renglonesRef.current)
+        : actualizador;
+    renglonesRef.current = siguiente;
+    setRenglones(siguiente);
+  }, []);
+
   const reiniciarEstado = useCallback(() => {
     setBusqueda("");
-    setRenglones([]);
+    actualizarRenglones([]);
     setUltimoEscaneadoId(null);
     setResaltadoId(null);
     setAvisoEscaneo(null);
@@ -99,7 +110,7 @@ export function useRecibirMercancia({
     setCargandoCategorias(false);
     categoriasCargadasRef.current = false;
     idsProductosCreadosRef.current = new Set();
-  }, []);
+  }, [actualizarRenglones]);
 
   // Bloquear scroll del body mientras la pantalla está abierta y restaurar al cerrar/desmontar
   useEffect(() => {
@@ -127,23 +138,34 @@ export function useRecibirMercancia({
 
   const agregarProducto = useCallback(
     (item) => {
-      if (!item) return;
+      if (!item) return { yaEnCompras: false };
       const idItem = Number(item.IdItem ?? item.id_item);
-      if (!Number.isInteger(idItem) || idItem <= 0) return;
+      if (!Number.isInteger(idItem) || idItem <= 0) return { yaEnCompras: false };
 
-      setAvisoEscaneo(null);
       setErrorServidor("");
 
-      setRenglones((prev) => {
-        const existe = prev.find((r) => r.idItem === idItem);
-        if (existe) {
-          const nuevaCantidad = parseCantidadRenglon(existe.cantidadInput) + 1;
-          activarResaltado(idItem);
-          return prev.map((r) =>
-            r.idItem === idItem ? { ...r, cantidadInput: String(nuevaCantidad) } : r
-          );
-        }
+      const prev = renglonesRef.current;
+      const existe = prev.find((r) => r.idItem === idItem);
+      if (existe && Array.isArray(existe.idsCompra) && existe.idsCompra.length > 0) {
+        const cantidadActual = parseCantidadRenglon(existe.cantidadInput);
+        const texto = `${existe.item.Nombre} ya está en la entrada con ${cantidadActual}. Cambia la cantidad si llegaron más.`;
+        activarResaltado(idItem);
+        setAvisoEscaneo(texto);
+        setUltimoEscaneadoId(idItem);
+        return { yaEnCompras: true, texto };
+      }
 
+      setAvisoEscaneo(null);
+
+      if (existe) {
+        const nuevaCantidad = parseCantidadRenglon(existe.cantidadInput) + 1;
+        activarResaltado(idItem);
+        actualizarRenglones(
+          prev.map((r) =>
+            r.idItem === idItem ? { ...r, cantidadInput: String(nuevaCantidad) } : r
+          )
+        );
+      } else {
         const costoOriginal = round2(Number(item.CostoReferencia ?? 0) || 0);
         const stockAnterior = Number(item.StockActual ?? 0) || 0;
         const nuevoRenglon = {
@@ -154,23 +176,57 @@ export function useRecibirMercancia({
           costoOriginal,
           stockAnterior,
         };
-        return [nuevoRenglon, ...prev];
-      });
+        actualizarRenglones([nuevoRenglon, ...prev]);
+      }
 
       setUltimoEscaneadoId(idItem);
+      return { yaEnCompras: false };
     },
-    [activarResaltado]
+    [activarResaltado, actualizarRenglones]
   );
 
-  // Al abrir el modal: reiniciar estado, precargar itemInicial si viene y enfocar buscador en equipos no táctiles
+  // Al abrir el modal: reiniciar estado, precargar comprasIniciales o itemInicial y enfocar buscador en equipos no táctiles
   useEffect(() => {
     if (!isOpen) return;
     reiniciarEstado();
-    if (itemInicial && !itemInicial.EsServicio && itemInicial.Activo !== false) {
+    if (Array.isArray(comprasIniciales) && comprasIniciales.length > 0) {
+      const iniciales = [];
+      for (const entrada of comprasIniciales) {
+        const item = entrada?.item;
+        if (!item || item.EsServicio || item.Activo === false) continue;
+        const idItem = Number(item.IdItem ?? item.id_item);
+        if (!Number.isInteger(idItem) || idItem <= 0) continue;
+        const cantidad = Math.max(1, Math.trunc(Number(entrada.cantidad) || 1));
+        const costoOriginal = round2(Number(item.CostoReferencia ?? 0) || 0);
+        const stockAnterior = Number(item.StockActual ?? 0) || 0;
+        iniciales.push({
+          idItem,
+          item,
+          cantidadInput: String(cantidad),
+          costoInput: costoOriginal.toFixed(2),
+          costoOriginal,
+          stockAnterior,
+          cantidadComprada: cantidad,
+          idsCompra: Array.isArray(entrada.idsCompra) ? [...entrada.idsCompra] : [],
+          clientes: Array.isArray(entrada.clientes) ? [...entrada.clientes] : [],
+        });
+      }
+      if (iniciales.length > 0) {
+        actualizarRenglones(iniciales);
+      }
+    } else if (itemInicial && !itemInicial.EsServicio && itemInicial.Activo !== false) {
       agregarProducto(itemInicial);
     }
     enfocarBuscadorSiNoEsTactil();
-  }, [isOpen, itemInicial, reiniciarEstado, agregarProducto, enfocarBuscadorSiNoEsTactil]);
+  }, [
+    isOpen,
+    itemInicial,
+    comprasIniciales,
+    reiniciarEstado,
+    actualizarRenglones,
+    agregarProducto,
+    enfocarBuscadorSiNoEsTactil,
+  ]);
 
   const handleCodigoDetectado = useCallback(
     async (codigoRaw) => {
@@ -212,7 +268,10 @@ export function useRecibirMercancia({
         return { tipo: "error", texto: `«${encontrado.Nombre}» está desactivado.` };
       }
 
-      agregarProducto(encontrado);
+      const resAgregar = agregarProducto(encontrado);
+      if (resAgregar?.yaEnCompras) {
+        return { tipo: "ok", texto: resAgregar.texto };
+      }
       return { tipo: "ok", texto: `+1 pieza: ${encontrado.Nombre}` };
     },
     [articulos, agregarProducto]
@@ -389,53 +448,79 @@ export function useRecibirMercancia({
     return renglonesCalculados[0];
   }, [renglonesCalculados, ultimoEscaneadoId]);
 
+  const hayComprasEnEntrada = useMemo(
+    () =>
+      renglonesCalculados.some(
+        (r) => Array.isArray(r.idsCompra) && r.idsCompra.length > 0
+      ),
+    [renglonesCalculados]
+  );
+
   // Edición de renglones
-  const cambiarCantidadInput = useCallback((idItem, valor) => {
-    setRenglones((prev) =>
-      prev.map((r) => (r.idItem === idItem ? { ...r, cantidadInput: String(valor ?? "") } : r))
-    );
-  }, []);
+  const cambiarCantidadInput = useCallback(
+    (idItem, valor) => {
+      actualizarRenglones((prev) =>
+        prev.map((r) => (r.idItem === idItem ? { ...r, cantidadInput: String(valor ?? "") } : r))
+      );
+    },
+    [actualizarRenglones]
+  );
 
-  const normalizarCantidadInput = useCallback((idItem) => {
-    setRenglones((prev) =>
-      prev.map((r) => {
-        if (r.idItem !== idItem) return r;
-        const n = parseCantidadRenglon(r.cantidadInput);
-        return { ...r, cantidadInput: String(n) };
-      })
-    );
-  }, []);
+  const normalizarCantidadInput = useCallback(
+    (idItem) => {
+      actualizarRenglones((prev) =>
+        prev.map((r) => {
+          if (r.idItem !== idItem) return r;
+          const n = parseCantidadRenglon(r.cantidadInput);
+          return { ...r, cantidadInput: String(n) };
+        })
+      );
+    },
+    [actualizarRenglones]
+  );
 
-  const incrementarCantidad = useCallback((idItem, delta) => {
-    setRenglones((prev) =>
-      prev.map((r) => {
-        if (r.idItem !== idItem) return r;
-        const actual = parseCantidadRenglon(r.cantidadInput);
-        const siguiente = Math.max(1, actual + delta);
-        return { ...r, cantidadInput: String(siguiente) };
-      })
-    );
-  }, []);
+  const incrementarCantidad = useCallback(
+    (idItem, delta) => {
+      actualizarRenglones((prev) =>
+        prev.map((r) => {
+          if (r.idItem !== idItem) return r;
+          const actual = parseCantidadRenglon(r.cantidadInput);
+          const siguiente = Math.max(1, actual + delta);
+          return { ...r, cantidadInput: String(siguiente) };
+        })
+      );
+    },
+    [actualizarRenglones]
+  );
 
-  const cambiarCostoInput = useCallback((idItem, valor) => {
-    setRenglones((prev) =>
-      prev.map((r) => (r.idItem === idItem ? { ...r, costoInput: String(valor ?? "") } : r))
-    );
-  }, []);
+  const cambiarCostoInput = useCallback(
+    (idItem, valor) => {
+      actualizarRenglones((prev) =>
+        prev.map((r) => (r.idItem === idItem ? { ...r, costoInput: String(valor ?? "") } : r))
+      );
+    },
+    [actualizarRenglones]
+  );
 
-  const normalizarCostoInput = useCallback((idItem) => {
-    setRenglones((prev) =>
-      prev.map((r) => {
-        if (r.idItem !== idItem) return r;
-        const costo = parseCostoRenglon(r.costoInput, r.costoOriginal);
-        return { ...r, costoInput: costo.toFixed(2) };
-      })
-    );
-  }, []);
+  const normalizarCostoInput = useCallback(
+    (idItem) => {
+      actualizarRenglones((prev) =>
+        prev.map((r) => {
+          if (r.idItem !== idItem) return r;
+          const costo = parseCostoRenglon(r.costoInput, r.costoOriginal);
+          return { ...r, costoInput: costo.toFixed(2) };
+        })
+      );
+    },
+    [actualizarRenglones]
+  );
 
-  const quitarRenglon = useCallback((idItem) => {
-    setRenglones((prev) => prev.filter((r) => r.idItem !== idItem));
-  }, []);
+  const quitarRenglon = useCallback(
+    (idItem) => {
+      actualizarRenglones((prev) => prev.filter((r) => r.idItem !== idItem));
+    },
+    [actualizarRenglones]
+  );
 
   // Cierre con confirmación si hay renglones sin registrar
   const intentarCerrar = useCallback(async () => {
@@ -443,7 +528,9 @@ export function useRecibirMercancia({
     if (renglones.length > 0 && !resultado) {
       const ok = await confirm({
         title: "Salir sin registrar",
-        message: "¿Salir sin registrar la entrada? Se perderán los productos escaneados.",
+        message: hayComprasEnEntrada
+          ? "¿Salir sin registrar la entrada? Las piezas siguen en Comprado."
+          : "¿Salir sin registrar la entrada? Se perderán los productos escaneados.",
         confirmText: "Salir",
         cancelText: "Seguir editando",
         tone: "danger",
@@ -451,7 +538,7 @@ export function useRecibirMercancia({
       if (!ok) return;
     }
     onClose?.();
-  }, [isSaving, renglones.length, resultado, confirm, onClose]);
+  }, [isSaving, renglones.length, resultado, hayComprasEnEntrada, confirm, onClose]);
 
   const handleRegistrar = useCallback(async () => {
     if (isSaving || renglonesCalculados.length === 0) return;
@@ -470,11 +557,15 @@ export function useRecibirMercancia({
         return linea;
       });
 
+      const idsCompras = renglonesCalculados.flatMap((r) =>
+        Array.isArray(r.idsCompra) ? r.idsCompra : []
+      );
       const idUsuario = user?.IdUsuario ?? user?.id_usuario ?? 1;
       const respuesta = await inventarioService.registrarEntrada({
         lineas: lineasPayload,
         idUsuario,
         nota: nota.trim(),
+        compras: idsCompras,
       });
 
       const result = respuesta?.result || respuesta || { lineas: [], totalPiezas: totales.totalPiezas };
@@ -542,6 +633,7 @@ export function useRecibirMercancia({
         totalPiezas: result?.totalPiezas ?? totales.totalPiezas,
         productosOmitidos,
         etiquetasTruncadas,
+        avisos: Array.isArray(result?.avisos) ? result.avisos : [],
       });
     } catch (err) {
       setErrorServidor(err?.message || "No se pudo registrar la entrada de mercancía.");
@@ -574,6 +666,7 @@ export function useRecibirMercancia({
     handleSeleccionarResultado,
     handleKeyDownBuscador,
     renglonesCalculados,
+    hayComprasEnEntrada,
     totales,
     ultimoEscaneado,
     resaltadoId,

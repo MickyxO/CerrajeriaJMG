@@ -5,7 +5,7 @@ const sesionSpy = mockSesion(USUARIO_ADMIN);
 const app = require("../src/index");
 const pool = require("../src/config/db");
 const { SENTENCIAS_ESQUEMA_COMPRAS } = require("../src/utils/esquemaCompras");
-const { mockPool } = require("pg");
+const { mockPool, mockClient } = require("pg");
 
 function sqlDe(sql) {
   return typeof sql === "string" ? sql : sql?.text || "";
@@ -40,6 +40,9 @@ function errorPg23505(constraint = "ux_compras_item_pendiente") {
 beforeEach(() => {
   jest.clearAllMocks();
   sesionSpy.mockImplementation(async (token) => (token ? USUARIO_ADMIN : null));
+  mockPool.connect.mockResolvedValue(mockClient);
+  mockClient.query.mockResolvedValue({ rows: [], rowCount: 0 });
+  mockClient.release.mockResolvedValue();
 });
 
 describe("Compras: esquema", () => {
@@ -484,8 +487,8 @@ describe("Compras: creación y validaciones", () => {
     expect(mockPool.query).not.toHaveBeenCalled();
   });
 
-  test("POST /estadocompra/:id rechaza RECIBIDO o cualquier estado no permitido en la API", async () => {
-    for (const estado of ["RECIBIDO", "HECHO", "", null, 123]) {
+  test("POST /estadocompra/:id rechaza cualquier estado no permitido en la API", async () => {
+    for (const estado of ["HECHO", "", null, 123]) {
       const res = await request(app)
         .post("/estadocompra/10")
         .set(AUTH_HEADER)
@@ -493,6 +496,7 @@ describe("Compras: creación y validaciones", () => {
       expect(res.status).toBe(400);
     }
     expect(mockPool.query).not.toHaveBeenCalled();
+    expect(mockPool.connect).not.toHaveBeenCalled();
   });
 });
 
@@ -925,6 +929,164 @@ describe("Compras: transiciones de estado y conflictos (409 / 404)", () => {
       .set(AUTH_HEADER)
       .send({ estado: "COMPRADO" });
     expect(res.status).toBe(404);
+  });
+
+  test("POST /estadocompra/:id con RECIBIDO funciona sin artículo y crea aviso si tiene cliente", async () => {
+    mockClient.query.mockImplementation(async (sql) => {
+      const text = sqlDe(sql);
+      if (text.includes("FROM compras c") && text.includes("FOR UPDATE OF c")) {
+        return {
+          rows: [
+            {
+              id_compra: 60,
+              id_item: null,
+              descripcion: "Lubricante grafito",
+              nombre: "Lubricante grafito",
+              cantidad: 2,
+              cliente: "Doña Tere",
+              telefono: "5512345678",
+              estado: "COMPRADO",
+              nombre_usuario_estado: "Ana",
+              item_existe: null,
+              item_activo: null,
+              item_es_servicio: null,
+            },
+          ],
+          rowCount: 1,
+        };
+      }
+      if (text.includes("INSERT INTO agenda")) {
+        return { rows: [{ id_agenda: 801 }], rowCount: 1 };
+      }
+      if (text.includes("FROM compras c") && text.includes("WHERE c.id_compra = $1")) {
+        return {
+          rows: [
+            crearFilaCompra({
+              id_compra: 60,
+              id_item: null,
+              nombre: "Lubricante grafito",
+              existencias: null,
+              cantidad: 2,
+              cliente: "Doña Tere",
+              telefono: "5512345678",
+              estado: "RECIBIDO",
+              nombre_usuario_estado: "Admin Pruebas",
+              fecha_estado: new Date("2026-12-29T20:00:00.000Z"),
+            }),
+          ],
+          rowCount: 1,
+        };
+      }
+      return { rows: [], rowCount: 1 };
+    });
+
+    const res = await request(app)
+      .post("/estadocompra/60")
+      .set(AUTH_HEADER)
+      .send({ estado: "RECIBIDO" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.Estado).toBe("RECIBIDO");
+    expect(res.body.avisos).toEqual([{ IdAgenda: 801, Cliente: "Doña Tere" }]);
+    expect(mockClient.query).toHaveBeenCalledWith("BEGIN");
+    expect(mockClient.query).toHaveBeenCalledWith("COMMIT");
+    expect(mockClient.query).not.toHaveBeenCalledWith("ROLLBACK");
+    expect(mockClient.release).toHaveBeenCalledTimes(1);
+  });
+
+  test("POST /estadocompra/:id con RECIBIDO rechaza artículo activo del catálogo con 409 y hace ROLLBACK", async () => {
+    mockClient.query.mockImplementation(async (sql) => {
+      const text = sqlDe(sql);
+      if (text.includes("FROM compras c") && text.includes("FOR UPDATE OF c")) {
+        return {
+          rows: [
+            {
+              id_compra: 61,
+              id_item: 5,
+              descripcion: "Llave Yale R52",
+              nombre: "Llave Yale R52",
+              cantidad: 3,
+              cliente: null,
+              telefono: null,
+              estado: "COMPRADO",
+              nombre_usuario_estado: "Ana",
+              item_existe: 5,
+              item_activo: true,
+              item_es_servicio: false,
+            },
+          ],
+          rowCount: 1,
+        };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+
+    const res = await request(app)
+      .post("/estadocompra/61")
+      .set(AUTH_HEADER)
+      .send({ estado: "RECIBIDO" });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe(
+      "Llave Yale R52 está en el catálogo: recíbelo con «Registrar entrada»."
+    );
+    expect(mockClient.query).toHaveBeenCalledWith("ROLLBACK");
+    expect(mockClient.query).not.toHaveBeenCalledWith("COMMIT");
+    expect(mockClient.release).toHaveBeenCalledTimes(1);
+  });
+
+  test("POST /estadocompra/:id con RECIBIDO permite artículo inactivo del catálogo", async () => {
+    mockClient.query.mockImplementation(async (sql) => {
+      const text = sqlDe(sql);
+      if (text.includes("FROM compras c") && text.includes("FOR UPDATE OF c")) {
+        return {
+          rows: [
+            {
+              id_compra: 62,
+              id_item: 7,
+              descripcion: "Llave descontinuada",
+              nombre: "Llave descontinuada",
+              cantidad: 1,
+              cliente: null,
+              telefono: null,
+              estado: "COMPRADO",
+              nombre_usuario_estado: "Ana",
+              item_existe: 7,
+              item_activo: false,
+              item_es_servicio: false,
+            },
+          ],
+          rowCount: 1,
+        };
+      }
+      if (text.includes("FROM compras c") && text.includes("WHERE c.id_compra = $1")) {
+        return {
+          rows: [
+            crearFilaCompra({
+              id_compra: 62,
+              id_item: 7,
+              nombre: "Llave descontinuada",
+              cantidad: 1,
+              estado: "RECIBIDO",
+              nombre_usuario_estado: "Admin Pruebas",
+            }),
+          ],
+          rowCount: 1,
+        };
+      }
+      return { rows: [], rowCount: 1 };
+    });
+
+    const res = await request(app)
+      .post("/estadocompra/62")
+      .set(AUTH_HEADER)
+      .send({ estado: "RECIBIDO" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.Estado).toBe("RECIBIDO");
+    expect(res.body.avisos).toEqual([]);
+    expect(mockClient.query).toHaveBeenCalledWith("COMMIT");
+    expect(mockClient.release).toHaveBeenCalledTimes(1);
   });
 
   test("error 23505 (ux_compras_item_pendiente) devuelve 409 en los tres casos, e incluye IdCompra al crear", async () => {

@@ -483,4 +483,460 @@ describe("POST /postentradamercancia - Entrada de mercancía", () => {
       expect(mockPool.connect).not.toHaveBeenCalled();
     });
   });
+
+  describe("Recepción de compras junto con la entrada", () => {
+    test("con compras null o [] se comporta igual que sin compras (sin consultas de más ni campos extra)", async () => {
+      for (const compras of [null, []]) {
+        jest.clearAllMocks();
+        mockPool.connect.mockResolvedValue(mockClient);
+        mockClient.query.mockImplementation(async (sql) => {
+          if (sql.includes("FROM items WHERE id_item = ANY($1) FOR UPDATE")) {
+            return {
+              rows: [
+                {
+                  id_item: 10,
+                  nombre: "Llave Nissan",
+                  stock_actual: 3,
+                  costo_referencia: "25.00",
+                  es_servicio: false,
+                  activo: true,
+                },
+              ],
+              rowCount: 1,
+            };
+          }
+          return { rows: [], rowCount: 1 };
+        });
+
+        const res = await request(app)
+          .post("/postentradamercancia")
+          .set(AUTH_HEADER)
+          .send({
+            lineas: [{ idItem: 10, cantidad: 2 }],
+            compras,
+          });
+
+        expect(res.status).toBe(200);
+        expect(res.body.result).toEqual({
+          lineas: [
+            {
+              IdItem: 10,
+              Nombre: "Llave Nissan",
+              Cantidad: 2,
+              StockAnterior: 3,
+              StockActual: 5,
+              CostoAnterior: 25,
+              CostoNuevo: 25,
+            },
+          ],
+          totalPiezas: 2,
+        });
+        expect(
+          mockClient.query.mock.calls.some(([sql]) => sql.includes("FROM compras"))
+        ).toBe(false);
+        expect(
+          mockClient.query.mock.calls.some(([sql]) => sql.includes("INSERT INTO agenda"))
+        ).toBe(false);
+      }
+    });
+
+    test("pasa compras a RECIBIDO, suma existencias y agrupa avisos por cliente (nombre normalizado + teléfono) sin crear aviso para el local", async () => {
+      let nextAgendaId = 500;
+      mockClient.query.mockImplementation(async (sql) => {
+        if (sql.includes("FROM items WHERE id_item = ANY($1) FOR UPDATE")) {
+          return {
+            rows: [
+              {
+                id_item: 10,
+                nombre: "Llave Nissan",
+                stock_actual: 2,
+                costo_referencia: "25.00",
+                es_servicio: false,
+                activo: true,
+              },
+              {
+                id_item: 20,
+                nombre: "Carcasa VW",
+                stock_actual: 1,
+                costo_referencia: "40.00",
+                es_servicio: false,
+                activo: true,
+              },
+            ],
+            rowCount: 2,
+          };
+        }
+        if (sql.includes("FROM compras c") && sql.includes("FOR UPDATE OF c")) {
+          return {
+            rows: [
+              {
+                id_compra: 101,
+                id_item: 10,
+                descripcion: "Llave Nissan",
+                nombre: "Llave Nissan",
+                cantidad: 5,
+                cliente: null,
+                telefono: null,
+                estado: "COMPRADO",
+                nombre_usuario_estado: "Ana",
+              },
+              {
+                id_compra: 102,
+                id_item: 10,
+                descripcion: "Llave Nissan",
+                nombre: "Llave Nissan",
+                cantidad: 1,
+                cliente: "Doña Tere",
+                telefono: "5512345678",
+                estado: "COMPRADO",
+                nombre_usuario_estado: "Ana",
+              },
+              {
+                id_compra: 103,
+                id_item: 20,
+                descripcion: "Carcasa VW",
+                nombre: "Carcasa VW",
+                cantidad: 2,
+                cliente: "  doña   tere ",
+                telefono: "5512345678",
+                estado: "COMPRADO",
+                nombre_usuario_estado: "Ana",
+              },
+              {
+                id_compra: 104,
+                id_item: 20,
+                descripcion: "Carcasa VW",
+                nombre: "Carcasa VW",
+                cantidad: 1,
+                cliente: "Doña Tere",
+                telefono: "5599999999",
+                estado: "COMPRADO",
+                nombre_usuario_estado: "Ana",
+              },
+            ],
+            rowCount: 4,
+          };
+        }
+        if (sql.includes("INSERT INTO agenda")) {
+          nextAgendaId += 1;
+          return { rows: [{ id_agenda: nextAgendaId }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      });
+
+      const res = await request(app)
+        .post("/postentradamercancia")
+        .set(AUTH_HEADER)
+        .send({
+          lineas: [
+            { idItem: 10, cantidad: 6 },
+            { idItem: 20, cantidad: 3 },
+          ],
+          compras: [101, 102, 103, 104, 102],
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.result.comprasRecibidas).toEqual([101, 102, 103, 104]);
+      expect(res.body.result.avisos).toEqual([
+        { IdAgenda: 501, Cliente: "Doña Tere" },
+        { IdAgenda: 502, Cliente: "Doña Tere" },
+      ]);
+      expect(res.body.result.lineas[0].StockActual).toBe(8);
+      expect(res.body.result.lineas[1].StockActual).toBe(4);
+
+      const selectComprasCall = mockClient.query.mock.calls.find(([sql]) =>
+        sql.includes("FROM compras c")
+      );
+      expect(selectComprasCall[1]).toEqual([[101, 102, 103, 104]]);
+
+      const updateComprasCall = mockClient.query.mock.calls.find(([sql]) =>
+        sql.includes("UPDATE compras")
+      );
+      expect(updateComprasCall[0]).toContain("estado = 'RECIBIDO'");
+      expect(updateComprasCall[1]).toEqual([1, [101, 102, 103, 104]]);
+
+      const agendaCalls = mockClient.query.mock.calls.filter(([sql]) =>
+        sql.includes("INSERT INTO agenda")
+      );
+      expect(agendaCalls).toHaveLength(2);
+      expect(agendaCalls[0][0]).toContain("'PENDIENTE'");
+      expect(agendaCalls[0][0]).toContain("EXTRACT(HOUR FROM (now() AT TIME ZONE $1)) < 18");
+      expect(agendaCalls[0][1][1]).toBe("Doña Tere");
+      expect(agendaCalls[0][1][2]).toBe("5512345678");
+      expect(agendaCalls[0][1][3]).toBe("Avisar que ya llegó: Llave Nissan, 2 × Carcasa VW");
+      expect(agendaCalls[1][1][1]).toBe("Doña Tere");
+      expect(agendaCalls[1][1][2]).toBe("5599999999");
+      expect(agendaCalls[1][1][3]).toBe("Avisar que ya llegó: Carcasa VW");
+    });
+
+    test("compra sin cliente no crea registro en agenda", async () => {
+      mockClient.query.mockImplementation(async (sql) => {
+        if (sql.includes("FROM items WHERE id_item = ANY($1) FOR UPDATE")) {
+          return {
+            rows: [
+              {
+                id_item: 10,
+                nombre: "Llave Nissan",
+                stock_actual: 2,
+                costo_referencia: "25.00",
+                es_servicio: false,
+                activo: true,
+              },
+            ],
+            rowCount: 1,
+          };
+        }
+        if (sql.includes("FROM compras c") && sql.includes("FOR UPDATE OF c")) {
+          return {
+            rows: [
+              {
+                id_compra: 201,
+                id_item: 10,
+                descripcion: "Llave Nissan",
+                nombre: "Llave Nissan",
+                cantidad: 3,
+                cliente: null,
+                telefono: null,
+                estado: "COMPRADO",
+                nombre_usuario_estado: "Ana",
+              },
+            ],
+            rowCount: 1,
+          };
+        }
+        return { rows: [], rowCount: 1 };
+      });
+
+      const res = await request(app)
+        .post("/postentradamercancia")
+        .set(AUTH_HEADER)
+        .send({
+          lineas: [{ idItem: 10, cantidad: 3 }],
+          compras: [201],
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.result.comprasRecibidas).toEqual([201]);
+      expect(res.body.result.avisos).toEqual([]);
+      expect(
+        mockClient.query.mock.calls.some(([sql]) => sql.includes("INSERT INTO agenda"))
+      ).toBe(false);
+    });
+
+    test("asunto con muchas piezas respeta 300 caracteres máximo y termina en «y N más»", async () => {
+      const filasCompras = Array.from({ length: 15 }, (_, idx) => ({
+        id_compra: 300 + idx,
+        id_item: 10,
+        descripcion: `Pieza automotriz especial modelo ${idx + 1} con carcasa reforzada`,
+        nombre: `Pieza automotriz especial modelo ${idx + 1} con carcasa reforzada`,
+        cantidad: idx === 0 ? 2 : 1,
+        cliente: "Don Carlos",
+        telefono: "5511223344",
+        estado: "COMPRADO",
+        nombre_usuario_estado: "Luis",
+      }));
+
+      mockClient.query.mockImplementation(async (sql) => {
+        if (sql.includes("FROM items WHERE id_item = ANY($1) FOR UPDATE")) {
+          return {
+            rows: [
+              {
+                id_item: 10,
+                nombre: "Pieza base",
+                stock_actual: 1,
+                costo_referencia: "10.00",
+                es_servicio: false,
+                activo: true,
+              },
+            ],
+            rowCount: 1,
+          };
+        }
+        if (sql.includes("FROM compras c") && sql.includes("FOR UPDATE OF c")) {
+          return { rows: filasCompras, rowCount: filasCompras.length };
+        }
+        if (sql.includes("INSERT INTO agenda")) {
+          return { rows: [{ id_agenda: 700 }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      });
+
+      const res = await request(app)
+        .post("/postentradamercancia")
+        .set(AUTH_HEADER)
+        .send({
+          lineas: [{ idItem: 10, cantidad: 16 }],
+          compras: filasCompras.map((f) => f.id_compra),
+        });
+
+      expect(res.status).toBe(200);
+      const agendaCall = mockClient.query.mock.calls.find(([sql]) =>
+        sql.includes("INSERT INTO agenda")
+      );
+      expect(agendaCall).toBeDefined();
+      const asunto = agendaCall[1][3];
+      expect(asunto.length).toBeLessThanOrEqual(300);
+      expect(asunto.startsWith("Avisar que ya llegó: 2 × ")).toBe(true);
+      expect(asunto).toMatch(/ y \d+ más$/);
+    });
+
+    test("compra ya recibida devuelve 409, hace ROLLBACK y no ejecuta UPDATE de items", async () => {
+      mockClient.query.mockImplementation(async (sql) => {
+        if (sql.includes("FROM items WHERE id_item = ANY($1) FOR UPDATE")) {
+          return {
+            rows: [
+              {
+                id_item: 10,
+                nombre: "Llave Nissan",
+                stock_actual: 5,
+                costo_referencia: "25.00",
+                es_servicio: false,
+                activo: true,
+              },
+            ],
+            rowCount: 1,
+          };
+        }
+        if (sql.includes("FROM compras c") && sql.includes("FOR UPDATE OF c")) {
+          return {
+            rows: [
+              {
+                id_compra: 55,
+                id_item: 10,
+                descripcion: "Llave Nissan",
+                nombre: "Llave Nissan",
+                cantidad: 2,
+                cliente: null,
+                telefono: null,
+                estado: "RECIBIDO",
+                nombre_usuario_estado: "Ana",
+              },
+            ],
+            rowCount: 1,
+          };
+        }
+        return { rows: [], rowCount: 0 };
+      });
+
+      const res = await request(app)
+        .post("/postentradamercancia")
+        .set(AUTH_HEADER)
+        .send({
+          lineas: [{ idItem: 10, cantidad: 2 }],
+          compras: [55],
+        });
+
+      expect(res.status).toBe(409);
+      expect(res.body.error).toBe("Llave Nissan: ya se había recibido (Ana).");
+      expect(mockClient.query).toHaveBeenCalledWith("ROLLBACK");
+      expect(mockClient.query).not.toHaveBeenCalledWith("COMMIT");
+      expect(
+        mockClient.query.mock.calls.some(([sql]) => sql.includes("UPDATE items"))
+      ).toBe(false);
+    });
+
+    test("compra cuyo artículo no viene en lineas devuelve 400, hace ROLLBACK y no toca items", async () => {
+      mockClient.query.mockImplementation(async (sql) => {
+        if (sql.includes("FROM items WHERE id_item = ANY($1) FOR UPDATE")) {
+          return {
+            rows: [
+              {
+                id_item: 10,
+                nombre: "Llave Nissan",
+                stock_actual: 5,
+                costo_referencia: "25.00",
+                es_servicio: false,
+                activo: true,
+              },
+            ],
+            rowCount: 1,
+          };
+        }
+        if (sql.includes("FROM compras c") && sql.includes("FOR UPDATE OF c")) {
+          return {
+            rows: [
+              {
+                id_compra: 56,
+                id_item: 99,
+                descripcion: "Carcasa Ford",
+                nombre: "Carcasa Ford",
+                cantidad: 1,
+                cliente: null,
+                telefono: null,
+                estado: "COMPRADO",
+                nombre_usuario_estado: null,
+              },
+            ],
+            rowCount: 1,
+          };
+        }
+        return { rows: [], rowCount: 0 };
+      });
+
+      const res = await request(app)
+        .post("/postentradamercancia")
+        .set(AUTH_HEADER)
+        .send({
+          lineas: [{ idItem: 10, cantidad: 2 }],
+          compras: [56],
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe("Carcasa Ford: no viene en la entrada.");
+      expect(mockClient.query).toHaveBeenCalledWith("ROLLBACK");
+      expect(
+        mockClient.query.mock.calls.some(([sql]) => sql.includes("UPDATE items"))
+      ).toBe(false);
+    });
+
+    test("rechaza compras con ids inválidos o más de 500 con 400 sin abrir transacción", async () => {
+      const casos = [
+        "no-es-arreglo",
+        [0],
+        [-3],
+        [1.5],
+        [2147483648],
+        ["abc"],
+        [true],
+        Array.from({ length: 501 }, (_, i) => i + 1),
+      ];
+
+      for (const compras of casos) {
+        const res = await request(app)
+          .post("/postentradamercancia")
+          .set(AUTH_HEADER)
+          .send({
+            lineas: [{ idItem: 10, cantidad: 1 }],
+            compras,
+          });
+        expect(res.status).toBe(400);
+      }
+      expect(mockPool.connect).not.toHaveBeenCalled();
+    });
+
+    test("error de PostgreSQL sin status responde 500 sin texto interno y escribe en console.error", async () => {
+      const consoleSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+      const pgErr = new Error("deadlock detected on relation compras");
+      pgErr.code = "40P01";
+
+      mockClient.query.mockImplementation(async (sql) => {
+        if (sql === "BEGIN" || sql === "ROLLBACK") return { rows: [], rowCount: 0 };
+        throw pgErr;
+      });
+
+      const res = await request(app)
+        .post("/postentradamercancia")
+        .set(AUTH_HEADER)
+        .send({
+          lineas: [{ idItem: 10, cantidad: 1 }],
+          compras: [10],
+        });
+
+      expect(res.status).toBe(500);
+      expect(res.body).toEqual({ error: "No se pudo completar la operación." });
+      expect(JSON.stringify(res.body)).not.toContain("deadlock");
+      expect(consoleSpy).toHaveBeenCalled();
+      consoleSpy.mockRestore();
+    });
+  });
 });

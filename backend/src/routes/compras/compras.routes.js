@@ -133,7 +133,7 @@ router.put("/putcompra/:id", requireAuth, ComprasController.actualizar);
  *   post:
  *     tags:
  *       - Compras
- *     summary: "Cambia el estado de un registro de compra (PENDIENTE, COMPRADO o CANCELADO)"
+ *     summary: "Cambia el estado de un registro de compra (PENDIENTE, COMPRADO, RECIBIDO o CANCELADO)"
  *     parameters:
  *       - in: path
  *         name: id
@@ -150,10 +150,10 @@ router.put("/putcompra/:id", requireAuth, ComprasController.actualizar);
  *             properties:
  *               estado:
  *                 type: string
- *                 enum: [PENDIENTE, COMPRADO, CANCELADO]
+ *                 enum: [PENDIENTE, COMPRADO, RECIBIDO, CANCELADO]
  *     responses:
  *       200:
- *         description: Estado actualizado
+ *         description: Estado actualizado (incluye avisos si el estado es RECIBIDO)
  *       400:
  *         description: Estado o identificador inválido
  *       401:
@@ -161,7 +161,7 @@ router.put("/putcompra/:id", requireAuth, ComprasController.actualizar);
  *       404:
  *         description: Registro no encontrado
  *       409:
- *         description: Transición no permitida desde el estado actual o pieza duplicada
+ *         description: Transición no permitida desde el estado actual, artículo activo en catálogo o pieza duplicada
  */
 router.post("/estadocompra/:id", requireAuth, ComprasController.cambiarEstado);
 

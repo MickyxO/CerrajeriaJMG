@@ -81,9 +81,13 @@ export function useSugerenciasCompras() {
     };
   }, [cargar]);
 
-  const recargar = useCallback(() => {
-    return cargar({ silencioso: false });
-  }, [cargar]);
+  const recargar = useCallback(
+    (opciones) => {
+      const silencioso = Boolean(opciones?.silencioso);
+      return cargar({ silencioso });
+    },
+    [cargar]
+  );
 
   return {
     sugerencias,

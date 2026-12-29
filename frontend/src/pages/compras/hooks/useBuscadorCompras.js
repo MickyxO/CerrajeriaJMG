@@ -106,9 +106,13 @@ export function useBuscadorCompras() {
     setConsulta((actual) => (String(actual ?? "").trim() === "" ? limpio : actual));
   }, []);
 
-  const recargarCatalogo = useCallback(() => {
-    return cargarCatalogo({ silencioso: false });
-  }, [cargarCatalogo]);
+  const recargarCatalogo = useCallback(
+    (opciones) => {
+      const silencioso = Boolean(opciones?.silencioso);
+      return cargarCatalogo({ silencioso });
+    },
+    [cargarCatalogo]
+  );
 
   return {
     articulos,

@@ -133,13 +133,22 @@ router.post("/postconsumorefaccion", requireAuth, InventarioController.registrar
  *                     - cantidad
  *               nota:
  *                 type: string
+ *               compras:
+ *                 type: array
+ *                 description: Identificadores de compras en estado COMPRADO que se reciben con esta entrada
+ *                 items:
+ *                   type: integer
  *             required:
  *               - lineas
  *     responses:
  *       200:
  *         description: Entrada de mercancía registrada
  *       400:
- *         description: Datos inválidos o producto no elegible
+ *         description: Datos inválidos, producto no elegible o compra sin correspondencia en la entrada
+ *       404:
+ *         description: Alguna compra indicada no existe
+ *       409:
+ *         description: Alguna compra ya fue recibida o ya no está marcada como comprada
  */
 router.post("/postentradamercancia", requireAuth, InventarioController.registrarEntrada);
 

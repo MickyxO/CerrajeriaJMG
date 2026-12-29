@@ -21,12 +21,35 @@ function claseStockFinal(stockFinal) {
   return stockFinal <= 0 ? "text-rose-500" : "text-emerald-600";
 }
 
+function obtenerNombresUnicos(nombres) {
+  const resultado = [];
+  const vistos = new Set();
+  for (const nombre of nombres || []) {
+    const limpio = String(nombre ?? "").trim();
+    if (!limpio) continue;
+    const clave = limpio.replace(/\s+/g, " ").toLowerCase();
+    if (!vistos.has(clave)) {
+      vistos.add(clave);
+      resultado.push(limpio);
+    }
+  }
+  return resultado;
+}
+
+function formatearListaNombres(nombres) {
+  if (nombres.length === 0) return "";
+  if (nombres.length === 1) return nombres[0];
+  if (nombres.length === 2) return `${nombres[0]} y ${nombres[1]}`;
+  return `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
+}
+
 export default function RecibirMercanciaModal({
   isOpen,
   onClose,
   articulos = [],
   user,
   itemInicial = null,
+  comprasIniciales = null,
   onEntradaRegistrada,
   onProductoCreado,
 }) {
@@ -40,6 +63,7 @@ export default function RecibirMercanciaModal({
     handleSeleccionarResultado,
     handleKeyDownBuscador,
     renglonesCalculados,
+    hayComprasEnEntrada,
     totales,
     ultimoEscaneado,
     resaltadoId,
@@ -77,6 +101,7 @@ export default function RecibirMercanciaModal({
     articulos,
     user,
     itemInicial,
+    comprasIniciales,
     onEntradaRegistrada,
     onProductoCreado,
   });
@@ -85,6 +110,9 @@ export default function RecibirMercanciaModal({
 
   const nombreUsuario = user?.NombreCompleto || user?.Username || "Usuario";
   const hayBusqueda = busqueda.trim().length > 0;
+  const clientesAvisados = obtenerNombresUnicos(
+    (resultado?.avisos || []).map((a) => a?.Cliente)
+  );
 
   return (
     <>
@@ -129,6 +157,13 @@ export default function RecibirMercanciaModal({
               {resultado.totalProductos} {resultado.totalProductos === 1 ? "producto" : "productos"} ·{" "}
               {resultado.totalPiezas} {resultado.totalPiezas === 1 ? "pieza" : "piezas"}
             </p>
+
+            {clientesAvisados.length > 0 && (
+              <p className="mt-2 text-sm font-semibold text-slate-600">
+                Se anotó en la Agenda {clientesAvisados.length === 1 ? "avisarle" : "avisarles"} a{" "}
+                {formatearListaNombres(clientesAvisados)}.
+              </p>
+            )}
 
             {(resultado.productosOmitidos > 0 || resultado.etiquetasTruncadas) && (
               <div className="mt-5 w-full max-w-md space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-left text-sm text-amber-900">
@@ -207,7 +242,9 @@ export default function RecibirMercanciaModal({
                 )}
                 </div>
                 <p className="mt-1.5 text-sm text-slate-500">
-                  Cada escaneo suma 1 pieza. Enter agrega si hay un solo resultado; si hay varios, elige de la lista.
+                  {hayComprasEnEntrada
+                    ? "Las piezas de tu lista ya están aquí. Escanea solo lo que venga de más."
+                    : "Cada escaneo suma 1 pieza. Enter agrega si hay un solo resultado; si hay varios, elige de la lista."}
                 </p>
 
                 {/* Resultados de búsqueda */}
@@ -399,6 +436,21 @@ export default function RecibirMercanciaModal({
                                   {r.stockFinal}
                                 </span>
                               </p>
+                              {Array.isArray(r.clientes) && r.clientes.length > 0 && (() => {
+                                const clientesUnicos = obtenerNombresUnicos(r.clientes);
+                                if (clientesUnicos.length === 0) return null;
+                                return (
+                                  <p className="mt-1 text-xs font-semibold text-amber-800">
+                                    Pedido de {formatearListaNombres(clientesUnicos)}. Al registrar se anota en la Agenda{" "}
+                                    {clientesUnicos.length === 1 ? "avisarle" : "avisarles"}.
+                                  </p>
+                                );
+                              })()}
+                              {r.cantidadComprada != null && r.cantidad < r.cantidadComprada && (
+                                <p className="mt-1 text-xs font-semibold text-amber-800">
+                                  Compraste {r.cantidadComprada}. Lo que falta no se queda en la lista.
+                                </p>
+                              )}
                             </div>
 
                             {/* Quitar (móvil: arriba a la derecha junto al nombre) */}

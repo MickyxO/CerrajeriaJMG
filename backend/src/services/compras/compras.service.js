@@ -1,5 +1,6 @@
 const pool = require("../../config/db");
 const { sqlVentaVigente } = require("../../utils/ventaVigente");
+const { recibirCompras } = require("./compras.recepcion");
 const {
   crearError,
   validarIdCompra,
@@ -133,8 +134,8 @@ async function obtenerEstadoActual(id) {
   return res.rows[0] || null;
 }
 
-async function obtenerPorId(id) {
-  const res = await pool.query(
+async function obtenerPorId(id, db = pool) {
+  const res = await db.query(
     `${sqlSelectCompras()}
      WHERE c.id_compra = $1`,
     [id]
@@ -328,6 +329,47 @@ class ComprasService {
   async cambiarEstado(idRaw, estadoRaw, idUsuarioEstado) {
     const id = validarIdCompra(idRaw);
     const estado = validarEstadoCompra(estadoRaw);
+
+    if (estado === "RECIBIDO") {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+
+        const recepcion = await recibirCompras(client, {
+          ids: [id],
+          idUsuario: idUsuarioEstado,
+          validar: (filas) => {
+            const fila = filas[0];
+            if (
+              fila.id_item !== null &&
+              fila.id_item !== undefined &&
+              fila.item_existe !== null &&
+              fila.item_existe !== undefined &&
+              fila.item_activo !== false &&
+              !fila.item_es_servicio
+            ) {
+              const nombre = String(fila.nombre ?? fila.descripcion ?? "").trim();
+              throw crearError(
+                `${nombre} está en el catálogo: recíbelo con «Registrar entrada».`,
+                409
+              );
+            }
+          },
+        });
+
+        const registro = await obtenerPorId(id, client);
+        await client.query("COMMIT");
+        return {
+          ...registro,
+          avisos: recepcion.avisos,
+        };
+      } catch (err) {
+        await client.query("ROLLBACK");
+        throw err;
+      } finally {
+        client.release();
+      }
+    }
 
     let updateRes;
     try {

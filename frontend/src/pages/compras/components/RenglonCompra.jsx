@@ -14,6 +14,7 @@ export default function RenglonCompra({
   resaltado = false,
   onMarcarComprado,
   onRegresarPendiente,
+  onMarcarRecibido,
   onCambiarCantidad,
   onEditarDetalles,
   onQuitar,
@@ -65,12 +66,27 @@ export default function RenglonCompra({
             </div>
           </div>
 
-          <span
-            aria-label={`Cantidad: ${compra.Cantidad}`}
-            className="shrink-0 pt-1.5 text-sm font-extrabold tabular-nums text-slate-700"
-          >
-            ×{compra.Cantidad}
-          </span>
+          <div className="flex shrink-0 items-center gap-2">
+            <span
+              aria-label={`Cantidad: ${compra.Cantidad}`}
+              className={`shrink-0 text-sm font-extrabold tabular-nums text-slate-700 ${
+                onMarcarRecibido ? "" : "pt-1.5"
+              }`}
+            >
+              ×{compra.Cantidad}
+            </span>
+            {onMarcarRecibido && (
+              <button
+                type="button"
+                disabled={ocupado}
+                onClick={() => onMarcarRecibido(compra)}
+                aria-label={`Ya llegó: ${compra.Nombre}`}
+                className="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+              >
+                Ya llegó
+              </button>
+            )}
+          </div>
         </div>
       </article>
     );

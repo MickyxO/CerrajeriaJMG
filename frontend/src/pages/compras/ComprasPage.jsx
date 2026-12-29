@@ -4,21 +4,28 @@ import {
   CheckCircle2,
   ClipboardList,
   MessageCircle,
+  PackagePlus,
   Pencil,
   Printer,
   RotateCcw,
   X,
 } from "lucide-react";
+import { useAuth } from "../../hooks/useAuth";
+import { useConfirmModal } from "../../hooks/useConfirmModal";
+import { useDatosAgenda } from "../../hooks/useDatosAgenda";
+import RecibirMercanciaModal from "../../components/inventario/RecibirMercanciaModal";
 import { useLectorCodigoBarras } from "../pos/hooks/useLectorCodigoBarras";
 import { useCompras } from "./hooks/useCompras";
 import { useBuscadorCompras } from "./hooks/useBuscadorCompras";
 import { useSugerenciasCompras } from "./hooks/useSugerenciasCompras";
 import {
   agruparParaLlevar,
+  armarComprasParaEntrada,
   buscarArticuloPorCodigo,
   filtrarSugerenciasDisponibles,
   filtrarYAgruparCompras,
   obtenerMapaPendientesLocales,
+  separarComprados,
 } from "./utils/compras";
 import BuscadorCompras from "./components/BuscadorCompras";
 import RenglonCompra from "./components/RenglonCompra";
@@ -65,18 +72,25 @@ export default function ComprasPage() {
     flushCantidad,
     editarDetalles,
     marcarComprado,
+    marcarRecibido,
     regresarAPendiente,
     quitarCompra,
   } = useCompras();
 
+  const { user } = useAuth();
+  const { recargar: recargarAgenda } = useDatosAgenda();
+  const { confirm, modal: confirmModal } = useConfirmModal();
+
   const buscador = useBuscadorCompras();
   const sugerenciasHook = useSugerenciasCompras();
   const buscadorInputRef = useRef(null);
+  const entradaRegistradaEnSesionRef = useRef(false);
 
   const [tabMovil, setTabMovil] = useState("lista"); // "lista" | "sugerencias"
   const [filtro, setFiltro] = useState("todo"); // "todo" | "clientes"
   const [modalDetalles, setModalDetalles] = useState(null); // null | compra
   const [modalMandar, setModalMandar] = useState(false);
+  const [comprasParaEntrada, setComprasParaEntrada] = useState(null); // null | comprasIniciales congeladas
   const [idParaDesplazar, setIdParaDesplazar] = useState(null);
 
   const soloClientes = filtro === "clientes";
@@ -95,6 +109,21 @@ export default function ComprasPage() {
     () => filtrarYAgruparCompras(compras, soloClientes),
     [compras, soloClientes]
   );
+
+  const { paraEntrada, sinCatalogo } = useMemo(
+    () => separarComprados(comprados, buscador.articulos),
+    [comprados, buscador.articulos]
+  );
+
+  const idsSinCatalogoVisibles = useMemo(() => {
+    const set = new Set();
+    for (const c of sinCatalogo) {
+      if (buscador.haCargadoCatalogo || c.IdItem == null) {
+        set.add(c.IdCompra);
+      }
+    }
+    return set;
+  }, [sinCatalogo, buscador.haCargadoCatalogo]);
 
   const gruposParaLlevar = useMemo(
     () => agruparParaLlevar(todosPendientes, cantidadesLocales),
@@ -242,11 +271,59 @@ export default function ComprasPage() {
   );
 
   useLectorCodigoBarras({
-    activo: !modalDetalles && !modalMandar,
+    activo: !modalDetalles && !modalMandar && !comprasParaEntrada,
     searchInputRef: buscadorInputRef,
     onCodigoDetectado: manejarCodigoUsb,
     onLimpiarBuscador: buscador.limpiarConsulta,
   });
+
+  const manejarAbrirEntrada = useCallback(() => {
+    const preparadas = armarComprasParaEntrada(paraEntrada, buscador.articulos);
+    if (preparadas.length === 0) return;
+    entradaRegistradaEnSesionRef.current = false;
+    setComprasParaEntrada(preparadas);
+  }, [paraEntrada, buscador.articulos]);
+
+  const manejarEntradaRegistrada = useCallback(
+    (result) => {
+      entradaRegistradaEnSesionRef.current = true;
+      recargar({ silencioso: true });
+      sugerenciasHook.recargar({ silencioso: true });
+      buscador.recargarCatalogo({ silencioso: true });
+      if (Array.isArray(result?.avisos) && result.avisos.length > 0) {
+        recargarAgenda({ silencioso: true });
+      }
+    },
+    [recargar, sugerenciasHook, buscador, recargarAgenda]
+  );
+
+  const manejarCerrarEntrada = useCallback(() => {
+    setComprasParaEntrada(null);
+    if (!entradaRegistradaEnSesionRef.current) {
+      recargar({ silencioso: true });
+    }
+  }, [recargar]);
+
+  const manejarMarcarRecibido = useCallback(
+    async (compra) => {
+      if (!compra?.IdCompra) return;
+      const mensaje = compra.Cliente
+        ? `${compra.Nombre} sale de la lista. Se anota en la Agenda avisarle a ${compra.Cliente}.`
+        : `${compra.Nombre} sale de la lista.`;
+      const ok = await confirm({
+        title: "¿Ya llegó?",
+        message: mensaje,
+        confirmText: "Ya llegó",
+        cancelText: "Cancelar",
+      });
+      if (!ok) return;
+      const resultado = await marcarRecibido(compra);
+      if (Array.isArray(resultado?.avisos) && resultado.avisos.length > 0) {
+        recargarAgenda({ silencioso: true });
+      }
+    },
+    [confirm, marcarRecibido, recargarAgenda]
+  );
 
   const manejarAbrirDetalles = useCallback(
     async (compra) => {
@@ -490,8 +567,20 @@ export default function ComprasPage() {
 
                 {comprados.length > 0 && (
                   <div className="border-t border-slate-200">
-                    <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-extrabold text-slate-700">
-                      Comprado ({comprados.length})
+                    <div className="flex flex-col gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                      <span className="text-sm font-extrabold text-slate-700">
+                        Comprado ({comprados.length})
+                      </span>
+                      {paraEntrada.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={manejarAbrirEntrada}
+                          className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3.5 text-xs font-bold text-white hover:bg-blue-700 sm:w-auto cursor-pointer"
+                        >
+                          <PackagePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span>Registrar entrada ({paraEntrada.length})</span>
+                        </button>
+                      )}
                     </div>
                     <div>
                       {comprados.map((compra) => (
@@ -502,6 +591,11 @@ export default function ComprasPage() {
                           ocupado={ocupadosIds.has(compra.IdCompra)}
                           resaltado={resaltadoId === compra.IdCompra}
                           onRegresarPendiente={(c) => regresarAPendiente(c.IdCompra)}
+                          onMarcarRecibido={
+                            idsSinCatalogoVisibles.has(compra.IdCompra)
+                              ? manejarMarcarRecibido
+                              : undefined
+                          }
                         />
                       ))}
                     </div>
@@ -587,6 +681,20 @@ export default function ComprasPage() {
           onCerrar={() => setModalMandar(false)}
         />
       )}
+
+      {/* Ventana de recepción de mercancía */}
+      <RecibirMercanciaModal
+        isOpen={Boolean(comprasParaEntrada)}
+        onClose={manejarCerrarEntrada}
+        articulos={buscador.articulos}
+        user={user}
+        comprasIniciales={comprasParaEntrada}
+        onEntradaRegistrada={manejarEntradaRegistrada}
+        onProductoCreado={() => buscador.recargarCatalogo({ silencioso: true })}
+      />
+
+      {/* Confirmación de «Ya llegó» */}
+      {confirmModal}
 
       {/* Hoja imprimible (portal a document.body) */}
       {hayPendientes && <ListaImprimible grupos={gruposParaLlevar} />}

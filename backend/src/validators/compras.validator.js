@@ -10,7 +10,7 @@ const MAX_DESCRIPCION = 200;
 const MAX_NOTA = 200;
 const MAX_CANTIDAD = 9999;
 
-const ESTADOS_API = new Set(["PENDIENTE", "COMPRADO", "CANCELADO"]);
+const ESTADOS_API = new Set(["PENDIENTE", "COMPRADO", "RECIBIDO", "CANCELADO"]);
 
 function tienePropiedad(obj, clave) {
   return Object.prototype.hasOwnProperty.call(obj, clave) && obj[clave] !== undefined;
@@ -101,11 +101,11 @@ function validarClienteOpcional(valor) {
 
 function validarEstadoCompra(valor) {
   if (typeof valor !== "string") {
-    throw crearError("El estado debe ser PENDIENTE, COMPRADO o CANCELADO.");
+    throw crearError("El estado debe ser PENDIENTE, COMPRADO, RECIBIDO o CANCELADO.");
   }
   const limpio = valor.trim().toUpperCase();
   if (!ESTADOS_API.has(limpio)) {
-    throw crearError("El estado debe ser PENDIENTE, COMPRADO o CANCELADO.");
+    throw crearError("El estado debe ser PENDIENTE, COMPRADO, RECIBIDO o CANCELADO.");
   }
   return limpio;
 }
