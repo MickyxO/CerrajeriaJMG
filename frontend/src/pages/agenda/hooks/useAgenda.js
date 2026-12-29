@@ -1,25 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { agendaService } from "../../../services/agenda.service";
+import { useDatosAgenda } from "../../../hooks/useDatosAgenda";
 
-const INTERVALO_RECARGA_MS = 60_000;
-const INTERVALO_RELOJ_MS = 30_000;
 const DURACION_AVISO_MS = 8_000;
 
 export function useAgenda() {
-  const [hoy, setHoy] = useState("");
-  const [registros, setRegistros] = useState([]);
-  const [haCargado, setHaCargado] = useState(false);
-  const [cargandoInicial, setCargandoInicial] = useState(true);
-  const [errorCarga, setErrorCarga] = useState("");
+  const {
+    hoy,
+    registros,
+    haCargado,
+    cargandoInicial,
+    errorCarga,
+    ahoraMs,
+    recargar,
+  } = useDatosAgenda();
+
   const [errorAccion, setErrorAccion] = useState("");
   const [ocupadosIds, setOcupadosIds] = useState(() => new Set());
-  const [ahoraMs, setAhoraMs] = useState(() => Date.now());
   const [aviso, setAviso] = useState(null);
 
   const montadoRef = useRef(true);
-  const abortRef = useRef(null);
   const timerAvisoRef = useRef(null);
-  const haCargadoRef = useRef(false);
 
   const limpiarTimerAviso = useCallback(() => {
     if (timerAvisoRef.current) {
@@ -46,70 +47,15 @@ export function useAgenda() {
     setAviso(null);
   }, [limpiarTimerAviso]);
 
-  const cargar = useCallback(async ({ silencioso = false } = {}) => {
-    if (abortRef.current) {
-      abortRef.current.abort();
-    }
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    if (!silencioso && !haCargadoRef.current) {
-      setCargandoInicial(true);
-    }
-
-    try {
-      const data = await agendaService.listar({ signal: controller.signal });
-      if (!montadoRef.current) return;
-      setHoy(data?.hoy || "");
-      setRegistros(Array.isArray(data?.registros) ? data.registros : []);
-      haCargadoRef.current = true;
-      setHaCargado(true);
-      setErrorCarga("");
-      setAhoraMs(Date.now());
-    } catch (err) {
-      if (err?.name === "AbortError" || !montadoRef.current) return;
-      setErrorCarga(err?.message || "No se pudo cargar la agenda.");
-    } finally {
-      if (montadoRef.current) {
-        setCargandoInicial(false);
-      }
-    }
-  }, []);
-
   useEffect(() => {
     montadoRef.current = true;
-    cargar({ silencioso: false });
-
-    const intervaloRecarga = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
-        cargar({ silencioso: true });
-      }
-    }, INTERVALO_RECARGA_MS);
-
-    const intervaloReloj = window.setInterval(() => {
-      setAhoraMs(Date.now());
-    }, INTERVALO_RELOJ_MS);
-
-    const alCambiarVisibilidad = () => {
-      if (document.visibilityState === "visible") {
-        setAhoraMs(Date.now());
-        cargar({ silencioso: true });
-      }
-    };
-
-    document.addEventListener("visibilitychange", alCambiarVisibilidad);
+    recargar({ silencioso: true });
 
     return () => {
       montadoRef.current = false;
-      window.clearInterval(intervaloRecarga);
-      window.clearInterval(intervaloReloj);
-      document.removeEventListener("visibilitychange", alCambiarVisibilidad);
       limpiarTimerAviso();
-      if (abortRef.current) {
-        abortRef.current.abort();
-      }
     };
-  }, [cargar, limpiarTimerAviso]);
+  }, [recargar, limpiarTimerAviso]);
 
   const marcarOcupado = useCallback((id, activo) => {
     setOcupadosIds((prev) => {
@@ -124,22 +70,22 @@ export function useAgenda() {
     (err) => {
       if (err?.status === 409 || err?.status === 404) {
         setErrorAccion(err.message || "El registro cambió en otro equipo.");
-        cargar({ silencioso: true });
+        recargar({ silencioso: true });
         return true;
       }
       return false;
     },
-    [cargar]
+    [recargar]
   );
 
   const crearRegistro = useCallback(
     async (datos) => {
       setErrorAccion("");
       const creado = await agendaService.crear(datos);
-      await cargar({ silencioso: true });
+      await recargar({ silencioso: true });
       return creado;
     },
-    [cargar]
+    [recargar]
   );
 
   const editarRegistro = useCallback(
@@ -148,7 +94,7 @@ export function useAgenda() {
       marcarOcupado(id, true);
       try {
         const actualizado = await agendaService.actualizar(id, datos);
-        await cargar({ silencioso: true });
+        await recargar({ silencioso: true });
         return actualizado;
       } catch (err) {
         manejarErrorConflicto(err);
@@ -157,7 +103,7 @@ export function useAgenda() {
         if (montadoRef.current) marcarOcupado(id, false);
       }
     },
-    [cargar, manejarErrorConflicto, marcarOcupado]
+    [recargar, manejarErrorConflicto, marcarOcupado]
   );
 
   const cerrarRegistro = useCallback(
@@ -169,7 +115,7 @@ export function useAgenda() {
         const actualizado = await agendaService.cerrar(id, estado);
         if (!montadoRef.current) return actualizado;
         mostrarAvisoDeshacer(id, textoAviso);
-        await cargar({ silencioso: true });
+        await recargar({ silencioso: true });
         return actualizado;
       } catch (err) {
         if (!montadoRef.current) return null;
@@ -181,7 +127,7 @@ export function useAgenda() {
         if (montadoRef.current) marcarOcupado(id, false);
       }
     },
-    [cargar, manejarErrorConflicto, marcarOcupado, mostrarAvisoDeshacer]
+    [recargar, manejarErrorConflicto, marcarOcupado, mostrarAvisoDeshacer]
   );
 
   const reabrirRegistro = useCallback(
@@ -198,7 +144,7 @@ export function useAgenda() {
           }
           return actual;
         });
-        await cargar({ silencioso: true });
+        await recargar({ silencioso: true });
         return reabierto;
       } catch (err) {
         if (!montadoRef.current) return null;
@@ -210,7 +156,7 @@ export function useAgenda() {
         if (montadoRef.current) marcarOcupado(id, false);
       }
     },
-    [cargar, limpiarTimerAviso, manejarErrorConflicto, marcarOcupado]
+    [recargar, limpiarTimerAviso, manejarErrorConflicto, marcarOcupado]
   );
 
   const deshacerAviso = useCallback(async () => {
@@ -231,7 +177,7 @@ export function useAgenda() {
     aviso,
     cerrarAviso,
     deshacerAviso,
-    recargar: () => cargar({ silencioso: haCargadoRef.current }),
+    recargar,
     crearRegistro,
     editarRegistro,
     cerrarRegistro,

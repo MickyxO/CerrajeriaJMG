@@ -15,6 +15,7 @@ import UsuariosPage from "./pages/usuarios/UsuariosPage";
 import ReportesPage from "./pages/reportes/ReportesPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import { CartProvider } from "./context/CartContext.jsx";
+import { AgendaProvider } from "./context/AgendaContext.jsx";
 
 export default function App() {
   return (
@@ -26,7 +27,9 @@ export default function App() {
         <Route
           element={
             <CartProvider>
-              <AppLayout />
+              <AgendaProvider>
+                <AppLayout />
+              </AgendaProvider>
             </CartProvider>
           }
         >

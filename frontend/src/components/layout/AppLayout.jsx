@@ -4,6 +4,8 @@ import { CalendarDays } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import AvisoConexion from "./AvisoConexion";
 import LimiteError from "../common/LimiteError";
+import ContadorAgenda, { BotonMasAgenda } from "../agenda/ContadorAgenda";
+import AvisoCitaProxima from "../agenda/AvisoCitaProxima";
 
 function BrandMarkLogo({ className = "" }) {
   return (
@@ -216,6 +218,7 @@ export default function AppLayout() {
   return (
     <div className="min-h-screen bg-transparent text-[color:var(--jmg-text)]">
       <AvisoConexion />
+      <AvisoCitaProxima />
 
       {/* Overlay del drawer — solo mobile */}
       {drawerOpen && (
@@ -262,8 +265,9 @@ export default function AppLayout() {
                   className={navClassName}
                   onClick={() => setDrawerOpen(false)}
                 >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{label}</span>
+                  {to === "/agenda" && <ContadorAgenda className="ml-auto shrink-0" />}
                 </NavLink>
               ))}
             </div>
@@ -309,8 +313,9 @@ export default function AppLayout() {
                 </span>
                 {group.items.map(({ to, label, Icon }) => (
                   <NavLink key={to} to={to} className={navClassName}>
-                    <Icon className="h-4 w-4" aria-hidden="true" />
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>{label}</span>
+                    {to === "/agenda" && <ContadorAgenda className="ml-auto shrink-0" />}
                   </NavLink>
                 ))}
               </div>
@@ -457,17 +462,10 @@ export default function AppLayout() {
         ))}
 
         {/* Botón "Más" — abre el drawer con el resto de opciones */}
-        <button
-          type="button"
+        <BotonMasAgenda
           onClick={() => setDrawerOpen((v) => !v)}
-          className="flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold text-blue-300 hover:text-blue-100 transition-colors duration-150"
-          aria-label="Más opciones"
-        >
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl">
-            <IconMenu style={{ width: 20, height: 20 }} aria-hidden="true" />
-          </span>
-          <span className="leading-none">Más</span>
-        </button>
+          icono={<IconMenu style={{ width: 20, height: 20 }} aria-hidden="true" />}
+        />
       </nav>
     </div>
   );

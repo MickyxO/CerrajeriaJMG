@@ -318,3 +318,45 @@ export function etiquetaTipo(tipo) {
   if (tipo === "CITA") return "Cita";
   return "Pendiente";
 }
+
+/**
+ * Fuente única para el conteo de pendientes atrasados (contador, Inicio y Agenda).
+ */
+export function contarPendientesAtrasados(registros, hoyStr, ahoraMs) {
+  return agruparPendientes(registros, hoyStr, ahoraMs).atrasados.length;
+}
+
+/**
+ * Citas abiertas que empiezan dentro de los próximos `minutos` y aún no han pasado,
+ * ordenadas de la más cercana a la más lejana.
+ */
+export function citasProximas(registros, ahoraMs, minutos = 30) {
+  const ventanaMs = minutos * 60_000;
+  return (registros || [])
+    .filter((r) => {
+      if (r?.Tipo !== "CITA" || r?.Estado !== "ABIERTO" || !r?.FechaHora) {
+        return false;
+      }
+      const ts = Date.parse(r.FechaHora);
+      if (Number.isNaN(ts)) return false;
+      const diff = ts - ahoraMs;
+      return diff > 0 && diff <= ventanaMs;
+    })
+    .sort(compararRegistros);
+}
+
+/** Clave única de aviso por cita y su fecha/hora programada. */
+export function claveAvisoCita(cita) {
+  return `${cita?.IdAgenda ?? ""}:${cita?.FechaHora ?? ""}`;
+}
+
+/** "Cita en 25 minutos", "Cita en 1 minuto" o "Cita ahora" si falta menos de 1 minuto. */
+export function textoTiempoRestanteCita(cita, ahoraMs) {
+  const ts = cita?.FechaHora ? Date.parse(cita.FechaHora) : NaN;
+  if (Number.isNaN(ts)) return "Cita próxima";
+  const diffMs = ts - ahoraMs;
+  if (diffMs < 60_000) return "Cita ahora";
+  const minutos = Math.floor(diffMs / 60_000);
+  if (minutos === 1) return "Cita en 1 minuto";
+  return `Cita en ${minutos} minutos`;
+}

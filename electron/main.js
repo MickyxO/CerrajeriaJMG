@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Tray, nativeImage, dialog, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, Menu, Tray, Notification, nativeImage, dialog, ipcMain, shell } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
@@ -9,10 +9,15 @@ const { autoUpdater } = require("electron-updater");
 // el diálogo nativo de Windows (PrintDlgEx) respetando los márgenes 0mm de @media print
 app.commandLine.appendSwitch("disable-print-preview");
 
+if (process.platform === "win32") {
+  app.setAppUserModelId("com.softsmith.cerrajeriajmg");
+}
+
 let mainWindow = null;
 let tray = null;
 let serverProcess = null;
 let isQuitting = false;
+const notificacionesActivas = new Set();
 
 /**
  * 1. Función de inicialización (Bootstrapping):
@@ -195,6 +200,51 @@ function esperarEstadoDb(timeoutMs = 15000) {
   });
 }
 
+function mostrarAvisosAgenda(avisos) {
+  if (!Array.isArray(avisos) || avisos.length === 0) return;
+  if (typeof Notification?.isSupported === "function" && !Notification.isSupported()) {
+    return;
+  }
+
+  const iconCandidates = [
+    path.join(__dirname, "assets", "icon.ico"),
+    path.join(__dirname, "assets", "icon.png"),
+    path.resolve(__dirname, "../frontend/public/jmg-logo.jpg"),
+  ];
+  let iconPath;
+  for (const candidate of iconCandidates) {
+    if (fs.existsSync(candidate)) {
+      iconPath = candidate;
+      break;
+    }
+  }
+
+  for (const aviso of avisos) {
+    if (!aviso || typeof aviso.titulo !== "string") continue;
+    try {
+      const notificacion = new Notification({
+        title: aviso.titulo,
+        body: typeof aviso.cuerpo === "string" ? aviso.cuerpo : "",
+        icon: iconPath,
+      });
+      notificacionesActivas.add(notificacion);
+      const liberar = () => notificacionesActivas.delete(notificacion);
+      notificacion.on("close", liberar);
+      notificacion.on("click", () => {
+        liberar();
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          if (!mainWindow.isVisible()) mainWindow.show();
+          if (mainWindow.isMinimized()) mainWindow.restore();
+          mainWindow.focus();
+        }
+      });
+      notificacion.show();
+    } catch (err) {
+      console.error("[Notificaciones] Error mostrando aviso de agenda:", err?.message || err);
+    }
+  }
+}
+
 function startBackendServer(uploadsPath, configPath) {
   const backendScript = getBackendScriptPath();
   const backendDir = path.dirname(path.dirname(backendScript));
@@ -211,8 +261,15 @@ function startBackendServer(uploadsPath, configPath) {
       NODE_ENV: app.isPackaged ? "production" : (process.env.NODE_ENV || "development"),
       UPLOADS_PATH: uploadsPath,
       JMG_CONFIG_PATH: configPath,
+      JMG_AVISOS_ESCRITORIO: "1",
     },
     stdio: ["ignore", "pipe", "pipe", "ipc"],
+  });
+
+  serverProcess.on("message", (mensaje) => {
+    if (mensaje?.tipo === "avisos-agenda" && Array.isArray(mensaje.avisos)) {
+      mostrarAvisosAgenda(mensaje.avisos);
+    }
   });
 
   serverProcess.stdout?.on("data", (data) => {
