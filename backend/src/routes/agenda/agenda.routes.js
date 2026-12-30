@@ -51,6 +51,38 @@ router.get("/getagendahistorial", requireAuth, AgendaController.historial);
 
 /**
  * @swagger
+ * /getcitasatendidas:
+ *   get:
+ *     tags:
+ *       - Agenda
+ *     summary: "Obtiene las citas atendidas (HECHO) dentro de un rango de fechas locales"
+ *     parameters:
+ *       - in: query
+ *         name: desde
+ *         required: true
+ *         schema:
+ *           type: string
+ *           example: "2026-12-01"
+ *         description: "Fecha inicial local (AAAA-MM-DD), incluida"
+ *       - in: query
+ *         name: hasta
+ *         required: true
+ *         schema:
+ *           type: string
+ *           example: "2026-12-31"
+ *         description: "Fecha final local (AAAA-MM-DD), incluida (rango máximo de 62 días)"
+ *     responses:
+ *       200:
+ *         description: Lista de citas atendidas en el rango
+ *       400:
+ *         description: Fechas faltantes, inválidas o rango mayor a 62 días
+ *       401:
+ *         description: Sesión requerida
+ */
+router.get("/getcitasatendidas", requireAuth, AgendaController.citasAtendidas);
+
+/**
+ * @swagger
  * /postagenda:
  *   post:
  *     tags:

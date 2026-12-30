@@ -1,10 +1,13 @@
 import { useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { AlertCircle, History, Plus, RotateCcw, X } from "lucide-react";
 import { useConfirmModal } from "../../hooks/useConfirmModal.jsx";
+import { useCalendarioCitas } from "../../hooks/useCalendarioCitas";
+import CalendarioCitas from "../../components/agenda/CalendarioCitas";
 import { useAgenda } from "./hooks/useAgenda";
 import {
-  agruparCitas,
   agruparPendientes,
+  citasPendientes,
   formatearFechaEncabezado,
 } from "./utils/agenda";
 import PanelCitas from "./components/PanelCitas";
@@ -35,15 +38,22 @@ export default function AgendaPage() {
     reabrirRegistro,
   } = useAgenda();
 
+  const location = useLocation();
   const { confirm, modal: confirmModal } = useConfirmModal();
 
-  const [tabMovil, setTabMovil] = useState("pendientes");
+  const [tabMovil, setTabMovil] = useState(() =>
+    location.state?.seccion === "pendientes" ? "pendientes" : "citas"
+  );
   const [modalFormulario, setModalFormulario] = useState(null); // null | { modo: "crear" } | { modo: "editar", registro }
   const [modalPrecio, setModalPrecio] = useState(null); // null | registro
   const [modalWhatsApp, setModalWhatsApp] = useState(null); // null | registro
   const [modalHistorial, setModalHistorial] = useState(false);
 
-  const citasAgrupadas = useMemo(() => agruparCitas(registros, hoy), [registros, hoy]);
+  const calendario = useCalendarioCitas({ hoy, registros });
+  const pendientesCitasCount = useMemo(
+    () => citasPendientes(calendario.citas).length,
+    [calendario.citas]
+  );
   const pendientesAgrupados = useMemo(
     () => agruparPendientes(registros, hoy, ahoraMs),
     [registros, hoy, ahoraMs]
@@ -194,19 +204,6 @@ export default function AgendaPage() {
             <button
               type="button"
               role="tab"
-              aria-selected={tabMovil === "pendientes"}
-              onClick={() => setTabMovil("pendientes")}
-              className={`min-h-[42px] rounded-xl px-3 text-sm font-bold transition-colors cursor-pointer ${
-                tabMovil === "pendientes"
-                  ? "bg-blue-600 text-white shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Pendientes ({pendientesAgrupados.total})
-            </button>
-            <button
-              type="button"
-              role="tab"
               aria-selected={tabMovil === "citas"}
               onClick={() => setTabMovil("citas")}
               className={`min-h-[42px] rounded-xl px-3 text-sm font-bold transition-colors cursor-pointer ${
@@ -215,18 +212,68 @@ export default function AgendaPage() {
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              Citas ({citasAgrupadas.conteoAbiertasHoyYAnteriores})
+              Citas ({pendientesCitasCount})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tabMovil === "pendientes"}
+              onClick={() => setTabMovil("pendientes")}
+              className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-bold transition-colors cursor-pointer ${
+                tabMovil === "pendientes"
+                  ? "bg-blue-600 text-white shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <span>Pendientes ({pendientesAgrupados.total})</span>
+              {pendientesAgrupados.atrasados.length > 0 && (
+                <>
+                  <span
+                    className="h-2 w-2 shrink-0 rounded-full bg-rose-500"
+                    aria-hidden="true"
+                  />
+                  <span className="sr-only">hay atrasados</span>
+                </>
+              )}
             </button>
           </div>
 
-          {/* Dos columnas desde xl: Citas izquierda, Pendientes derecha */}
-          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-            <div className={tabMovil === "citas" ? "block" : "hidden xl:block"}>
+          {/* Rejilla principal: Calendario, Citas y Pendientes */}
+          <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-[minmax(0,1fr)_320px] md:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_360px]">
+            {/* 1. Calendario: primero en celular, columna 2 renglón 1 desde md */}
+            <div
+              className={`rounded-2xl border border-slate-200 bg-white px-3.5 py-3 md:col-start-2 md:row-start-1 ${
+                tabMovil === "citas" ? "block" : "hidden xl:block"
+              }`}
+            >
+              <CalendarioCitas
+                hoy={hoy}
+                mesVisible={calendario.mesVisible}
+                dias={calendario.dias}
+                marcas={calendario.marcas}
+                seleccionado={calendario.seleccionado}
+                elegirDia={calendario.elegirDia}
+                irMes={calendario.irMes}
+                irHoy={calendario.irHoy}
+                errorAtendidas={calendario.errorAtendidas}
+                reintentarAtendidas={calendario.reintentarAtendidas}
+              />
+            </div>
+
+            {/* 2. Citas: columna 1 ocupando los 2 renglones desde md */}
+            <div
+              className={`min-w-0 md:col-start-1 md:row-start-1 md:row-span-2 ${
+                tabMovil === "citas" ? "block" : "hidden xl:block"
+              }`}
+            >
               <PanelCitas
-                citasAgrupadas={citasAgrupadas}
+                citas={calendario.citas}
+                seleccionado={calendario.seleccionado}
                 hoy={hoy}
                 ahoraMs={ahoraMs}
+                cargandoAtendidas={calendario.cargandoAtendidas}
                 ocupadosIds={ocupadosIds}
+                onVerTodas={calendario.verTodas}
                 onYaVino={manejarYaVino}
                 onWhatsApp={(cita) => setModalWhatsApp(cita)}
                 onEditar={(cita) => setModalFormulario({ modo: "editar", registro: cita })}
@@ -236,7 +283,12 @@ export default function AgendaPage() {
               />
             </div>
 
-            <div className={tabMovil === "pendientes" ? "block" : "hidden xl:block"}>
+            {/* 3. Pendientes: ancho completo debajo de xl cuando su pestaña está activa; columna 2 renglón 2 desde xl */}
+            <div
+              className={`min-w-0 md:col-span-2 xl:col-span-1 xl:col-start-2 xl:row-start-2 ${
+                tabMovil === "pendientes" ? "block" : "hidden xl:block"
+              }`}
+            >
               <PanelPendientes
                 pendientesAgrupados={pendientesAgrupados}
                 hoy={hoy}

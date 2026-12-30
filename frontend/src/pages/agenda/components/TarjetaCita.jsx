@@ -3,7 +3,6 @@ import MenuAcciones from "../../../components/common/MenuAcciones";
 import { esDispositivoTactil } from "../../../utils/dispositivo";
 import {
   etiquetaSinCerrar,
-  formatearDiaProxima,
   formatearHora12,
   formatearTelefono,
   yaPaso,
@@ -14,7 +13,7 @@ export default function TarjetaCita({
   cita,
   hoy,
   ahoraMs,
-  mostrarDia = false,
+  mostrarSinCerrar = true,
   ocupado = false,
   onYaVino,
   onWhatsApp,
@@ -112,18 +111,12 @@ export default function TarjetaCita({
         {formatearHora12(cita.Hora)}
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between xl:flex-col 2xl:flex-row 2xl:items-start">
+      <div className="flex min-w-0 flex-1 flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between md:flex-col xl:flex-row xl:items-start">
         <div className="min-w-0 flex-1 space-y-0.5">
-          {esSinCerrar && (
+          {mostrarSinCerrar && esSinCerrar && (
             <span className="mb-1 inline-flex items-center rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-bold text-rose-700">
               {etiquetaSinCerrar(cita.Fecha, hoy)}
             </span>
-          )}
-
-          {mostrarDia && (
-            <p className="text-xs font-bold text-blue-700">
-              {formatearDiaProxima(cita.Fecha)}
-            </p>
           )}
 
           <p

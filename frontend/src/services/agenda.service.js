@@ -17,6 +17,14 @@ export const agendaService = {
     });
   },
 
+  /** GET /getcitasatendidas?desde=YYYY-MM-DD&hasta=YYYY-MM-DD -> { registros } */
+  citasAtendidas({ desde, hasta, signal } = {}) {
+    return apiRequest("/getcitasatendidas", {
+      params: { desde, hasta },
+      signal,
+    });
+  },
+
   /** POST /postagenda -> registro creado */
   crear(datos) {
     return apiRequest("/postagenda", {

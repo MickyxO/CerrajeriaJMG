@@ -1,18 +1,22 @@
-import { useState } from "react";
+import { useMemo } from "react";
 import { CalendarDays } from "lucide-react";
+import { CLASE_BOTON_CALENDARIO } from "../../../components/agenda/CalendarioCitas";
+import {
+  agruparCitasPorDia,
+  citasDelDia,
+  citasPendientes,
+  formatearFechaEncabezado,
+} from "../utils/agenda";
 import TarjetaCita from "./TarjetaCita";
 
-const PESTANAS = [
-  { id: "hoy", etiqueta: "Hoy", vacio: "No hay citas para hoy" },
-  { id: "manana", etiqueta: "Mañana", vacio: "No hay citas para mañana" },
-  { id: "proximas", etiqueta: "Próximas", vacio: "No hay citas próximas" },
-];
-
 export default function PanelCitas({
-  citasAgrupadas,
+  citas,
+  seleccionado,
   hoy,
   ahoraMs,
+  cargandoAtendidas,
   ocupadosIds,
+  onVerTodas,
   onYaVino,
   onWhatsApp,
   onEditar,
@@ -20,70 +24,107 @@ export default function PanelCitas({
   onCancelar,
   onDeshacer,
 }) {
-  const [pestana, setPestana] = useState("hoy");
+  const pendientes = useMemo(() => citasPendientes(citas), [citas]);
+  const gruposPendientes = useMemo(
+    () => agruparCitasPorDia(pendientes, hoy),
+    [pendientes, hoy]
+  );
+  const citasSeleccionadas = useMemo(
+    () => citasDelDia(citas, seleccionado),
+    [citas, seleccionado]
+  );
 
-  const lista = citasAgrupadas?.[pestana] || [];
-  const pestanaActual = PESTANAS.find((p) => p.id === pestana) || PESTANAS[0];
+  const titulo = seleccionado
+    ? `${formatearFechaEncabezado(seleccionado)} (${citasSeleccionadas.length})`
+    : `Citas pendientes (${pendientes.length})`;
 
   return (
     <section
       aria-label="Citas"
       className="overflow-hidden rounded-2xl border border-slate-200 bg-white"
     >
-      <div className="space-y-3 border-b border-slate-200 px-4 py-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-extrabold text-slate-800">Citas</h2>
-        </div>
-
-        <div
-          role="tablist"
-          aria-label="Filtro de citas"
-          className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1"
-        >
-          {PESTANAS.map((tab) => {
-            const activa = tab.id === pestana;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={activa}
-                onClick={() => setPestana(tab.id)}
-                className={`min-h-[38px] rounded-lg px-2 text-xs font-bold transition-colors cursor-pointer ${
-                  activa
-                    ? "bg-white text-slate-900 shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                {tab.etiqueta}
-              </button>
-            );
-          })}
-        </div>
+      <div className="flex min-h-[52px] items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+        <h2 className="min-w-0 truncate text-base font-extrabold text-slate-800">
+          {titulo}
+        </h2>
+        {seleccionado && (
+          <button
+            type="button"
+            onClick={onVerTodas}
+            className={`${CLASE_BOTON_CALENDARIO} shrink-0`}
+          >
+            Ver todas
+          </button>
+        )}
       </div>
 
-      {lista.length === 0 ? (
+      {seleccionado ? (
+        citasSeleccionadas.length === 0 ? (
+          <div className="flex flex-col items-center justify-center px-6 py-12 text-center text-slate-500">
+            <CalendarDays className="mb-2.5 h-9 w-9 text-slate-300" aria-hidden="true" />
+            <p className="text-sm font-semibold text-slate-500">
+              {cargandoAtendidas ? "Cargando citas…" : "No hay citas este día"}
+            </p>
+          </div>
+        ) : (
+          <div>
+            {citasSeleccionadas.map((cita) => (
+              <TarjetaCita
+                key={cita.IdAgenda}
+                cita={cita}
+                hoy={hoy}
+                ahoraMs={ahoraMs}
+                mostrarSinCerrar
+                ocupado={ocupadosIds.has(cita.IdAgenda)}
+                onYaVino={onYaVino}
+                onWhatsApp={onWhatsApp}
+                onEditar={onEditar}
+                onNoVino={onNoVino}
+                onCancelar={onCancelar}
+                onDeshacer={onDeshacer}
+              />
+            ))}
+          </div>
+        )
+      ) : gruposPendientes.length === 0 ? (
         <div className="flex flex-col items-center justify-center px-6 py-12 text-center text-slate-500">
           <CalendarDays className="mb-2.5 h-9 w-9 text-slate-300" aria-hidden="true" />
-          <p className="text-sm font-semibold text-slate-500">{pestanaActual.vacio}</p>
+          <p className="text-sm font-semibold text-slate-500">
+            No hay citas pendientes
+          </p>
         </div>
       ) : (
         <div>
-          {lista.map((cita) => (
-            <TarjetaCita
-              key={cita.IdAgenda}
-              cita={cita}
-              hoy={hoy}
-              ahoraMs={ahoraMs}
-              mostrarDia={pestana === "proximas"}
-              ocupado={ocupadosIds.has(cita.IdAgenda)}
-              onYaVino={onYaVino}
-              onWhatsApp={onWhatsApp}
-              onEditar={onEditar}
-              onNoVino={onNoVino}
-              onCancelar={onCancelar}
-              onDeshacer={onDeshacer}
-            />
+          {gruposPendientes.map((grupo) => (
+            <div key={grupo.fecha}>
+              <div
+                className={`border-b border-slate-100 px-4 py-1.5 text-xs font-extrabold ${
+                  grupo.sinCerrar
+                    ? "bg-rose-50 text-rose-700"
+                    : "bg-slate-50 text-slate-600"
+                }`}
+              >
+                {grupo.titulo}
+              </div>
+              <div>
+                {grupo.citas.map((cita) => (
+                  <TarjetaCita
+                    key={cita.IdAgenda}
+                    cita={cita}
+                    hoy={hoy}
+                    ahoraMs={ahoraMs}
+                    mostrarSinCerrar={!grupo.sinCerrar}
+                    ocupado={ocupadosIds.has(cita.IdAgenda)}
+                    onYaVino={onYaVino}
+                    onWhatsApp={onWhatsApp}
+                    onEditar={onEditar}
+                    onNoVino={onNoVino}
+                    onCancelar={onCancelar}
+                    onDeshacer={onDeshacer}
+                  />
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       )}

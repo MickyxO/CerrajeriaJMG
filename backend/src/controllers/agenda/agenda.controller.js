@@ -28,6 +28,16 @@ class AgendaController {
     }
   }
 
+  async citasAtendidas(req, res) {
+    try {
+      const { desde, hasta } = req.query;
+      const resultado = await AgendaService.listarCitasAtendidas({ desde, hasta });
+      return res.status(200).json(resultado);
+    } catch (err) {
+      return responderError(res, err);
+    }
+  }
+
   async crear(req, res) {
     try {
       const registro = await AgendaService.crear(req.body, req.user.id_usuario);

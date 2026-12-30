@@ -4,6 +4,7 @@ const {
   crearError,
   validarId,
   validarPagina,
+  validarRangoFechas,
   validarEstadoCierre,
   validarCrearAgenda,
   validarSintaxisEdicion,
@@ -161,6 +162,23 @@ class AgendaService {
     const registros = rows.slice(0, LIMITE_HISTORIAL).map(mapearRegistro);
 
     return { registros, hayMas };
+  }
+
+  async listarCitasAtendidas({ desde, hasta } = {}) {
+    const rango = validarRangoFechas(desde, hasta);
+
+    const res = await pool.query(
+      `${sqlSelectAgenda("$1")}
+       WHERE a.tipo = 'CITA'
+         AND a.estado = 'HECHO'
+         AND to_char((a.fecha_hora AT TIME ZONE 'UTC') AT TIME ZONE $1, 'YYYY-MM-DD') BETWEEN $2 AND $3
+       ORDER BY a.fecha_hora ASC, a.id_agenda ASC`,
+      [BUSINESS_TZ, rango.desde, rango.hasta]
+    );
+
+    return {
+      registros: (res.rows || []).map(mapearRegistro),
+    };
   }
 
   async crear(datos, idUsuario) {

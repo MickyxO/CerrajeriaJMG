@@ -81,13 +81,35 @@ export function formatearFechaEncabezado(fechaStr) {
   return `${diaSem} ${partes.dia} de ${mes}`;
 }
 
-/** "Jueves 31 dic" */
-export function formatearDiaProxima(fechaStr) {
-  const partes = partirFecha(fechaStr);
-  if (!partes) return "";
-  const diaSem = DIAS_SEMANA[diaSemanaDe(fechaStr)];
-  const mes = MESES_CORTOS[partes.mes - 1] || "";
-  return `${diaSem} ${partes.dia} ${mes}`;
+/** "Diciembre 2026" */
+export function formatearMesAnio(anio, mes) {
+  const nombreMes = MESES_LARGOS[(mes || 1) - 1] || "";
+  if (!nombreMes) return "";
+  return `${nombreMes[0].toUpperCase()}${nombreMes.slice(1)} ${anio}`;
+}
+
+/**
+ * Título del día para listas y encabezados de grupo:
+ * - "Hoy, miércoles 30 de diciembre"
+ * - "Mañana, jueves 31 de diciembre"
+ * - "Sin cerrar · Lunes 28 de diciembre" (si fecha < hoy)
+ * - "Lunes 4 de enero" (demás días)
+ */
+export function tituloDia(fechaStr, hoyStr) {
+  const encabezado = formatearFechaEncabezado(fechaStr);
+  if (!encabezado) return "";
+  if (hoyStr) {
+    if (fechaStr === hoyStr) {
+      return `Hoy, ${encabezado[0].toLowerCase()}${encabezado.slice(1)}`;
+    }
+    if (fechaStr === sumarDias(hoyStr, 1)) {
+      return `Mañana, ${encabezado[0].toLowerCase()}${encabezado.slice(1)}`;
+    }
+    if (fechaStr < hoyStr) {
+      return `Sin cerrar · ${encabezado}`;
+    }
+  }
+  return encabezado;
 }
 
 /** "Sin cerrar · Ayer" o "Sin cerrar · 27 dic" */
@@ -212,56 +234,124 @@ function compararRegistros(a, b) {
 }
 
 /**
- * Agrupa las citas en "hoy" (sin cerrar de días anteriores primero, luego abiertas de hoy,
- * al final las de hoy ya atendidas), "manana" y "proximas" (pasado mañana en adelante).
+ * Une citas de `registros` y `atendidas`: solo Tipo === "CITA" y Estado ABIERTO o HECHO,
+ * sin repetir IdAgenda (gana `registros`), ordenadas con `compararRegistros`.
  */
-export function agruparCitas(registros, hoyStr) {
-  const citas = (registros || []).filter((r) => r.Tipo === "CITA");
-  if (!hoyStr) {
-    return {
-      hoy: [],
-      manana: [],
-      proximas: [],
-      conteoAbiertasHoyYAnteriores: 0,
-    };
-  }
+export function unirCitas(registros, atendidas) {
+  const porId = new Map();
 
-  const mananaStr = sumarDias(hoyStr, 1);
-
-  const sinCerrarAnteriores = [];
-  const abiertasHoy = [];
-  const atendidasHoy = [];
-  const manana = [];
-  const proximas = [];
-
-  for (const c of citas) {
-    if (c.Estado === "ABIERTO") {
-      if (c.Fecha < hoyStr) {
-        sinCerrarAnteriores.push(c);
-      } else if (c.Fecha === hoyStr) {
-        abiertasHoy.push(c);
-      } else if (c.Fecha === mananaStr) {
-        manana.push(c);
-      } else if (c.Fecha > mananaStr) {
-        proximas.push(c);
-      }
-    } else if (c.Estado === "HECHO" && c.Fecha === hoyStr) {
-      atendidasHoy.push(c);
+  for (const r of atendidas || []) {
+    if (r?.Tipo === "CITA" && (r.Estado === "ABIERTO" || r.Estado === "HECHO")) {
+      porId.set(r.IdAgenda, r);
     }
   }
 
-  sinCerrarAnteriores.sort(compararRegistros);
-  abiertasHoy.sort(compararRegistros);
-  atendidasHoy.sort(compararRegistros);
-  manana.sort(compararRegistros);
-  proximas.sort(compararRegistros);
+  for (const r of registros || []) {
+    if (r?.Tipo === "CITA" && (r.Estado === "ABIERTO" || r.Estado === "HECHO")) {
+      porId.set(r.IdAgenda, r);
+    }
+  }
 
-  return {
-    hoy: [...sinCerrarAnteriores, ...abiertasHoy, ...atendidasHoy],
-    manana,
-    proximas,
-    conteoAbiertasHoyYAnteriores: sinCerrarAnteriores.length + abiertasHoy.length,
-  };
+  return Array.from(porId.values()).sort(compararRegistros);
+}
+
+/** Citas abiertas (pendientes de atender). */
+export function citasPendientes(citas) {
+  return (citas || [])
+    .filter((c) => c?.Tipo === "CITA" && c.Estado === "ABIERTO")
+    .sort(compararRegistros);
+}
+
+/** Citas abiertas y atendidas de una fecha concreta, ordenadas por hora. */
+export function citasDelDia(citas, fecha) {
+  if (!fecha) return [];
+  return (citas || [])
+    .filter(
+      (c) =>
+        c?.Tipo === "CITA" &&
+        c.Fecha === fecha &&
+        (c.Estado === "ABIERTO" || c.Estado === "HECHO")
+    )
+    .sort(compararRegistros);
+}
+
+/**
+ * Agrupa citas por fecha en orden ascendente:
+ * [{ fecha, titulo, sinCerrar, citas }]
+ */
+export function agruparCitasPorDia(citas, hoyStr) {
+  const mapa = new Map();
+  const ordenadas = [...(citas || [])].sort(compararRegistros);
+
+  for (const c of ordenadas) {
+    if (!c?.Fecha) continue;
+    if (!mapa.has(c.Fecha)) {
+      mapa.set(c.Fecha, []);
+    }
+    mapa.get(c.Fecha).push(c);
+  }
+
+  const fechas = Array.from(mapa.keys()).sort();
+  return fechas.map((fecha) => ({
+    fecha,
+    titulo: tituloDia(fecha, hoyStr),
+    sinCerrar: Boolean(hoyStr && fecha < hoyStr),
+    citas: mapa.get(fecha),
+  }));
+}
+
+/**
+ * Mapa fecha -> { total, sinCerrar, porVenir, atendidas } para pintar puntos y etiquetas.
+ */
+export function marcasPorDia(citas, hoyStr) {
+  const mapa = new Map();
+
+  for (const c of citas || []) {
+    if (c?.Tipo !== "CITA" || (c.Estado !== "ABIERTO" && c.Estado !== "HECHO") || !c.Fecha) {
+      continue;
+    }
+    let marca = mapa.get(c.Fecha);
+    if (!marca) {
+      marca = { total: 0, sinCerrar: false, porVenir: false, atendidas: false };
+      mapa.set(c.Fecha, marca);
+    }
+    marca.total += 1;
+    if (c.Estado === "ABIERTO") {
+      if (hoyStr && c.Fecha < hoyStr) {
+        marca.sinCerrar = true;
+      } else {
+        marca.porVenir = true;
+      }
+    }
+  }
+
+  for (const marca of mapa.values()) {
+    marca.atendidas = marca.total > 0 && !marca.sinCerrar && !marca.porVenir;
+  }
+
+  return mapa;
+}
+
+/**
+ * Devuelve siempre 42 días (6 semanas, de lunes a domingo) para el calendario del mes.
+ * Cada elemento: { fecha, dia, fueraDeMes }.
+ */
+export function diasDelCalendario(anio, mes) {
+  const primero = `${String(anio).padStart(4, "0")}-${String(mes).padStart(2, "0")}-01`;
+  const offsetLunes = (diaSemanaDe(primero) + 6) % 7;
+  const inicio = sumarDias(primero, -offsetLunes);
+
+  const dias = [];
+  for (let i = 0; i < 42; i += 1) {
+    const fecha = sumarDias(inicio, i);
+    const partes = partirFecha(fecha);
+    dias.push({
+      fecha,
+      dia: partes ? partes.dia : 1,
+      fueraDeMes: !partes || partes.mes !== mes || partes.anio !== anio,
+    });
+  }
+  return dias;
 }
 
 /**

@@ -62,6 +62,7 @@ describe("Agenda: autenticación y permisos", () => {
     const respuestas = await Promise.all([
       request(app).get("/getagenda"),
       request(app).get("/getagendahistorial"),
+      request(app).get("/getcitasatendidas").query({ desde: "2026-12-01", hasta: "2026-12-31" }),
       request(app).post("/postagenda").send({}),
       request(app).put("/putagenda/1").send({}),
       request(app).post("/cerraragenda/1").send({ estado: "HECHO" }),
@@ -109,6 +110,12 @@ describe("Agenda: autenticación y permisos", () => {
 
     const rHist = await request(app).get("/getagendahistorial").set(AUTH_HEADER);
     expect(rHist.status).toBe(200);
+
+    const rAtendidas = await request(app)
+      .get("/getcitasatendidas")
+      .query({ desde: "2026-12-01", hasta: "2026-12-31" })
+      .set(AUTH_HEADER);
+    expect(rAtendidas.status).toBe(200);
 
     const rPost = await request(app)
       .post("/postagenda")
@@ -294,6 +301,94 @@ describe("Agenda: listado e historial", () => {
         .set(AUTH_HEADER);
       expect(res.status).toBe(400);
     }
+    expect(mockPool.query).not.toHaveBeenCalled();
+  });
+
+  test("GET /getcitasatendidas devuelve citas HECHO en el rango con filtro SQL y parámetros", async () => {
+    const fila = crearFilaAgenda({
+      id_agenda: 88,
+      tipo: "CITA",
+      fecha_local: "2026-12-15",
+      hora_local: "11:00",
+      fecha_hora: new Date("2026-12-15T17:00:00.000Z"),
+      monto: null,
+      estado: "HECHO",
+      nombre_usuario_cierre: "Ana López",
+      fecha_cierre: new Date("2026-12-15T17:30:00.000Z"),
+    });
+
+    mockPool.query.mockResolvedValueOnce({ rows: [fila], rowCount: 1 });
+
+    const res = await request(app)
+      .get("/getcitasatendidas")
+      .query({ desde: "2026-12-01", hasta: "2026-12-31" })
+      .set(AUTH_HEADER);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      registros: [
+        {
+          IdAgenda: 88,
+          Tipo: "CITA",
+          Fecha: "2026-12-15",
+          Hora: "11:00",
+          FechaHora: "2026-12-15T17:00:00.000Z",
+          Cliente: "Carlos Pérez",
+          Telefono: "5512345678",
+          Asunto: "Duplicado llave con chip Jetta 2019",
+          Monto: null,
+          Estado: "HECHO",
+          NombreUsuario: "Admin Pruebas",
+          NombreUsuarioCierre: "Ana López",
+          FechaRegistro: "2026-12-29T18:00:00.000Z",
+          FechaCierre: "2026-12-15T17:30:00.000Z",
+        },
+      ],
+    });
+
+    const [sql, params] = mockPool.query.mock.calls[0];
+    const sqlText = sqlDe(sql);
+    expect(sqlText).toContain("a.tipo = 'CITA'");
+    expect(sqlText).toContain("a.estado = 'HECHO'");
+    expect(sqlText).toContain("to_char((a.fecha_hora AT TIME ZONE 'UTC') AT TIME ZONE $1, 'YYYY-MM-DD') BETWEEN $2 AND $3");
+    expect(sqlText).toContain("ORDER BY a.fecha_hora ASC, a.id_agenda ASC");
+    expect(params[1]).toBe("2026-12-01");
+    expect(params[2]).toBe("2026-12-31");
+  });
+
+  test("GET /getcitasatendidas rechaza fechas faltantes, inexistentes, invertidas o rango mayor a 62 días sin consultar BD", async () => {
+    const rSinDesde = await request(app)
+      .get("/getcitasatendidas")
+      .query({ hasta: "2026-12-31" })
+      .set(AUTH_HEADER);
+    expect(rSinDesde.status).toBe(400);
+
+    const rSinHasta = await request(app)
+      .get("/getcitasatendidas")
+      .query({ desde: "2026-12-01" })
+      .set(AUTH_HEADER);
+    expect(rSinHasta.status).toBe(400);
+
+    const rInexistente = await request(app)
+      .get("/getcitasatendidas")
+      .query({ desde: "2026-02-01", hasta: "2026-02-30" })
+      .set(AUTH_HEADER);
+    expect(rInexistente.status).toBe(400);
+
+    const rInvertidas = await request(app)
+      .get("/getcitasatendidas")
+      .query({ desde: "2026-12-31", hasta: "2026-12-01" })
+      .set(AUTH_HEADER);
+    expect(rInvertidas.status).toBe(400);
+    expect(rInvertidas.body.error).toBe("La fecha inicial no puede ser mayor que la final.");
+
+    const rRangoLargo = await request(app)
+      .get("/getcitasatendidas")
+      .query({ desde: "2026-01-01", hasta: "2026-03-04" })
+      .set(AUTH_HEADER);
+    expect(rRangoLargo.status).toBe(400);
+    expect(rRangoLargo.body.error).toBe("El rango no puede pasar de 62 días.");
+
     expect(mockPool.query).not.toHaveBeenCalled();
   });
 });

@@ -2,6 +2,7 @@ const MAX_INTEGER = 2147483647;
 const MAX_CLIENTE = 120;
 const MAX_ASUNTO = 300;
 const MAX_MONTO = 9999999.99;
+const MAX_DIAS_RANGO_CITAS = 62;
 
 const TIPOS_VALIDOS = new Set(["CITA", "COTIZACION", "PENDIENTE"]);
 const ESTADOS_CIERRE = new Set(["HECHO", "CANCELADO"]);
@@ -135,6 +136,24 @@ function validarFecha(valor) {
     throw crearError("La fecha no es válida.");
   }
   return limpio;
+}
+
+function validarRangoFechas(desdeRaw, hastaRaw) {
+  const desde = validarFecha(desdeRaw);
+  const hasta = validarFecha(hastaRaw);
+
+  if (desde > hasta) {
+    throw crearError("La fecha inicial no puede ser mayor que la final.");
+  }
+
+  const [y1, m1, d1] = desde.split("-").map(Number);
+  const [y2, m2, d2] = hasta.split("-").map(Number);
+  const dias = Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86_400_000) + 1;
+  if (dias > MAX_DIAS_RANGO_CITAS) {
+    throw crearError("El rango no puede pasar de 62 días.");
+  }
+
+  return { desde, hasta };
 }
 
 function validarHora(valor) {
@@ -305,6 +324,7 @@ module.exports = {
   validarAsunto,
   validarTelefono,
   validarFecha,
+  validarRangoFechas,
   validarHora,
   validarMonto,
   validarEstadoCierre,
